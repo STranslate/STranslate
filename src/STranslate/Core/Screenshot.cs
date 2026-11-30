@@ -32,7 +32,7 @@ public class Screenshot(Settings settings, PinnedWindowController pinnedWindowCo
 
         if (App.Current.MainWindow.Visibility == Visibility.Visible &&
             !App.Current.MainWindow.Topmost)
-            App.Current.MainWindow.Visibility = Visibility.Collapsed;
+            App.Current.MainWindow.Hide();
 
         // Allow UI to update before capturing
         await Task.Delay(DefaultCaptureDelayMs);
@@ -64,7 +64,7 @@ public class Screenshot(Settings settings, PinnedWindowController pinnedWindowCo
 
         if (App.Current.MainWindow.Visibility == Visibility.Visible &&
             !App.Current.MainWindow.Topmost)
-            App.Current.MainWindow.Visibility = Visibility.Collapsed;
+            App.Current.MainWindow.Hide();
 
         // Allow UI to update before capturing
         await Task.Delay(DefaultCaptureDelayMs);

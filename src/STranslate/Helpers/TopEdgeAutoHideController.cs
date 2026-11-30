@@ -312,7 +312,7 @@ internal sealed class TopEdgeAutoHideController : IDisposable
             _animation.InteractionRequested += () => Expand(animate: false);
     }
 
-    private void Undock(bool restoreWindow = true)
+    internal void Undock(bool restoreWindow = true)
     {
         if (!IsDocked) return;
         if (restoreWindow) Expand(animate: false, notifyExpanded: false);

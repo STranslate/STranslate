@@ -18,6 +18,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Windows;
+using System.Windows.Interop;
 using Velopack;
 
 namespace STranslate;
@@ -40,8 +41,9 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
     private AutoUpdateCheckerService? _autoUpdateCheckerService;
     private MouseSelectionService? _mouseSelectionService;
     private static bool _disposed;
-    private AppShutdownReason _shutdownReason = AppShutdownReason.ExternalOrUnknown;
+    private AppShutdownReason? _shutdownReason;
 
+    internal bool IsShutdownRequested => _shutdownReason.HasValue;
     public bool IsNavigated { get; set; }
 
     #endregion
@@ -235,15 +237,19 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
         _mainWindow = new MainWindow();
         Current.MainWindow = _mainWindow;
         Current.MainWindow.Title = Constant.AppName;
-        _mainWindow.Loaded += (s, e) =>
-        {
-            _settings?.LazyInitialize(initializeLanguage: !_shouldShowWelcomeSetup);
-            _hotkeySettings?.LazyInitialize();
-            UpdateToolTip();
-            CheckAndShowInfo();
-            WebDavBackupOperation();
-            _autoUpdateCheckerService?.Start();
-        };
+        // Alt+Tab 样式需要 HWND；热键和 HTTP 要在主窗口首次显示前就绪。
+        new WindowInteropHelper(_mainWindow).EnsureHandle();
+        _settings!.LazyInitialize(initializeLanguage: !_shouldShowWelcomeSetup);
+        _hotkeySettings?.LazyInitialize();
+        UpdateToolTip();
+        CheckAndShowInfo();
+        WebDavBackupOperation();
+        _autoUpdateCheckerService.Start();
+
+        if (_settings.HideOnStartup)
+            _mainWindow.PrepareHiddenLayout();
+        else
+            _mainWindowViewModel.Show();
     }
 
     private void UpdateToolTip()
@@ -469,7 +475,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
 
         Current.Exit += (s, e) =>
         {
-            _logger?.LogInformation("Application Exit. Reason: {Reason}", _shutdownReason);
+            _logger?.LogInformation("Application Exit. Reason: {Reason}", _shutdownReason ?? AppShutdownReason.ExternalOrUnknown);
             Dispose();
         };
 
