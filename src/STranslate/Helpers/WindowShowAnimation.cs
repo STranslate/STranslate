@@ -33,8 +33,9 @@ internal sealed class WindowShowAnimation : IDisposable
     private bool _cloaked;
     private bool _closed;
     private bool _fading;
-    private Action? _completed;
+    private Action? _onRevealed;
 
+    internal bool IsWaitingForReveal => _cloaked && IsActive;
     internal bool IsActive => _state != AnimationState.Disposed;
 
     internal static WindowShowAnimation? TryCreate(Window window)
@@ -66,11 +67,12 @@ internal sealed class WindowShowAnimation : IDisposable
         }
     }
 
-    internal void Start(Action? completed = null)
+    internal void Start(Action? onRevealed = null)
     {
         if (_state != AnimationState.Ready) return;
         _state = AnimationState.Started;
-        _completed = completed;
+        _onRevealed = onRevealed;
+        // 等待 WPF 在目标显示器完成 DPI 和布局更新，再取原生边界作为动画起点。
         _prepareOperation = _window.Dispatcher.InvokeAsync(Prepare, DispatcherPriority.Loaded);
     }
 
@@ -126,7 +128,8 @@ internal sealed class WindowShowAnimation : IDisposable
             if (!IsActive) return;
             if (!ApplyOpacity(0)) { Complete(); return; }
         }
-        Uncloak();
+        Reveal();
+        if (!IsActive) return;
         _clock.Restart();
         CompositionTarget.Rendering += OnRendering;
     }
@@ -160,19 +163,25 @@ internal sealed class WindowShowAnimation : IDisposable
     {
         if (_state is AnimationState.Disposed or AnimationState.Completing) return;
         _state = AnimationState.Completing;
-        var completed = _completed;
-        _completed = null;
         StopRendering();
         try
         {
             RestorePosition();
             if (!IsActive) return;
             RestoreOpacity();
-            Uncloak();
-            // 激活完成后才撤销临时置顶，避免交接瞬间落到原前台窗口后面。
-            if (!_closed && _window.IsVisible) completed?.Invoke();
+            Reveal();
         }
         finally { Dispose(); }
+    }
+
+    private void Reveal()
+    {
+        Uncloak();
+        var onRevealed = _onRevealed;
+        _onRevealed = null;
+        if (onRevealed is null || !IsActive || _closed || !_window.IsVisible) return;
+        try { onRevealed(); }
+        catch { Dispose(); throw; }
     }
 
     private void RestorePosition()
@@ -231,7 +240,7 @@ internal sealed class WindowShowAnimation : IDisposable
     {
         if (!IsActive) return;
         _state = AnimationState.Disposed;
-        _completed = null;
+        _onRevealed = null;
         _prepareOperation?.Abort();
         _prepareOperation = null;
         StopRendering();

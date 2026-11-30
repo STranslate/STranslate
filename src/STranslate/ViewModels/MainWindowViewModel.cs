@@ -41,8 +41,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private int _managedTopmostLeaseCount;
     private bool _topmostBeforeManagedLeases;
     private bool _isApplyingManagedTopmost;
-    private double _cacheLeft;
-    private double _cacheTop;
     private bool _isAdjustingWindowPositionForContent;
 
     public TranslateService TranslateService { get; }
@@ -116,7 +114,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _mouseSelectionService.SelectionStarted += OnMouseSelectionStarted;
         _mouseSelectionService.IconRequested += OnMouseSelectionIconRequested;
         _mouseSelectionService.IconDismissRequested += OnMouseSelectionIconDismissRequested;
-        _mouseSelectionService.StateChanged += OnMouseSelectionStateChanged;
         _mouseSelectionIconWindow.TranslateRequested += OnMouseSelectionIconTranslateRequested;
 
         TranslateService.Services.CollectionChanged += OnQuickServiceCollectionChanged;
@@ -1854,20 +1851,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void OnMouseSelectionIconDismissRequested(object? sender, EventArgs e)
         => _ = Application.Current.Dispatcher.InvokeAsync(_mouseSelectionIconWindow.HideWindow);
 
-    private void OnMouseSelectionStateChanged(object? sender, EventArgs e)
-        => _ = Application.Current.Dispatcher.InvokeAsync(ApplyMouseSelectionWindowMode);
-
     private void ApplyMouseSelectionWindowMode()
     {
-        var shouldForceTopmost = Settings.IsMouseSelectionTranslationEnabled;
-        if (shouldForceTopmost)
-        {
+        if (Settings.IsMouseSelectionTranslationEnabled)
             Show();
-            AcquireManagedTopmost(ref _mouseSelectionTranslationHasTopmostLease);
-            return;
-        }
-
-        ReleaseManagedTopmost(ref _mouseSelectionTranslationHasTopmostLease);
+        else
+            ReleaseManagedTopmost(ref _mouseSelectionTranslationHasTopmostLease);
     }
 
     private void AcquireManagedTopmost(ref bool lease)
@@ -2055,24 +2044,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Show();
     }
 
-    /// <summary>
-    /// 初始化主窗口布局约束，避免窗口首次显示时沿用过期的高度上限。
-    /// </summary>
-    public void InitializeWindowLayoutConstraints() => UpdateMainWindowMaxHeightConstraint();
-
     public void Show()
     {
         MainWindow.PrepareShowAnimation();
         var expandedFromTopEdge = MainWindow.ExpandFromTopEdge();
-        if (Settings.MainWindowLeft <= -18000 && Settings.MainWindowTop <= -18000)
-        {
-            Settings.MainWindowLeft = _cacheLeft;
-            Settings.MainWindowTop = _cacheTop;
-        }
-        MainWindow.Visibility = Visibility.Visible;
         UpdateMainWindowMaxHeightConstraint();
+        MainWindow.Show();
+        if (!MainWindow.IsVisible) return;
         if (!expandedFromTopEdge) UpdatePosition();
         UpdateMainWindowMaxHeightConstraint();
+
+        // 隐藏启动后的第一次唤起也要先按当前屏幕定位，再为划词翻译置顶。
+        if (Settings.IsMouseSelectionTranslationEnabled)
+            AcquireManagedTopmost(ref _mouseSelectionTranslationHasTopmostLease);
 
         MainWindow.StartShowAnimation(ActivateMainWindow);
     }
@@ -2081,20 +2065,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         Win32Helper.ActivateForegroundWindow(MainWindow);
 
-        MainWindow.Activate();
-
-        if (IsInputBoxVisible)
-        {
+        if (MainWindow.Activate() && IsInputBoxVisible)
             MainWindow.PART_Input.Focus();
-            Keyboard.Focus(MainWindow.PART_Input);
-        }
     }
 
     public void Hide()
     {
         ExitInputTranslateMode();
-        MainWindow.Visibility = Visibility.Collapsed;
-        MainWindow.StopShowAnimation();
+        MainWindow.HideToTray();
     }
 
     [RelayCommand]
@@ -2138,13 +2116,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void Cancel(Window window)
+    private void Cancel()
     {
         if (!Settings.IsMouseSelectionTranslationEnabled)
         {
             if (IsTopmost) IsTopmost = false;
-            ExitInputTranslateMode();
-            window.Visibility = Visibility.Collapsed;
+            Hide();
         }
         CancelAllOperations();
     }
@@ -2328,6 +2305,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Settings.IsMouseSelectionTranslationEnabled))
+            _ = Application.Current.Dispatcher.InvokeAsync(ApplyMouseSelectionWindowMode);
+
         if (e.PropertyName == nameof(Settings.SourceLang) ||
             e.PropertyName == nameof(Settings.TargetLang))
         {
@@ -2410,29 +2390,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void UpdatePosition(bool hideOnStartup = false)
+    private void UpdatePosition()
     {
         if (IsTopmost) return;
 
-        InternalUpdatePosition(hideOnStartup);
-        InternalUpdatePosition(hideOnStartup);
+        InternalUpdatePosition();
+        InternalUpdatePosition();
 
-        void InternalUpdatePosition(bool hideOnStartup)
+        void InternalUpdatePosition()
         {
-            if (hideOnStartup)
-            {
-                // 隐藏时缓存位置，第一次打开时恢复位置
-                if (Settings.WindowScreen == WindowScreenType.RememberLastLaunchLocation &&
-                    _cacheLeft == 0 && _cacheTop == 0)
-                {
-                    _cacheLeft = Settings.MainWindowLeft;
-                    _cacheTop = Settings.MainWindowTop;
-                }
-                Settings.MainWindowLeft = -18000;
-                Settings.MainWindowTop = -18000;
-                return;
-            }
-
             if (Settings.WindowScreen == WindowScreenType.FollowMouse)
             {
                 UpdatePositionNearCursor();
@@ -3070,7 +3036,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             _mouseSelectionService.SelectionStarted -= OnMouseSelectionStarted;
             _mouseSelectionService.IconRequested -= OnMouseSelectionIconRequested;
             _mouseSelectionService.IconDismissRequested -= OnMouseSelectionIconDismissRequested;
-            _mouseSelectionService.StateChanged -= OnMouseSelectionStateChanged;
             _mouseSelectionIconWindow.TranslateRequested -= OnMouseSelectionIconTranslateRequested;
             _clipboardMonitor?.OnClipboardTextChanged -= OnClipboardTextChanged;
             Settings.PropertyChanged -= OnSettingsPropertyChanged;
@@ -3085,14 +3050,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             _debounceExecutor.Dispose();
             _clipboardMonitor?.Dispose();
-
-            // 如果窗口一直没打开过，恢复位置后再退出
-            if (Settings.MainWindowLeft <= -18000 && Settings.MainWindowTop <= -18000)
-            {
-                Settings.MainWindowLeft = _cacheLeft;
-                Settings.MainWindowTop = _cacheTop;
-                Settings.Save();
-            }
 
             _i18n.OnLanguageChanged -= OnLanguageChanged;
         }

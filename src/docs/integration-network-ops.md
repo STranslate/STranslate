@@ -68,7 +68,7 @@
 6. 下载完成后，通过 `AppMessageBox` 显示确认弹窗；用户确认重启时执行 `WaitExitThenApplyUpdates()` 并关闭应用。
 
 ### 从入口到结果：应用更新（自动检查）
-1. 应用启动后，`App.OnStartup()` 在主窗口 `Loaded` 阶段启动 `AutoUpdateCheckerService`。
+1. 应用启动后，`App.InitializeMainWindow()` 在应用初始化阶段启动 `AutoUpdateCheckerService`。
 2. 服务首次延迟 2 分钟执行检查，之后每 24 小时轮询一次。
 3. 每轮先判断 `Settings.AutoCheckUpdate`，关闭时跳过本轮检查。
 4. 开启时调用 `UpdaterService.NotifyUpdateIfAvailableAsync()`，并复用 `UpdateLock` 防并发。

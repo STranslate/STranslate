@@ -14,7 +14,7 @@
 - `STranslate/Core/ISingleInstanceApp.cs`
   - `SingleInstance<TApplication>.InitializeAsFirstInstance()`：Mutex + NamedPipe 单实例通知。
 - `STranslate/Views/MainWindow.xaml.cs`
-  - `OnLoaded()`、`OnContentRendered()`、`OnDeactivated()`、`Dispose()`。
+  - `OnSourceInitialized()`、`OnLoaded()`、`OnDeactivated()`、`Dispose()`。
 - `STranslate/Views/SettingsWindow.xaml.cs`
   - `Navigate()`：设置页导航入口与导航状态同步。
 - `STranslate/Helpers/Win32Helper.cs`
@@ -51,11 +51,12 @@
    - 注册全局异常处理
 8. 若 `App` 构造阶段记录到三类配置文件启动前都不存在，则在主窗口创建前打开欢迎向导；打开前只初始化语言资源，保证向导首页可切换语言。
 9. 向导关闭、跳过或完成时调用现有 `Save()` 生成配置文件，后续启动按文件已存在不再自动弹出。
-10. 向导结束后创建主窗口与主 VM；主窗口 `Loaded` 时执行延迟初始化：`Settings.LazyInitialize(initializeLanguage: false)`、`HotkeySettings.LazyInitialize()`、托盘提示、WebDav 后置备份上传，以及自动检查更新服务启动。
-11. 非首次向导路径仍按原流程创建主窗口，并在 `Loaded` 时执行完整 `Settings.LazyInitialize()`。
+10. 创建主窗口和主 VM，建立窗口句柄，再一次性初始化设置、全局热键、托盘提示、WebDAV 后置备份和更新检查。已运行向导时跳过重复的语言初始化。
+11. 隐藏启动时，主窗口保持隐藏并提前应用窗口模板、测量内容，首次唤起即可复用控件模板。托盘、HTTP 和热键在首次显示前已完成初始化，窗口坐标按实际唤起时的配置计算。普通启动直接调用 `MainWindowViewModel.Show()`。
+    启动时恢复「鼠标划词后直接翻译」会开启监听。首次唤起时主窗口先定位再置顶，运行中主动开启这项设置会立即唤起主窗口。
 
 ### 从入口到结果：退出与资源回收
-1. 应用使用 `ShutdownMode.OnExplicitShutdown`，关闭最后一个窗口不会终止托盘常驻进程。
+1. 应用使用 `ShutdownMode.OnExplicitShutdown`。主窗口收到普通关闭请求（如 `WM_CLOSE`）时取消关闭，随后收回托盘，下一次唤起复用原窗口。显式退出或系统会话结束时正常关闭窗口。
 2. 主动退出统一调用 `App.RequestShutdown(AppShutdownReason)`；托盘菜单、托盘双击、快捷键、更新、备份恢复、便携模式切换和插件变更分别记录退出原因。
 3. `ProcessExit`、`Application.Exit`、`SessionEnding` 任一事件触发时统一进入 `Dispose()`；`Application.Exit` 会同时记录已知退出原因，无法归因的退出记录为 `ExternalOrUnknown`。
 4. 在主线程释放资源：通知图标卸载、主窗口 VM 释放、主窗口释放、`PluginManager.Dispose()` 清理临时解压目录。
@@ -76,7 +77,7 @@
 
 1. 主窗口显示统一进入 `MainWindowViewModel.Show()`；设置、历史、OCR、图片翻译及手动欢迎向导等单实例窗口统一经 `SingletonWindowOpener` 新建或复用；启动期欢迎向导与临时 MessageBox owner 直接显示后也使用同一前台帮助方法。
 2. `SingletonWindowOpener` 先恢复最小化窗口，必要时设置主题并调用 `Show()`；主窗口在普通隐藏唤出前准备动画遮蔽，再恢复可见性、布局约束与位置，首帧就绪后播放。
-3. 两条路径都统一调用 `Win32Helper.ActivateForegroundWindow()`；主窗口动画播放完并解除遮蔽后才置前和聚焦，避免临时失焦导致自动隐藏。动画回调保留调用时的 `WindowActivationContext` 策略；若期间用户切换到了其他窗口，则不抢回焦点。没有动画时立即执行。
+3. 两条路径都统一调用 `Win32Helper.ActivateForegroundWindow()`；主窗口同步显示。启用动画时等待目标屏幕布局就绪，解除遮蔽后立即按请求的激活策略置前；关闭动画时直接激活。成功激活后聚焦输入框。动画后续帧只更新外观；用户切换窗口时按失焦策略处理。
 4. 默认上下文使用普通 `SetForegroundWindow()`，适用于热键、托盘、鼠标划词、剪贴板监听和第二实例唤醒；普通调用失败时不会升级为线程挂接，避免强制抢夺其他应用的编辑焦点。
 5. `Ctrl+C+C` 的 UI 调度回调和 `ExternalCallService` 的 HTTP action 会在各自触发源边界压入 `ForceForeground` 上下文；作用域内产生的窗口显示都改用 `ForceSetForegroundWindow()`。
 6. 强制策略只在前台线程与当前 UI 线程不同时尝试 `AttachThreadInput`，并在 `finally` 中解除成功建立的挂接；同时保留最小化恢复和 `BringWindowToTop` 兜底。
@@ -86,14 +87,13 @@
 ### 窗口生命周期要点
 - `MainWindow`：
   - 首次显示与普通隐藏唤出使用 `WindowShowAnimation` 直接移动真实主窗口：从下方 18 DIP 开始，180ms 内缓出至目标位置，不再越过目标或回弹。前 140ms 通过原生 HWND 整窗 alpha 从透明渐显，不创建预览窗口，不修改 WPF Opacity 或 AllowsTransparency。淡入期间临时保留 WS_EX_LAYERED，完成或取消时撤销；已有分层窗口跳过淡入，避免干扰其逐像素合成。动画期间暂时解除 Top 绑定，防止中间位置写入设置；完成或取消时恢复绑定并读取最新目标位置，兼容译文高度变化引起的位置调整。已有可见窗口再次唤起不重播，隐藏仍即时完成。
-  - 首次显示在 `SourceInitialized` 提前遮蔽，`OnContentRendered()` 完成启动布局后，将真实窗口移至动画起点并解除遮蔽；启动隐藏同样先遮蔽再隐藏，启动策略仅执行一次。输入、拖动、重复唤出、隐藏与退出均清理动画并恢复位置。普通唤出期间暂停贴顶吸附检测，贴顶展开沿用原有动画。遵循系统客户端区域动画开关，不新增配置项。
-  - 唤出动画在解除遮蔽前临时置顶且不抢焦点，临时置顶不写回用户开关；完成时先恢复目标位置并激活，再恢复原置顶绑定（读取最新值），避免动画及交接过程被其他窗口遮挡。取消或隐藏同样恢复置顶状态。动画期间忽略临时失焦，结束后恢复正常失焦隐藏。设置窗口位置会同步派发消息，可能重入隐藏/关闭流程；准备过程中每次定位后检查动画是否已释放，取消后不再启动渲染订阅或执行完成回调，也不重新显示窗口。
+  - 首次显示和重复唤起均由显示请求准备动画。显式隐藏、失焦、输入、拖动和退出会清理动画并恢复位置。普通唤出期间暂停贴顶检测，贴顶展开沿用原有动画。遵循系统客户端区域动画开关。
+  - 唤出动画在解除遮蔽前临时置顶且不抢焦点，临时置顶不写回用户开关；完成时恢复目标位置与原置顶绑定（读取最新值），避免动画及交接过程被其他窗口遮挡。取消或隐藏同样恢复置顶状态。设置窗口位置会同步派发消息，可能重入隐藏/关闭流程；准备过程中每次定位后检查动画是否已释放，取消后不再启动渲染订阅或执行完成回调，也不重新显示窗口。
   - 常规设置 `AutoHideAtTopEdge`（默认开启）启用贴顶收起：主窗口靠近当前显示器工作区顶边 8 DIP 内吸附，鼠标离开后等待 `TopEdgeAutoHideDelayMs`（默认 600ms，可在展开的设置项中调整为 100–10000ms，修改后即时生效）再隐藏主窗口并显示 6 DIP 的主题感应条，悬停展开后恢复主窗口内部输入框焦点，不主动激活其他应用。感应条使用主题强调色、动态描边、圆角和轻微阴影，跟随明暗主题切换。拖离顶边或关闭开关退出贴顶，并恢复原来的置顶绑定；菜单、模态窗口、拖动及键盘输入期间延缓收起。
   - `TopEdgeAutoHideController` 独立管理感应条和临时置顶，不把主窗口移出屏幕，避免影响上方显示器和持久化位置。感应条首次创建时显式继承主窗口主题，避免错过启动初始化后主题画刷为空、整条透明；显式清空窗口 Style，避免全局现代窗口模板的标题栏把内容推到 6 DIP 窗口之外而被裁掉。贴顶期间优先于失焦隐藏，显式隐藏仍隐藏感应条；统一 `Show()` 先展开并保留贴顶位置。
   - 收起和展开使用 `TopEdgeSlideAnimation` 的 180ms 缓出滑动：无激活的临时窗口通过 DWM 实时预览统一承载内容与背景，裁剪并滑动整幅画面；主窗口仅临时 Cloak，位置、布局、视觉树及原生区域不变，收起完成后才隐藏。展开前先 Cloak，再 `Show()`，等首帧布局和渲染完成后从感应条展开，避免背景先出现。反向操作从当前帧接续；关闭开关、主动隐藏、拖动、输入或点击过渡层会取消动画并清理预览、撤销 Cloak。遵循系统的客户端区域动画开关，无法创建系统预览时直接收展。
-  - `OnLoaded()` 按 `HideOnStartup` 计算窗口位置，并在现代窗口模板初始化后挂接窗口过程钩子、移除 `WS_MAXIMIZEBOX`；窗口过程过滤 `WM_STYLECHANGING`，防止框架重新加入最大化权限，并拦截 `SC_MAXIMIZE`，禁止标题栏双击、顶部拖拽与系统快捷键最大化，同时保留横向缩放。
+  - `OnSourceInitialized()` 挂接窗口过程以接收托盘重建通知。`OnLoaded()` 在现代窗口模板初始化后重新挂接钩子、移除 `WS_MAXIMIZEBOX`；窗口过程过滤 `WM_STYLECHANGING`，防止框架重新加入最大化权限，并拦截 `SC_MAXIMIZE`，禁止标题栏双击、顶部拖拽与系统快捷键最大化，同时保留横向缩放。
   - 高度通过 `SizeToContentBehavior.PersistentSizeToContent="Height"` 跟随内容变化。WPF 在原生手动缩放时会切换为 `Manual`，行为监听 `HwndSource.SizeToContentChanged`，在当前消息处理完成后恢复自适应；不能依赖 `SizeChanged`，因为状态同步可能晚于尺寸事件，且缩放消息不一定产生实际尺寸变化。关闭窗口或停用行为时取消待执行恢复并解除订阅。
-  - `OnContentRendered()` 决定首次显示或隐藏。
   - `OnDeactivated()` 可按 `HideWhenDeactivated` 自动隐藏，避免 Alt-Tab 残留。
   - 前台激活与失焦隐藏是两条独立链路；`HideWhenDeactivated` 决定是否隐藏，置顶窗口不会触发隐藏。
   - 除 `Ctrl+C+C` 和 HTTP 外部调用外的入口只使用普通 `SetForegroundWindow()`，即使受 Windows 前台锁限制而置前失败，也不会挂接前台线程强抢焦点；这两个强制显示入口通过独立上下文保证其派生窗口能够强制置前。
@@ -149,7 +149,7 @@
 - 新增启动期服务：在 `App()` 的 `ConfigureServices` 注册，并在 `OnStartup()` 明确初始化顺序。
 - 新增退出或重启入口：统一调用 `App.RequestShutdown()` 并补充明确的 `AppShutdownReason`，不要直接调用 WPF `Shutdown()`。
 - 增加全局异常策略：优先放到 `RegisterDispatcherUnhandledException` / `RegisterTaskSchedulerUnhandledException`。
-- 调整窗口初始行为：优先改 `MainWindow.OnContentRendered()` 与 `MainWindowViewModel.UpdatePosition()` 配合逻辑。
+- 调整窗口初始行为：检查 `App.InitializeMainWindow()` 的启动策略，以及 `MainWindowViewModel.Show()` 的定位和置前顺序。
 - 调整窗口置前行为：普通/强制 Win32 细节统一修改 `Win32Helper`；来源边界统一修改 `WindowActivationContext` 与 `ExternalCallService`，不要在具体热键或窗口命令中增加来源分支。
 - 调整主窗口失焦自动隐藏：同步检查 `MainWindowViewModel.Show()`、`MainWindow.OnDeactivated()` 与 `HideWhenDeactivated`。
 - 调整首次向导：优先改 `App` 中启动前配置文件存在性判断、主窗口创建时机和 `WelcomeSetupWindow`，避免用额外设置项控制是否已完成。

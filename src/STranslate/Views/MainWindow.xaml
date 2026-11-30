@@ -36,7 +36,7 @@
     ShowInTaskbar="False"
     Top="{Binding Settings.MainWindowTop, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
     Topmost="{Binding IsTopmost, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-    Visibility="Visible"
+    ShowActivated="False"
     WindowStartupLocation="Manual"
     mc:Ignorable="d">
     <i:Interaction.Triggers>
@@ -47,8 +47,7 @@
     <Window.InputBindings>
         <KeyBinding
             Key="Esc"
-            Command="{Binding CancelCommand}"
-            CommandParameter="{Binding ElementName=STWindow}" />
+            Command="{Binding CancelCommand}" />
         <KeyBinding
             Key="Q"
             Command="{Binding ExitCommand}"
@@ -100,7 +99,6 @@
             Padding="6,4,6,0"
             VerticalAlignment="Top"
             CloseCommand="{Binding CancelCommand}"
-            CloseCommandParameter="{Binding ElementName=STWindow}"
             ColorSchemeCommand="{Binding ChangeColorSchemeCommand}"
             HistoryNextCommand="{Binding HistoryNextCommand}"
             HistoryPreviousCommand="{Binding HistoryPreviousCommand}"

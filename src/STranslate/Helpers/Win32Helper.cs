@@ -9,6 +9,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.Graphics.Dwm;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace STranslate.Helpers;
@@ -127,6 +128,12 @@ public static class Win32Helper
     #region Window Foreground
 
     public static unsafe nint GetForegroundWindow() => (nint)PInvoke.GetForegroundWindow().Value;
+
+    internal static unsafe uint? GetLastInputTime()
+    {
+        var info = new LASTINPUTINFO { cbSize = (uint)sizeof(LASTINPUTINFO) };
+        return PInvoke.GetLastInputInfo(&info) ? info.dwTime : null;
+    }
 
     public static bool SetForegroundWindow(Window window) => SetForegroundWindow(GetWindowHandle(window));
 

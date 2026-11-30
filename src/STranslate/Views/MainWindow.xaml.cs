@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using STranslate.Core;
 using STranslate.Helpers;
 using STranslate.ViewModels;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Input;
@@ -25,11 +26,21 @@ public partial class MainWindow : IDisposable
     private HwndSource? _hwndSource;
     private TopEdgeAutoHideController? _topEdgeAutoHide;
     private WindowShowAnimation? _showAnimation;
-    private bool _initialContentRendered;
-    private bool _startupCloaked;
+    private DispatcherOperation? _pendingHide;
 
     public bool IsTopEdgeDocked => _topEdgeAutoHide?.IsDocked == true;
     public bool IsTopEdgeCollapsed => _topEdgeAutoHide?.IsCollapsed == true;
+
+    internal void PrepareHiddenLayout()
+    {
+        // 隐藏的 Window 默认是 Collapsed。直接测量内容才能提前创建控件模板。
+        ApplyTemplate();
+        if (Content is UIElement content)
+        {
+            var width = double.IsNaN(Width) ? MinWidth : Math.Max(MinWidth, Width);
+            content.Measure(new Size(width, MaxHeight));
+        }
+    }
 
     public bool ExpandFromTopEdge()
     {
@@ -39,8 +50,6 @@ public partial class MainWindow : IDisposable
 
     internal void PrepareShowAnimation()
     {
-        // 首次显示已在 SourceInitialized 遮蔽，保留到启动布局完成。
-        if (!_initialContentRendered) return;
         StopShowAnimation();
         if (!IsVisible && !IsTopEdgeDocked && SystemParameters.ClientAreaAnimation)
             _showAnimation = WindowShowAnimation.TryCreate(this);
@@ -48,36 +57,46 @@ public partial class MainWindow : IDisposable
 
     internal void StartShowAnimation(Action activate)
     {
+        if (!IsVisible) return;
         if (_showAnimation?.IsActive != true)
         {
             activate();
             return;
         }
+
+        var mode = WindowActivationContext.Current;
         var foreground = Win32Helper.GetForegroundWindow();
-        var activationMode = WindowActivationContext.Current;
+        var lastInput = Win32Helper.GetLastInputTime();
         _showAnimation.Start(() =>
         {
-            if (!IsVisible) return;
-            // 用户在动画期间切换到了其他窗口，不能在动画结束后抢回焦点。
-            var currentForeground = Win32Helper.GetForegroundWindow();
-            if (currentForeground != 0 && currentForeground != foreground &&
-                !Win32Helper.IsForegroundWindow(this))
+            // Explorer 关闭托盘浮层也会切换前台。只有出现新输入才视为用户切走。
+            var current = Win32Helper.GetForegroundWindow();
+            if (current != 0 && current != foreground && !Win32Helper.IsForegroundWindow(this) &&
+                lastInput != Win32Helper.GetLastInputTime())
             {
                 if (_settings.HideWhenDeactivated && !_viewModel.IsTopmost && !IsTopEdgeDocked)
                     _viewModel.Hide();
                 return;
             }
-            using var scope = WindowActivationContext.Push(activationMode);
+            // 在首个可见帧沿用本次唤起的置前策略。
+            using var scope = WindowActivationContext.Push(mode);
             activate();
         });
     }
 
-    internal void StopShowAnimation()
+    internal void HideToTray()
     {
-        _showAnimation?.Dispose();
+        Hide();
+        _topEdgeAutoHide?.Undock(restoreWindow: false);
+    }
+
+    private void StopShowAnimation()
+    {
+        _pendingHide?.Abort();
+        _pendingHide = null;
+        var animation = _showAnimation;
         _showAnimation = null;
-        if (_startupCloaked) Win32Helper.SetWindowCloaked(this, cloaked: false);
-        _startupCloaked = false;
+        animation?.Dispose();
     }
 
     private void FocusInputAfterTopEdgeExpand()
@@ -116,17 +135,14 @@ public partial class MainWindow : IDisposable
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        if (_settings.HideOnStartup)
-            _startupCloaked = Win32Helper.SetWindowCloaked(this, cloaked: true);
-        else if (SystemParameters.ClientAreaAnimation)
-            _showAnimation = WindowShowAnimation.TryCreate(this);
+        // 首次显示前也要接收 Explorer 重建托盘的通知。
+        _hwndSource = Win32Helper.AddWndProcHook(this, WndProc);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        _viewModel.InitializeWindowLayoutConstraints();
-        _viewModel.UpdatePosition(_settings.HideOnStartup);
         // 等现代窗口模板安装完 WindowChrome 后再挂接，确保本钩子优先处理样式变更。
+        _hwndSource?.RemoveHook(WndProc);
         _hwndSource = Win32Helper.AddWndProcHook(this, WndProc);
         Win32Helper.DisableMaximize(this);
         _topEdgeAutoHide ??= new TopEdgeAutoHideController(this, () => _settings.AutoHideAtTopEdge,
@@ -134,50 +150,38 @@ public partial class MainWindow : IDisposable
             () => _showAnimation?.IsActive == true);
     }
 
-    protected override void OnContentRendered(EventArgs e)
-    {
-        // ContentRendered 在隐藏后再次显示时也可能触发，启动策略只执行一次。
-        if (_initialContentRendered)
-        {
-            base.OnContentRendered(e);
-            return;
-        }
-        if (_settings.HideOnStartup)
-        {
-            _viewModel.Hide();
-        }
-        else
-        {
-            _viewModel.Show();
-        }
-
-        _initialContentRendered = true;
-
-        base.OnContentRendered(e);
-    }
-
     protected override void OnDeactivated(EventArgs e)
     {
-        // 准备和移动窗口可能产生临时失焦；动画结束后才执行置前与输入聚焦。
-        if (_showAnimation?.IsActive == true)
-        {
-            base.OnDeactivated(e);
-            return;
-        }
-        _topEdgeAutoHide?.Update();
-        if (IsTopEdgeDocked)
-        {
-            base.OnDeactivated(e);
-            return;
-        }
-        if (_viewModel.IsTopmost) return;
-
-        // win32 api和wpf层面修改窗口显隐时表现有所不同，直接使用Hide可能会导致出现在Alt-Tab栏
-        // https://github.com/ZGGSONG/STranslate/issues/165
-        if (_settings.HideWhenDeactivated)
-            _viewModel.Hide();
-
         base.OnDeactivated(e);
+        if (!IsVisible || _showAnimation?.IsWaitingForReveal == true || _pendingHide != null)
+            return;
+
+        // WM_ACTIVATE 交接时前台句柄可能仍是旧值。在当前消息结束后确认失焦，
+        // 期间新的显示请求会取消这次检查。
+        _pendingHide = Dispatcher.InvokeAsync(() =>
+        {
+            _pendingHide = null;
+            if (!IsVisible || IsActive || Win32Helper.IsForegroundWindow(this)) return;
+            StopShowAnimation();
+            _topEdgeAutoHide?.Update();
+            if (_settings.HideWhenDeactivated && !_viewModel.IsTopmost && !IsTopEdgeDocked)
+                _viewModel.Hide();
+        }, DispatcherPriority.Input);
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || Application.Current is not App { IsShutdownRequested: false }) return;
+
+        // WPF 在 Closing 返回后才允许隐藏窗口。系统关闭和失焦都可以被后续唤起取消。
+        e.Cancel = true;
+        _pendingHide?.Abort();
+        _pendingHide = Dispatcher.InvokeAsync(() =>
+        {
+            _pendingHide = null;
+            _viewModel.Hide();
+        }, DispatcherPriority.Send);
     }
 
     private void OnClosed(object sender, EventArgs e)

@@ -147,27 +147,24 @@ public class WindowShowAnimationTests
                 using var animation = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(animation);
                 window.Show();
-                var completed = 0;
+                var revealed = 0;
                 animation.Start(() =>
                 {
                     Assert.True(window.Topmost);
                     Assert.NotEqual(0, GetWindowLong(hwnd, -20) & 0x00000008); // WS_EX_TOPMOST
-                    Assert.Equal(originalBounds.Top, GetBounds(window).Top);
-                    completed++;
+                    Assert.False(IsCloaked(window));
+                    Assert.NotEqual(originalBounds.Top, GetBounds(window).Top);
+                    revealed++;
+                    Assert.True(animation.IsActive);
+                    Assert.Equal(hwnd, new WindowInteropHelper(window).Handle);
+                    Assert.Equal(180, source.Top);
+                    Assert.Equal(160, source.Left);
+                    Assert.Equal(topmost, source.Topmost);
+                    Assert.Same(transform, root.RenderTransform);
+                    window.Height += 60;
+                    window.UpdateLayout();
                 });
                 animation.Start();
-                PumpUntil(() => !IsCloaked(window));
-                Assert.True(animation.IsActive);
-                Assert.NotEqual(originalBounds.Top, GetBounds(window).Top);
-                Assert.Equal(hwnd, new WindowInteropHelper(window).Handle);
-                Assert.Equal(180, source.Top);
-                Assert.Equal(160, source.Left);
-                Assert.True(window.Topmost);
-                Assert.NotEqual(0, GetWindowLong(hwnd, -20) & 0x00000008);
-                Assert.Equal(topmost, source.Topmost);
-                Assert.Same(transform, root.RenderTransform);
-                window.Height += 60;
-                window.UpdateLayout();
                 PumpUntil(() => !animation.IsActive);
                 Assert.Equal(originalBounds.Top, GetBounds(window).Top);
                 Assert.Equal(originalBounds.Left, GetBounds(window).Left);
@@ -179,7 +176,40 @@ public class WindowShowAnimationTests
                 Assert.Equal(topmost, source.Topmost);
                 Assert.Equal(topmost, window.Topmost);
                 Assert.Equal(topmost, (GetWindowLong(hwnd, -20) & 0x00000008) != 0);
-                Assert.Equal(1, completed);
+                Assert.Equal(1, revealed);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public void RapidHideAndShowOnlyActivatesTheLatestRequestOnItsFirstVisibleFrame()
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindow();
+            window.ShowActivated = false;
+            try
+            {
+                using var first = WindowShowAnimation.TryCreate(window);
+                Assert.NotNull(first);
+                window.Show();
+                var activations = 0;
+                first.Start(() => activations += 10);
+                window.Hide();
+                using var second = WindowShowAnimation.TryCreate(window);
+                Assert.NotNull(second);
+                window.Show();
+                second.Start(() =>
+                {
+                    Assert.False(IsCloaked(window));
+                    Assert.True(second.IsActive);
+                    activations++;
+                });
+                Assert.False(first.IsActive);
+                PumpUntil(() => !second.IsActive);
+                Assert.Equal(1, activations);
+                Assert.True(window.IsVisible);
             }
             finally { window.Close(); }
         });
@@ -228,8 +258,8 @@ public class WindowShowAnimationTests
                 using var animation = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(animation);
                 var foreground = Win32Helper.GetForegroundWindow();
-                var completed = false;
-                animation.Start(() => completed = true);
+                var revealed = false;
+                animation.Start(() => revealed = true);
                 PumpUntil(() => !IsCloaked(window));
                 Assert.True(window.Topmost);
                 Assert.False(source.Topmost);
@@ -237,7 +267,7 @@ public class WindowShowAnimationTests
                 source.Topmost = latestTopmost;
                 window.Hide();
                 Assert.False(animation.IsActive);
-                Assert.False(completed);
+                Assert.True(revealed);
                 Assert.False(window.IsVisible);
                 Assert.Same(binding, BindingOperations.GetBindingBase(window, Window.TopmostProperty));
                 Assert.Equal(latestTopmost, window.Topmost);
@@ -263,8 +293,8 @@ public class WindowShowAnimationTests
                 var bounds = GetBounds(window);
                 using var animation = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(animation);
-                var completed = false;
-                animation.Start(() => completed = true);
+                var revealed = false;
+                animation.Start(() => revealed = true);
                 if (running) PumpUntil(() => !IsCloaked(window));
                 window.Visibility = Visibility.Collapsed;
                 Assert.False(animation.IsActive);
@@ -273,7 +303,7 @@ public class WindowShowAnimationTests
                 Assert.False(window.Topmost);
                 PumpFor(TimeSpan.FromMilliseconds(320));
                 Assert.False(window.IsVisible);
-                Assert.False(completed);
+                Assert.Equal(running, revealed);
                 using var next = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(next);
                 animation.Dispose();
@@ -301,13 +331,13 @@ public class WindowShowAnimationTests
                 using var animation = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(animation);
                 window.LocationChanged += (_, _) => window.Visibility = Visibility.Collapsed;
-                var completed = false;
-                animation.Start(() => completed = true);
+                var revealed = false;
+                animation.Start(() => revealed = true);
                 PumpUntil(() => !animation.IsActive);
                 Assert.False(window.IsVisible);
                 Assert.False(IsCloaked(window));
                 Assert.Equal(bounds, GetBounds(window));
-                Assert.False(completed);
+                Assert.False(revealed);
             }
             finally { window.Close(); }
         });
@@ -353,12 +383,12 @@ public class WindowShowAnimationTests
             window.Show();
             using var animation = WindowShowAnimation.TryCreate(window);
             Assert.NotNull(animation);
-            var completed = false;
-            animation.Start(() => completed = true);
+            var revealed = false;
+            animation.Start(() => revealed = true);
             if (running) PumpUntil(() => !IsCloaked(window));
             window.Close();
             Assert.False(animation.IsActive);
-            Assert.False(completed);
+            Assert.Equal(running, revealed);
             PumpFor(TimeSpan.FromMilliseconds(320));
         });
     }

@@ -35,6 +35,7 @@ WINDOW_STYLE
 
 WINDOW_LONG_PTR_INDEX
 GetForegroundWindow
+GetLastInputInfo
 SetForegroundWindow
 GetWindowRect
 GetShellWindow
@@ -64,6 +65,7 @@ GlobalFree
 GetOEMCP
 
 GetClipboardSequenceNumber
+RegisterClipboardFormat
 AddClipboardFormatListener
 RemoveClipboardFormatListener
 
