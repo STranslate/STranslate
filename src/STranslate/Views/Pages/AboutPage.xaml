@@ -90,10 +90,12 @@
                     <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="12">
                         <Button
                             Command="{Binding TogglePortableModeCommand}"
+                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
                             Content="{DynamicResource EnablePortableMode}"
                             Visibility="{Binding IsPortableMode, Converter={cnvt:BoolToVisibilityInverseConverter}}" />
                         <Button
                             Command="{Binding TogglePortableModeCommand}"
+                            CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
                             Content="{DynamicResource DisablePortableMode}"
                             Visibility="{Binding IsPortableMode, Converter={cnvt:BoolToVisibilityConverter}}" />
                     </ikw:SimpleStackPanel>
@@ -151,8 +153,7 @@
                                 MinWidth="200"
                                 DisplayMemberPath="Display"
                                 ItemsSource="{Binding DataProvider.S3Providers}"
-                                SelectionChanged="S3ProviderComboBox_SelectionChanged"
-                                SelectedValue="{Binding Settings.Backup.S3Provider}"
+                                SelectedValue="{Binding SelectedS3Provider, Mode=TwoWay}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>
                         <ui:SettingsCard
@@ -219,10 +220,16 @@
                         </ui:SettingsCard>
 
                         <ui:SettingsCard Header="{DynamicResource Backup}">
-                            <Button Command="{Binding BackupCommand}" Content="{DynamicResource CreateBackup}" />
+                            <Button
+                                Command="{Binding BackupCommand}"
+                                CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                                Content="{DynamicResource CreateBackup}" />
                         </ui:SettingsCard>
                         <ui:SettingsCard Header="{DynamicResource Restore}">
-                            <Button Command="{Binding RestoreCommand}" Content="{DynamicResource RestoreBackup}" />
+                            <Button
+                                Command="{Binding RestoreCommand}"
+                                CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                                Content="{DynamicResource RestoreBackup}" />
                         </ui:SettingsCard>
                     </ui:SettingsExpander.Items>
                 </ui:SettingsExpander>

@@ -86,7 +86,7 @@
   4. 上传成功后删除本地临时 zip；旧版本只写路径的 `.BACKUP` 文件按 WebDav 兼容。
 - 远程恢复：
   1. 通过 `IRemoteBackupClient.ListAsync()` 拉取 `STranslate/` 前缀下的 zip 列表。
-  2. 在 `RemoteBackupContentDialog` 中下载所选 zip；S3 不支持重命名，因此不显示编辑入口。
+  2. 在 `RemoteBackupContentDialog` 中把所选 zip 下载到系统临时目录的唯一文件；远端对象名仅用于请求，不会覆盖本地同名文件。失败或取消时清理临时文件。S3 不支持重命名，因此不显示编辑入口。
   3. 通过 Host 执行还原并重启。
 
 ## 关键数据结构/配置

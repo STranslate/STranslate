@@ -6,7 +6,6 @@ using STranslate.Core;
 using STranslate.Plugin;
 using STranslate.Services;
 using System.Collections.ObjectModel;
-using System.IO;
 
 namespace STranslate.Controls;
 
@@ -35,26 +34,35 @@ public partial class RemoteBackupContentDialog
         DataContext = this;
     }
 
+    private bool _closed;
     private ContentDialogResult _result = ContentDialogResult.None;
 
-    public new async Task<ContentDialogResult> ShowAsync()
+    public new async Task<ContentDialogResult> ShowAsync(System.Windows.Window owner)
     {
-        await base.ShowAsync();
+        await base.ShowAsync(owner);
+        _closed = true;
+        if (DownloadCommand.ExecutionTask is { IsCompleted: false } pending)
+        {
+            DownloadCommand.Cancel();
+            await pending;
+        }
+
         return _result;
     }
 
     [RelayCommand]
-    private async Task DownloadAsync(string fullName)
+    private async Task DownloadAsync(string fullName, CancellationToken cancellationToken)
     {
         try
         {
-            if (File.Exists(fullName))
-                File.Delete(fullName);
+            var (result, path) = await _client.DownloadToTempAsync(fullName, cancellationToken);
+            if (path != null)
+                FilePath = path;
+            if (_closed)
+                return;
 
-            var result = await _client.DownloadAsync(fullName, fullName);
             if (result.Success)
             {
-                FilePath = fullName;
                 _snackbar.ShowSuccess(_i18n.GetTranslation("DownloadSuccess"));
                 _result = ContentDialogResult.Primary;
                 Hide();
@@ -66,7 +74,8 @@ public partial class RemoteBackupContentDialog
         }
         catch (Exception ex)
         {
-            ShowException("DownloadException", ex);
+            if (!_closed)
+                ShowException("DownloadException", ex);
         }
     }
 

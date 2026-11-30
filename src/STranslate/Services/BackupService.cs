@@ -11,6 +11,7 @@ using STranslate.Plugin;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net;
+using System.Windows;
 using WebDav;
 
 namespace STranslate.Services;
@@ -25,7 +26,7 @@ public class BackupService(Settings Settings,
 
     #region Local Backup
 
-    public async Task LocalBackupAsync()
+    public async Task LocalBackupAsync(Window owner)
     {
         var saveFileDialog = new SaveFileDialog
         {
@@ -34,7 +35,7 @@ public class BackupService(Settings Settings,
             FileName = $"stranslate_backup_{DateTime.Now:yyyyMMddHHmmss}"
         };
 
-        if (saveFileDialog.ShowDialog() != true)
+        if (saveFileDialog.ShowDialog(owner) != true)
             return;
 
         var dialog = new ContentDialog
@@ -45,7 +46,7 @@ public class BackupService(Settings Settings,
             DefaultButton = ContentDialogButton.Close,
             Content = i18n.GetTranslation("ConfirmRestartAndBackup"),
         };
-        var dialogResult = await dialog.ShowAsync();
+        var dialogResult = await dialog.ShowAsync(owner);
         if (dialogResult != ContentDialogResult.Primary)
             return;
 
@@ -65,14 +66,14 @@ public class BackupService(Settings Settings,
         App.RequestShutdown(AppShutdownReason.LocalBackup);
     }
 
-    public async Task LocalRestoreAsync()
+    public async Task LocalRestoreAsync(Window owner)
     {
         var openFileDialog = new OpenFileDialog
         {
             Title = i18n.GetTranslation("SelectRestoreFile"),
             Filter = "zip(*.zip)|*.zip"
         };
-        if (openFileDialog.ShowDialog() != true)
+        if (openFileDialog.ShowDialog(owner) != true)
             return;
 
         var dialog = new ContentDialog
@@ -83,7 +84,7 @@ public class BackupService(Settings Settings,
             DefaultButton = ContentDialogButton.Close,
             Content = i18n.GetTranslation("ConfirmRestartAndRestore"),
         };
-        var dialogResult = await dialog.ShowAsync();
+        var dialogResult = await dialog.ShowAsync(owner);
         if (dialogResult != ContentDialogResult.Primary)
             return;
 
@@ -109,7 +110,7 @@ public class BackupService(Settings Settings,
 
     #region WebDav Backup
 
-    public async Task PreWebDavBackupAsync()
+    public async Task PreWebDavBackupAsync(Window owner)
     {
         // 测试连接是否成功
         var (isSuccess, client, message) = await CreateWebDavClientAsync();
@@ -129,7 +130,7 @@ public class BackupService(Settings Settings,
             DefaultButton = ContentDialogButton.Close,
             Content = i18n.GetTranslation("ConfirmRestartAndBackup"),
         };
-        var dialogResult = await dialog.ShowAsync();
+        var dialogResult = await dialog.ShowAsync(owner);
         if (dialogResult != ContentDialogResult.Primary)
             return;
 
@@ -192,7 +193,7 @@ public class BackupService(Settings Settings,
         }
     }
 
-    public async Task WebDavRestoreAsync()
+    public async Task WebDavRestoreAsync(Window owner)
     {
         var (isSuccess, client, message) = await CreateWebDavClientAsync();
         if (!isSuccess || client is null)
@@ -220,7 +221,7 @@ public class BackupService(Settings Settings,
                 client,
                 new ObservableCollection<RemoteBackupFile>(files.Select(file => new RemoteBackupFile(file))));
 
-            if (await contentDialog.ShowAsync() != ContentDialogResult.Primary)
+            if (await contentDialog.ShowAsync(owner) != ContentDialogResult.Primary)
             {
                 CleanupCache(contentDialog.FilePath);
                 return;
@@ -234,7 +235,7 @@ public class BackupService(Settings Settings,
                 DefaultButton = ContentDialogButton.Close,
                 Content = i18n.GetTranslation("ConfirmRestartAndRestore"),
             };
-            var dialogResult = await dialog.ShowAsync();
+            var dialogResult = await dialog.ShowAsync(owner);
             if (dialogResult != ContentDialogResult.Primary)
             {
                 CleanupCache(contentDialog.FilePath);
@@ -309,7 +310,7 @@ public class BackupService(Settings Settings,
 
     #region S3 Backup
 
-    public async Task PreS3BackupAsync()
+    public async Task PreS3BackupAsync(Window owner)
     {
         var (isSuccess, client, message) = await CreateS3ClientAsync();
         if (!isSuccess || client is null)
@@ -328,7 +329,7 @@ public class BackupService(Settings Settings,
             DefaultButton = ContentDialogButton.Close,
             Content = i18n.GetTranslation("ConfirmRestartAndBackup"),
         };
-        var dialogResult = await dialog.ShowAsync();
+        var dialogResult = await dialog.ShowAsync(owner);
         if (dialogResult != ContentDialogResult.Primary)
             return;
 
@@ -391,7 +392,7 @@ public class BackupService(Settings Settings,
         }
     }
 
-    public async Task S3RestoreAsync()
+    public async Task S3RestoreAsync(Window owner)
     {
         var (isSuccess, client, message) = await CreateS3ClientAsync();
         if (!isSuccess || client is null)
@@ -419,7 +420,7 @@ public class BackupService(Settings Settings,
                 client,
                 new ObservableCollection<RemoteBackupFile>(files.Select(file => new RemoteBackupFile(file))));
 
-            if (await contentDialog.ShowAsync() != ContentDialogResult.Primary)
+            if (await contentDialog.ShowAsync(owner) != ContentDialogResult.Primary)
             {
                 CleanupCache(contentDialog.FilePath);
                 return;
@@ -433,7 +434,7 @@ public class BackupService(Settings Settings,
                 DefaultButton = ContentDialogButton.Close,
                 Content = i18n.GetTranslation("ConfirmRestartAndRestore"),
             };
-            var dialogResult = await dialog.ShowAsync();
+            var dialogResult = await dialog.ShowAsync(owner);
             if (dialogResult != ContentDialogResult.Primary)
             {
                 CleanupCache(contentDialog.FilePath);

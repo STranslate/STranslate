@@ -22,7 +22,7 @@ public sealed class S3BackupClient(AmazonS3Client client, string bucket, string 
                 ContinuationToken = continuationToken,
             }, cancellationToken);
 
-            foreach (var item in response.S3Objects)
+            foreach (var item in response.S3Objects ?? [])
             {
                 var fileName = item.Key[prefix.Length..];
                 if (!string.IsNullOrWhiteSpace(fileName) &&
