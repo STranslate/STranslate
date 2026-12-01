@@ -8,6 +8,7 @@ using STranslate.Services;
 using STranslate.Views;
 using System.Diagnostics;
 using System.IO;
+using System.Windows;
 
 namespace STranslate.ViewModels.Pages;
 
@@ -26,6 +27,21 @@ public partial class AboutViewModel(
 
     public Settings Settings { get; } = settings;
     public DataProvider DataProvider { get; } = dataProvider;
+
+    public S3ProviderType SelectedS3Provider
+    {
+        get => Settings.Backup.S3Provider;
+        set
+        {
+            var backup = Settings.Backup;
+            if (backup.S3Provider == value)
+                return;
+
+            backup.S3Provider = value;
+            backup.ApplyS3ProviderPreset();
+            OnPropertyChanged();
+        }
+    }
     public bool IsPortableMode => DataLocation.PortableDataLocationInUse();
     public string Version => Constant.Version switch
     {
@@ -66,8 +82,11 @@ public partial class AboutViewModel(
     private void LocateCache() => Locate(DataLocation.CacheDirectory);
 
     [RelayCommand]
-    private async Task TogglePortableModeAsync()
+    private async Task TogglePortableModeAsync(Window? owner)
     {
+        if (owner is null)
+            return;
+
         var isPortableMode = IsPortableMode;
 
         if (await new ContentDialog
@@ -79,7 +98,7 @@ public partial class AboutViewModel(
             Content = i18n.GetTranslation(isPortableMode
                 ? "ConfirmRestartAndDisablePortableMode"
                 : "ConfirmRestartAndEnablePortableMode")
-        }.ShowAsync() != ContentDialogResult.Primary)
+        }.ShowAsync(owner) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -140,21 +159,43 @@ public partial class AboutViewModel(
     }
 
     [RelayCommand]
-    private async Task BackupAsync()
+    private async Task BackupAsync(Window? owner)
     {
-        if (Settings.Backup.Type == BackupType.Local)
-            await backupService.LocalBackupAsync();
-        else
-            await backupService.PreWebDavBackupAsync();
+        if (owner is null)
+            return;
+
+        switch (Settings.Backup.Type)
+        {
+            case BackupType.Local:
+                await backupService.LocalBackupAsync(owner);
+                break;
+            case BackupType.S3:
+                await backupService.PreS3BackupAsync(owner);
+                break;
+            default:
+                await backupService.PreWebDavBackupAsync(owner);
+                break;
+        }
     }
 
     [RelayCommand]
-    private async Task RestoreAsync()
+    private async Task RestoreAsync(Window? owner)
     {
-        if (Settings.Backup.Type == BackupType.Local)
-            await backupService.LocalRestoreAsync();
-        else
-            await backupService.WebDavRestoreAsync();
+        if (owner is null)
+            return;
+
+        switch (Settings.Backup.Type)
+        {
+            case BackupType.Local:
+                await backupService.LocalRestoreAsync(owner);
+                break;
+            case BackupType.S3:
+                await backupService.S3RestoreAsync(owner);
+                break;
+            default:
+                await backupService.WebDavRestoreAsync(owner);
+                break;
+        }
     }
 
     #endregion
