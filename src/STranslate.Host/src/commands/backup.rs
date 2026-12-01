@@ -7,6 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command as ProcessCommand;
 use std::thread;
 use std::time::Duration;
+use tempfile::TempDir;
 use zip::read::ZipArchive;
 use zip::write::FileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -73,8 +74,8 @@ pub fn handle_backup_command(matches: &ArgMatches) -> Result<(), Box<dyn Error>>
                 .into());
             }
 
-            for (source, target) in source_dirs.iter().zip(targets.iter()) {
-                restore_directory(archive, source, target, verbose)?;
+            restore_directories(archive, &source_dirs, &targets, verbose)?;
+            for (source, target) in source_dirs.iter().zip(&targets) {
                 println!("✅ 恢复完成: {} → {}", source, target);
             }
 
@@ -201,10 +202,95 @@ fn add_directory_recursively(
     Ok(())
 }
 
-fn restore_directory(
+struct StagedRestore {
+    target: PathBuf,
+    workspace: TempDir,
+    original_moved: bool,
+    installed: bool,
+}
+
+impl StagedRestore {
+    fn install(&mut self) -> io::Result<()> {
+        match fs::rename(&self.target, self.workspace.path().join("original")) {
+            Ok(()) => self.original_moved = true,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        fs::rename(self.workspace.path().join("new"), &self.target)?;
+        self.installed = true;
+        Ok(())
+    }
+
+    fn rollback(&self) -> io::Result<()> {
+        if self.installed {
+            fs::rename(&self.target, self.workspace.path().join("new"))?;
+        }
+        if self.original_moved {
+            fs::rename(self.workspace.path().join("original"), &self.target)?;
+        }
+        Ok(())
+    }
+}
+
+fn restore_directories(
     archive_path: &str,
+    sources: &[&String],
+    targets: &[&String],
+    verbose: bool,
+) -> Result<(), Box<dyn Error>> {
+    let mut archive = ZipArchive::new(File::open(archive_path)?)?;
+    let mut staged: Vec<StagedRestore> = Vec::new();
+    for (source, target) in sources.iter().zip(targets) {
+        let target = std::path::absolute(target.as_str())?;
+        let parent = target.parent().ok_or("恢复目标必须有父目录")?;
+        fs::create_dir_all(parent)?;
+        let target = parent
+            .canonicalize()?
+            .join(target.file_name().ok_or("恢复目标必须有目录名")?);
+        if staged
+            .iter()
+            .any(|item| item.target.starts_with(&target) || target.starts_with(&item.target))
+        {
+            return Err("恢复目标目录不能重叠".into());
+        }
+        // 同卷暂存，所有目录解压成功后才开始替换。
+        let workspace = tempfile::Builder::new()
+            .prefix(".stranslate-restore-")
+            .tempdir_in(parent)?;
+        let destination = workspace.path().join("new");
+        fs::create_dir(&destination)?;
+        extract_directory(&mut archive, source, &destination, verbose)?;
+        staged.push(StagedRestore {
+            target,
+            workspace,
+            original_moved: false,
+            installed: false,
+        });
+    }
+
+    for index in 0..staged.len() {
+        if let Err(error) = staged[index].install() {
+            let mut message = format!("替换目录 {} 失败: {error}", staged[index].target.display());
+            for item in staged.drain(..=index).rev() {
+                if let Err(rollback_error) = item.rollback() {
+                    let saved = item.workspace.keep();
+                    message.push_str(&format!(
+                        "；回滚 {} 失败: {rollback_error}，暂存目录保留于 {}",
+                        item.target.display(),
+                        saved.display()
+                    ));
+                }
+            }
+            return Err(message.into());
+        }
+    }
+    Ok(())
+}
+
+fn extract_directory(
+    archive: &mut ZipArchive<File>,
     source_dir: &str,
-    target_dir: &str,
+    target_path: &Path,
     verbose: bool,
 ) -> Result<(), Box<dyn Error>> {
     let source_in_zip = normalize_zip_path(source_dir);
@@ -215,28 +301,6 @@ fn restore_directory(
         return Err("恢复目录名称不能包含 ..".into());
     }
 
-    let archive_path = Path::new(archive_path);
-    if !archive_path.exists() {
-        return Err(format!("备份文件不存在: {}", archive_path.display()).into());
-    }
-
-    if verbose {
-        println!("♻️  正在恢复目录 '{}' 到 '{}'", source_in_zip, target_dir);
-    }
-
-    let target_path = Path::new(target_dir);
-
-    if target_path.exists() {
-        if target_path.is_dir() {
-            fs::remove_dir_all(target_path)?;
-        } else {
-            fs::remove_file(target_path)?;
-        }
-    }
-    fs::create_dir_all(target_path)?;
-
-    let file = File::open(archive_path)?;
-    let mut archive = ZipArchive::new(file)?;
     let prefix = Path::new(&source_in_zip);
     let mut restored_any = false;
 
@@ -251,12 +315,21 @@ fn restore_directory(
             continue;
         }
 
-        restored_any = true;
-
         let relative = enclosed.strip_prefix(prefix)?;
         if relative.components().next().is_none() {
+            if !entry.is_dir() {
+                return Err(format!("备份中的 {source_in_zip} 不是目录").into());
+            }
+            restored_any = true;
             continue;
         }
+        if relative
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_)))
+        {
+            return Err(format!("备份中的路径无效: {}", enclosed.display()).into());
+        }
+        restored_any = true;
 
         let out_path = target_path.join(relative);
 

@@ -71,7 +71,8 @@ public sealed class WebDavBackupClient(WebDavClient client, string absolutePath)
         string localFilePath,
         CancellationToken cancellationToken = default)
     {
-        using var response = await client.GetRawFile($"{absolutePath}{fileName}");
+        using var response = await client.GetRawFile($"{absolutePath}{fileName}",
+            new GetFileParameters { CancellationToken = cancellationToken });
         if (!response.IsSuccessful || response.StatusCode != 200)
             return RemoteBackupResult.Fail(response.StatusCode, response.Description);
 

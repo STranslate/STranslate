@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+tempfile = "3"
 clap = { version = "4.0", features = ["derive"] }
 zip = "0.6"
 chrono = { version = "0.4", features = ["serde"] }
