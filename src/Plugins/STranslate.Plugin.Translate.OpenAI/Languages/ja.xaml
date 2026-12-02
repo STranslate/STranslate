@@ -10,4 +10,24 @@
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters">追加リクエストパラメーター</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description">リクエストのルートにマージする JSON オブジェクトを入力します。プラグインが生成する組み込みフィールドは上書きできません。</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature">温度パラメーターを送信</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature_Description">オンにすると下の値を送信し、オフにすると温度パラメーターを省略します。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_RefreshModels">モデル一覧を更新</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_CancelRefreshModels">モデル一覧の取得をキャンセル</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoading">モデルを取得中…</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoaded">{0} 件のモデルを取得しました。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsUnavailable">モデル一覧を取得できません。モデル ID を手入力できます。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Empty">未設定</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Summary">設定済み {0} 件 · {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_KeyPair">{0}、{1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_NeedsReview">保存された設定にエラーがあります。編集画面で確認してください。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit">追加リクエストパラメーターを編集</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_JsonLabel">追加フィールド（JSON）</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Format">整形</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ClearHint">空欄のまま保存すると追加パラメーターを消去できます。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJson">JSON の形式に誤りがあります。引用符、コンマ、括弧を確認してください。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJsonAt">{0} 行 {1} 列付近の JSON に誤りがあります。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ObjectRequired">最上位には JSON オブジェクトを指定してください。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_TemperatureField">temperature を削除し、「温度 (Temperature)」で設定してください。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ReservedField">「{0}」を削除してください。現在の API モードではプラグインがこのフィールドを設定します。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_DuplicateField">「{0}」が重複しています。最上位の各フィールドは一度だけ指定できます。</sys:String>
 </ResourceDictionary>

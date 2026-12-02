@@ -10,4 +10,24 @@
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters">附加請求參數</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description">填寫要合併到請求根物件的 JSON。不能覆寫外掛程式產生的內建欄位。</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature">傳送溫度參數</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature_Description">關閉時省略溫度參數，開啟後傳送下方設定的值。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_RefreshModels">重新整理模型清單</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_CancelRefreshModels">取消取得模型清單</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoading">正在取得模型…</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoaded">已取得 {0} 個模型。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsUnavailable">無法取得模型清單，可手動輸入模型 ID。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Empty">未設定</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Summary">已設定 {0} 項 · {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_KeyPair">{0}、{1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_NeedsReview">設定需要修正，請點選編輯查看原因。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit">編輯附加請求參數</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_JsonLabel">附加欄位（JSON）</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Format">格式化</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ClearHint">留空並儲存即可清除附加參數。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJson">JSON 格式有誤，請檢查引號、逗號和括號。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJsonAt">第 {0} 行第 {1} 欄附近的 JSON 格式有誤。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ObjectRequired">最外層請使用 JSON 物件。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_TemperatureField">請移除 temperature，並在「溫度控制」中設定溫度。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ReservedField">請移除「{0}」，目前 API 模式下此欄位由外掛程式填寫。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_DuplicateField">欄位「{0}」重複。每個最上層欄位只能出現一次。</sys:String>
 </ResourceDictionary>

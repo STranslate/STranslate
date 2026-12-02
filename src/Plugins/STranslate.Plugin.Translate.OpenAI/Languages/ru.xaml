@@ -10,4 +10,24 @@
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters">Дополнительные параметры запроса</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description">Укажите объект JSON, который будет добавлен в корень запроса. Встроенные поля, которые формирует плагин, переопределить нельзя.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature">Отправлять параметр temperature</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature_Description">При включении отправляется указанное ниже значение, при выключении параметр температуры пропускается.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_RefreshModels">Обновить список моделей</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_CancelRefreshModels">Отменить загрузку списка моделей</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoading">Загрузка моделей…</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoaded">Получено моделей: {0}.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsUnavailable">Список моделей недоступен. Можно ввести идентификатор модели вручную.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Empty">Не настроено</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Summary">Задано полей ({0}) · {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_KeyPair">{0}, {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_NeedsReview">В сохранённых параметрах есть ошибка. Откройте редактор, чтобы исправить её.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit">Изменить дополнительные параметры запроса</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_JsonLabel">Дополнительные поля (JSON)</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Format">Форматировать</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ClearHint">Чтобы очистить дополнительные параметры, сохраните пустое поле.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJson">Некорректный JSON. Проверьте кавычки, запятые и скобки.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJsonAt">Ошибка JSON рядом со строкой {0}, столбцом {1}.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ObjectRequired">На верхнем уровне должен быть объект JSON.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_TemperatureField">Удалите temperature и задайте значение в настройке «Температура».</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ReservedField">Удалите поле «{0}». В текущем режиме API его заполняет плагин.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_DuplicateField">Поле «{0}» повторяется. Каждое поле верхнего уровня можно указать только один раз.</sys:String>
 </ResourceDictionary>

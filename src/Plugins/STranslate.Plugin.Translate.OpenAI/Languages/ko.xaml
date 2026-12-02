@@ -10,4 +10,24 @@
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters">추가 요청 매개 변수</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description">요청 루트에 병합할 JSON 개체를 입력하세요. 플러그인이 생성하는 기본 필드는 재정의할 수 없습니다.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature">온도 매개변수 전송</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature_Description">켜면 아래 값을 전송하고 끄면 온도 매개변수를 생략합니다.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_RefreshModels">모델 목록 새로 고침</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_CancelRefreshModels">모델 목록 가져오기 취소</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoading">모델을 가져오는 중…</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoaded">모델 {0}개를 가져왔습니다.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsUnavailable">모델 목록을 가져올 수 없습니다. 모델 ID를 직접 입력할 수 있습니다.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Empty">설정되지 않음</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Summary">설정된 항목 {0}개 · {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_KeyPair">{0}, {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_NeedsReview">저장된 설정에 오류가 있습니다. 편집을 눌러 확인하세요.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit">추가 요청 매개변수 편집</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_JsonLabel">추가 필드(JSON)</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Format">서식 정리</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ClearHint">입력란을 비우고 저장하면 추가 매개변수가 지워집니다.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJson">JSON 형식에 오류가 있습니다. 따옴표, 쉼표, 괄호를 확인하세요.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJsonAt">{0}행 {1}열 근처에 JSON 오류가 있습니다.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ObjectRequired">최상위 값으로 JSON 객체를 입력하세요.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_TemperatureField">temperature를 제거하고 ‘온도 (Temperature)’에서 설정하세요.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ReservedField">‘{0}’ 필드를 제거하세요. 현재 API 모드에서는 플러그인이 이 값을 설정합니다.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_DuplicateField">‘{0}’ 필드가 중복되었습니다. 각 최상위 필드는 한 번만 입력하세요.</sys:String>
 </ResourceDictionary>

@@ -1,0 +1,62 @@
+<ui:ContentDialog
+    x:Class="STranslate.Plugin.Translate.OpenAI.View.AdditionalParametersDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
+    Title="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit}"
+    CloseButtonText="{DynamicResource Cancel}"
+    DefaultButton="None"
+    IsPrimaryButtonEnabled="{Binding CanSave}"
+    PrimaryButtonStyle="{DynamicResource {x:Static ui:ThemeKeys.AccentButtonStyleKey}}"
+    PrimaryButtonText="{DynamicResource Save}">
+    <ui:ContentDialog.Resources>
+        <sys:Double x:Key="ContentDialogMinWidth">440</sys:Double>
+        <sys:Double x:Key="ContentDialogMaxWidth">560</sys:Double>
+    </ui:ContentDialog.Resources>
+
+    <ikw:SimpleStackPanel Spacing="8">
+        <ikw:SimpleStackPanel Margin="0,0,0,4" Orientation="Horizontal" Spacing="8">
+            <TextBlock Foreground="{DynamicResource {x:Static ui:ThemeKeys.TextFillColorSecondaryBrushKey}}"
+                       Text="{DynamicResource STranslate_Plugin_Translate_OpenAI_ApiMode}" />
+            <TextBlock Text="{Binding ModeName}" />
+        </ikw:SimpleStackPanel>
+        <Grid>
+            <TextBlock x:Name="JsonLabel" VerticalAlignment="Center"
+                       Text="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_JsonLabel}" />
+            <Button HorizontalAlignment="Right"
+                    Command="{Binding FormatJsonCommand}"
+                    Content="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Format}" />
+        </Grid>
+        <TextBox
+            x:Name="JsonEditor"
+            Height="190"
+            AcceptsReturn="True"
+            AutomationProperties.HelpText="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description}"
+            AutomationProperties.LabeledBy="{Binding ElementName=JsonLabel}"
+            CaretBrush="{DynamicResource {x:Static ui:ThemeKeys.TextControlForegroundKey}}"
+            FlowDirection="LeftToRight"
+            FontFamily="Consolas"
+            Foreground="{DynamicResource {x:Static ui:ThemeKeys.TextControlForegroundKey}}"
+            Text="{Binding Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            TextWrapping="Wrap"
+            VerticalContentAlignment="Top"
+            VerticalScrollBarVisibility="Auto"
+            ui:ControlHelper.PlaceholderText="{}{&quot;top_p&quot;: 0.9}" />
+        <TextBlock AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                    <Setter Property="Foreground" Value="{DynamicResource {x:Static ui:ThemeKeys.TextFillColorSecondaryBrushKey}}" />
+                    <Setter Property="Text" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ClearHint}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding CanSave}" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                            <Setter Property="Text" Value="{Binding Error}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </ikw:SimpleStackPanel>
+</ui:ContentDialog>

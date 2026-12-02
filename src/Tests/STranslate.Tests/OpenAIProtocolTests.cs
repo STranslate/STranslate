@@ -34,6 +34,9 @@ public class OpenAIProtocolTests
     [InlineData(OpenAIApiMode.Responses, "https://api.openai.com/v1", "https://api.openai.com/v1/responses")]
     [InlineData(OpenAIApiMode.Responses, "https://example.com/custom", "https://example.com/custom")]
     [InlineData(OpenAIApiMode.Responses, "https://example.com/custom#", "https://example.com/custom")]
+    [InlineData(OpenAIApiMode.ChatCompletions, "https://example.com/proxy/team/v1/", "https://example.com/proxy/team/v1/chat/completions")]
+    [InlineData(OpenAIApiMode.Responses, "https://example.com/api/v1?version=a", "https://example.com/api/v1/responses?version=a")]
+    [InlineData(OpenAIApiMode.Responses, "https://example.com/custom/v1#", "https://example.com/custom/v1")]
     public void BuildFinalUrl_UsesSelectedDefaultPathAndPreservesCustomPaths(
         OpenAIApiMode apiMode,
         string url,

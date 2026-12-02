@@ -170,15 +170,10 @@ public class Main : LlmTranslatePluginBase
             messages,
             temperature,
             Settings.AdditionalParametersJson,
-            Settings.SendTemperature);
+            Settings.SendTemperature,
+            Context.GetTranslation);
 
-        var option = new Options
-        {
-            Headers = new Dictionary<string, string>
-            {
-                { "Authorization", "Bearer " + Settings.ApiKey }
-            }
-        };
+        var option = OpenAIProtocol.CreateOptions(Settings.ApiKey);
 
         StringBuilder sb = new();
         var isThink = false;

@@ -3,18 +3,22 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
     xmlns:local="clr-namespace:STranslate.Plugin.Translate.OpenAI"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:plugin="clr-namespace:STranslate.Plugin;assembly=STranslate.Plugin"
     xmlns:s="https://github.com/zggsong/2022/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
     xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
     xmlns:vm="clr-namespace:STranslate.Plugin.Translate.OpenAI.ViewModel"
     d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
 
     <ikw:SimpleStackPanel Spacing="12">
         <!--  API 模式配置  -->
@@ -64,48 +68,78 @@
 
         <!--  Model 配置  -->
         <ui:SettingsCard Header="{DynamicResource Model}">
+            <ui:SettingsCard.Style>
+                <Style BasedOn="{StaticResource {x:Type ui:SettingsCard}}" TargetType="ui:SettingsCard">
+                    <Setter Property="Description" Value="{Binding ModelListStatus}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding RefreshModelsCommand.CanBeCanceled}" Value="True">
+                            <Setter Property="Description" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_ModelsLoading}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ui:SettingsCard.Style>
             <ui:SettingsCard.HeaderIcon>
                 <ui:FontIcon FontFamily="{StaticResource {x:Static ui:ThemeKeys.FluentSystemIconsKey}}" Glyph="&#xF0797;" />
             </ui:SettingsCard.HeaderIcon>
-            <ComboBox
-                MinWidth="200"
-                IsEditable="True"
-                ItemsSource="{Binding Models}"
-                SelectedItem="{Binding Model, Mode=TwoWay}">
-                <i:Interaction.Triggers>
-                    <i:EventTrigger EventName="LostFocus">
-                        <i:InvokeCommandAction Command="{Binding AddModelCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ComboBox}, Path=Text}" />
-                    </i:EventTrigger>
-                </i:Interaction.Triggers>
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                VerticalAlignment="Center"
-                                Text="{Binding}" />
-                            <Button
-                                Grid.Column="1"
-                                Margin="4,0,0,0"
-                                Padding="4"
-                                VerticalAlignment="Center"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Command="{Binding DataContext.DeleteModelCommand, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                CommandParameter="{Binding}">
-                                <ui:FontIcon
-                                    FontSize="{DynamicResource STControlFontSize12}"
-                                    Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                    Icon="{x:Static ui:FluentSystemIcons.Delete_24_Regular}" />
-                            </Button>
-                        </Grid>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox
+                    x:Name="ModelBox"
+                    Width="240"
+                    DropDownClosed="OnModelDropDownClosed"
+                    IsEditable="True"
+                    ItemsSource="{Binding Models}"
+                    LostKeyboardFocus="OnModelLostKeyboardFocus"
+                    PreviewKeyDown="OnModelKeyDown"
+                    Text="{Binding Model, Mode=OneWay}">
+                    <ComboBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ComboBox.ItemsPanel>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <Button
+                                    DockPanel.Dock="Right"
+                                    Margin="4,0,0,0"
+                                    Padding="4"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{Binding DataContext.DeleteModelCommand, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip="{DynamicResource Delete}">
+                                    <ui:FontIcon
+                                        FontSize="{DynamicResource STControlFontSize12}"
+                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                        Icon="{x:Static ui:FluentSystemIcons.Delete_24_Regular}" />
+                                </Button>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                    <Button.Style>
+                        <Style BasedOn="{StaticResource {x:Type Button}}" TargetType="Button">
+                            <Setter Property="Command" Value="{Binding RefreshModelsCommand}" />
+                            <Setter Property="Content" Value="{x:Static ui:FluentSystemIcons.ArrowClockwise_20_Regular}" />
+                            <Setter Property="ToolTip" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_RefreshModels}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RefreshModelsCommand.CanBeCanceled}" Value="True">
+                                    <Setter Property="Command" Value="{Binding RefreshModelsCancelCommand}" />
+                                    <Setter Property="Content" Value="{x:Static ui:FluentSystemIcons.Dismiss_20_Regular}" />
+                                    <Setter Property="ToolTip" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_CancelRefreshModels}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.ContentTemplate>
+                        <DataTemplate>
+                            <ui:FontIcon Icon="{Binding}" />
+                        </DataTemplate>
+                    </Button.ContentTemplate>
+                </Button>
+            </ikw:SimpleStackPanel>
         </ui:SettingsCard>
 
         <!--  提示词选择和编辑  -->
@@ -128,48 +162,52 @@
             </ikw:SimpleStackPanel>
         </ui:SettingsCard>
 
-        <ui:SettingsCard Header="{DynamicResource STranslate_Plugin_Translate_OpenAI_SendTemperature}">
-            <ui:ToggleSwitch IsOn="{Binding SendTemperature, Mode=TwoWay}"
-                             AutomationProperties.Name="{DynamicResource STranslate_Plugin_Translate_OpenAI_SendTemperature}" />
-        </ui:SettingsCard>
-
-        <ui:SettingsCard Description="{DynamicResource Temperature_Description}" Header="{DynamicResource Temperature}">
+        <ui:SettingsCard Description="{DynamicResource STranslate_Plugin_Translate_OpenAI_SendTemperature_Description}" Header="{DynamicResource Temperature}">
             <ui:SettingsCard.HeaderIcon>
                 <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Temperature_20_Regular}" />
             </ui:SettingsCard.HeaderIcon>
-
-            <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="8">
-                <Slider
-                    x:Name="PART_TempSlider"
-                    IsEnabled="{Binding SendTemperature}"
-                    MinWidth="200"
-                    IsSnapToTickEnabled="True"
-                    Maximum="2.0"
-                    Minimum="0.0"
-                    TickFrequency="0.1"
-                    TickPlacement="Both"
-                    Value="{Binding Temperature}" />
-
-                <TextBlock VerticalAlignment="Center" Text="{Binding ElementName=PART_TempSlider, Path=Value, StringFormat=F1}" />
+            <ikw:SimpleStackPanel Spacing="6">
+                <ui:ToggleSwitch
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="{DynamicResource STranslate_Plugin_Translate_OpenAI_SendTemperature}"
+                    IsOn="{Binding SendTemperature, Mode=TwoWay}" />
+                <ikw:SimpleStackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{Binding SendTemperature, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Slider
+                        x:Name="PART_TempSlider"
+                        MinWidth="200"
+                        AutomationProperties.Name="{DynamicResource Temperature}"
+                        IsSnapToTickEnabled="True"
+                        Maximum="2.0"
+                        Minimum="0.0"
+                        TickFrequency="0.1"
+                        TickPlacement="Both"
+                        ToolTip="{DynamicResource Temperature_Description}"
+                        Value="{Binding Temperature}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding ElementName=PART_TempSlider, Path=Value, StringFormat=F1}" />
+                </ikw:SimpleStackPanel>
             </ikw:SimpleStackPanel>
         </ui:SettingsCard>
 
         <!--  附加请求参数  -->
-        <ui:SettingsCard
-            Description="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description}"
-            Header="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters}">
+        <ui:SettingsCard Header="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters}">
+            <ui:SettingsCard.Resources>
+                <sys:Double x:Key="SettingsCardWrapThreshold">320</sys:Double>
+            </ui:SettingsCard.Resources>
             <ui:SettingsCard.HeaderIcon>
                 <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Code_20_Regular}" />
             </ui:SettingsCard.HeaderIcon>
-            <TextBox
-                MinWidth="300"
-                MinHeight="80"
-                AcceptsReturn="True"
-                FontFamily="Consolas"
-                Text="{Binding AdditionalParametersJson, UpdateSourceTrigger=PropertyChanged}"
-                TextWrapping="Wrap"
-                ui:ControlHelper.PlaceholderText="{}{&quot;thinking&quot;: {&quot;type&quot;: &quot;enabled&quot;}}"
-                VerticalScrollBarVisibility="Auto" />
+            <ui:SettingsCard.Description>
+                <TextBlock Text="{Binding AdditionalParametersSummary}" TextTrimming="CharacterEllipsis" />
+            </ui:SettingsCard.Description>
+            <Button
+                AutomationProperties.Name="{DynamicResource STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit}"
+                Command="{Binding EditAdditionalParametersCommand}"
+                CommandParameter="{Binding RelativeSource={RelativeSource Self}}">
+                <ui:IconAndText Content="{DynamicResource EditPrompt_Content}" Icon="{x:Static ui:FluentSystemIcons.Edit_24_Regular}" />
+            </Button>
         </ui:SettingsCard>
 
 

@@ -9,4 +9,24 @@
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters">پارامترهای اضافی درخواست</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Description">یک شیء JSON وارد کنید تا با ریشه درخواست ادغام شود. فیلدهای داخلی تولیدشده توسط افزونه قابل بازنویسی نیستند.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature">ارسال پارامتر دما</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_SendTemperature_Description">در صورت فعال بودن، مقدار زیر ارسال می‌شود. در صورت غیرفعال بودن، پارامتر دما حذف می‌شود.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_RefreshModels">تازه‌سازی فهرست مدل‌ها</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_CancelRefreshModels">لغو دریافت فهرست مدل‌ها</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoading">در حال دریافت مدل‌ها…</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsLoaded">تعداد مدل‌های دریافت‌شده: {0}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_ModelsUnavailable">فهرست مدل‌ها در دسترس نیست. می‌توانید شناسهٔ مدل را دستی وارد کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Empty">تنظیم نشده</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Summary">تعداد فیلدهای تنظیم‌شده {0} · {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_KeyPair">{0}، {1}</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_NeedsReview">پارامترهای ذخیره‌شده خطا دارند. برای اصلاح آن‌ها ویرایشگر را باز کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Edit">ویرایش پارامترهای اضافی درخواست</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_JsonLabel">فیلدهای اضافی (JSON)</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_Format">قالب‌بندی</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ClearHint">برای پاک کردن پارامترهای اضافی، کادر را خالی بگذارید و ذخیره کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJson">قالب JSON نامعتبر است. علامت‌های نقل‌قول، ویرگول‌ها و پرانتزها را بررسی کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_InvalidJsonAt">خطای JSON نزدیک خط {0}، ستون {1}.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ObjectRequired">در سطح بالایی یک شیء JSON وارد کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_TemperatureField">فیلد temperature را حذف کنید و مقدار آن را در تنظیم «میزان خلاقیت» تعیین کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_ReservedField">فیلد «{0}» را حذف کنید. در حالت فعلی API این فیلد را افزونه تعیین می‌کند.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_OpenAI_AdditionalParameters_DuplicateField">فیلد «{0}» تکراری است. هر فیلد در سطح بالایی فقط یک بار می‌تواند وارد شود.</sys:String>
 </ResourceDictionary>
