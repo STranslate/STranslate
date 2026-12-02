@@ -1,9 +1,10 @@
-use chrono::Local;
 use clap::{ArgMatches, ValueEnum};
 use std::error::Error;
 use std::fs;
 use std::path::Path;
 use std::process::Command as ProcessCommand;
+#[cfg(target_os = "windows")]
+use time::{OffsetDateTime, macros::format_description};
 
 #[derive(Clone, Debug, ValueEnum)]
 pub enum TaskAction {
@@ -219,7 +220,9 @@ fn generate_task_xml(
     description: &str,
     run_level: &str,
 ) -> Result<String, Box<dyn Error>> {
-    let current_time = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
+    let current_time = OffsetDateTime::now_local()?.format(format_description!(
+        "[year]-[month]-[day]T[hour]:[minute]:[second]"
+    ))?;
     let run_level_value = if run_level == "highest" {
         "HighestAvailable"
     } else {

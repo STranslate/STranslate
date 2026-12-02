@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output};
 use tempfile::tempdir;
-use zip::{ZipWriter, write::FileOptions};
+use zip::{ZipWriter, write::SimpleFileOptions};
 
 fn restore(root: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_z_stranslate_host"))
@@ -49,7 +49,7 @@ fn assert_originals(root: &Path) {
 fn write_archive(root: &Path, files: &[&str]) {
     let mut zip = ZipWriter::new(File::create(root.join("backup.zip")).unwrap());
     for &name in files {
-        zip.start_file(name, FileOptions::default()).unwrap();
+        zip.start_file(name, SimpleFileOptions::default()).unwrap();
         zip.write_all(name.as_bytes()).unwrap();
     }
     zip.finish().unwrap();

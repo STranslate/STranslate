@@ -4,10 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-tempfile = "3"
-clap = { version = "4.0", features = ["derive"] }
-zip = "0.6"
-chrono = { version = "0.4", features = ["serde"] }
+tempfile = "3.27"
+clap = { version = "4.6", features = ["derive"] }
+zip = { version = "9.9", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "time", "zstd"] }
 
 [target.'cfg(windows)'.dependencies]
-winapi = { version = "0.3", features = ["processthreadsapi", "handleapi"] }
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros"] }

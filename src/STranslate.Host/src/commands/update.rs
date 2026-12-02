@@ -94,6 +94,17 @@ fn unzip_file_to_parent_dir(zip_path: &str, clear_dir: bool) -> io::Result<()> {
         }
     };
 
+    let mut archive = ZipArchive::new(fs::File::open(zip_path)?)?;
+    // 更新包内的路径全部通过校验后，再清理旧文件。
+    let mut entry_paths = Vec::with_capacity(archive.len());
+    for i in 0..archive.len() {
+        let relative = archive
+            .by_index_raw(i)?
+            .enclosed_name()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "更新包中的路径无效"))?;
+        entry_paths.push(relative);
+    }
+
     if clear_dir {
         let skip_dirs = ["log", "portable_config", "tmp"];
 
@@ -115,14 +126,11 @@ fn unzip_file_to_parent_dir(zip_path: &str, clear_dir: bool) -> io::Result<()> {
         }
     }
 
-    let file = fs::File::open(zip_path)?;
-    let mut archive = ZipArchive::new(file)?;
-
-    for i in 0..archive.len() {
+    for (i, relative) in entry_paths.into_iter().enumerate() {
         let mut file = archive.by_index(i)?;
-        let outpath = grand_parent_dir.join(file.name());
+        let outpath = grand_parent_dir.join(relative);
 
-        if file.name().ends_with('/') {
+        if file.is_dir() {
             fs::create_dir_all(&outpath)?;
         } else {
             if let Some(p) = outpath.parent() {
@@ -160,4 +168,23 @@ fn close_process(process_name: &str, verbose: bool) -> Result<(), Box<dyn Error>
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_update_keeps_existing_files_when_archive_cannot_be_opened() {
+        let install = tempfile::tempdir().unwrap();
+        let cache = install.path().join("tmp");
+        fs::create_dir(&cache).unwrap();
+        let archive = cache.join("update.zip");
+        fs::write(&archive, b"invalid zip").unwrap();
+        let existing = install.path().join("current.txt");
+        fs::write(&existing, b"current version").unwrap();
+
+        assert!(unzip_file_to_parent_dir(archive.to_str().unwrap(), true).is_err());
+        assert_eq!(fs::read(existing).unwrap(), b"current version");
+    }
 }

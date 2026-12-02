@@ -9,7 +9,7 @@ use std::thread;
 use std::time::Duration;
 use tempfile::TempDir;
 use zip::read::ZipArchive;
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 #[derive(Clone, Debug, ValueEnum)]
@@ -169,7 +169,7 @@ fn add_directory_recursively(
 ) -> Result<(), Box<dyn Error>> {
     let relative_str = path_to_zip_string(relative);
     if !relative_str.is_empty() {
-        zip.add_directory(format!("{}/", relative_str), FileOptions::default())?;
+        zip.add_directory(format!("{}/", relative_str), SimpleFileOptions::default())?;
     }
 
     for entry in fs::read_dir(source)? {
@@ -306,9 +306,8 @@ fn extract_directory(
 
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
-        let enclosed = match entry.enclosed_name() {
-            Some(path) => path.to_owned(),
-            None => continue,
+        let Some(enclosed) = entry.enclosed_name() else {
+            continue;
         };
 
         if !enclosed.starts_with(prefix) {
@@ -395,8 +394,8 @@ fn normalize_zip_path(value: &str) -> String {
         .join("/")
 }
 
-fn file_options() -> FileOptions {
-    FileOptions::default().compression_method(CompressionMethod::Deflated)
+fn file_options() -> SimpleFileOptions {
+    SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)
 }
 
 fn delete_file_or_directory(file_path: &str, verbose: bool) -> Result<(), Box<dyn Error>> {

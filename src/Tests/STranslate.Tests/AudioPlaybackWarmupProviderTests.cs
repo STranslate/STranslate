@@ -58,10 +58,10 @@ public class AudioPlaybackWarmupProviderTests
         var provider = AudioPlaybackWarmupProvider.Create(source, int.MaxValue);
         var buffer = new byte[format.AverageBytesPerSecond * 5];
 
-        Assert.Equal(buffer.Length, provider.Read(buffer, 0, buffer.Length));
+        Assert.Equal(buffer.Length, provider.Read(buffer));
         Assert.Equal(0, source.Position);
-        Assert.Equal(16, provider.Read(buffer, 0, buffer.Length));
-        Assert.Equal(0, provider.Read(buffer, 0, buffer.Length));
+        Assert.Equal(16, provider.Read(buffer));
+        Assert.Equal(0, provider.Read(buffer));
     }
 
     [Fact]
@@ -71,8 +71,8 @@ public class AudioPlaybackWarmupProviderTests
         var provider = AudioPlaybackWarmupProvider.Create(source, 1);
         var buffer = new byte[8];
 
-        Assert.Equal(0, provider.Read(buffer, 0, 0));
-        Assert.Equal(8, provider.Read(buffer, 0, 8));
+        Assert.Equal(0, provider.Read(Span<byte>.Empty));
+        Assert.Equal(8, provider.Read(buffer));
         Assert.All(buffer, value => Assert.Equal(128, value));
         Assert.Equal(0, source.Position);
     }
@@ -90,19 +90,18 @@ public class AudioPlaybackWarmupProviderTests
     }
 
     [Fact]
-    public void Read_RejectsInvalidBufferRangeWithoutConsumingAudio()
+    public void Read_LeavesTheRestOfTheSliceUntouchedWhenSourceEnds()
     {
-        using var source = new RawSourceWaveStream(new MemoryStream(new byte[16]), new WaveFormat(8000, 16, 1));
+        using var source = new RawSourceWaveStream(new MemoryStream(new byte[] { 41, 42 }), new WaveFormat(8000, 8, 1));
         var provider = AudioPlaybackWarmupProvider.Create(source, 1);
-        var buffer = new byte[16];
+        var buffer = Enumerable.Repeat((byte)0xAA, 16).ToArray();
 
-        Assert.Throws<ArgumentNullException>(() => provider.Read(null!, 0, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => provider.Read(buffer, -1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => provider.Read(buffer, 0, -1));
-        Assert.Throws<ArgumentException>(() => provider.Read(buffer, 1, 16));
-        Assert.Equal(0, source.Position);
-        Assert.Equal(16, provider.Read(buffer, 0, 16));
-        Assert.Equal(0, source.Position);
+        Assert.Equal(10, provider.Read(buffer.AsSpan(1, 12)));
+        Assert.Equal(0xAA, buffer[0]);
+        Assert.All(buffer[1..9], value => Assert.Equal(128, value));
+        Assert.Equal(new byte[] { 41, 42 }, buffer[9..11]);
+        Assert.All(buffer[11..], value => Assert.Equal(0xAA, value));
+        Assert.Equal(0, provider.Read(buffer));
     }
 
     private static void VerifySilenceAndContent(WaveFormat format, byte silenceValue)
@@ -129,7 +128,7 @@ public class AudioPlaybackWarmupProviderTests
         do
         {
             Array.Fill(buffer, (byte)0xAA);
-            read = provider.Read(buffer, 1, count);
+            read = provider.Read(buffer.AsSpan(1, count));
             Assert.InRange(read, 0, count);
             Assert.Equal(0xAA, buffer[0]);
             Assert.All(buffer.Skip(1 + read), value => Assert.Equal(0xAA, value));

@@ -100,7 +100,6 @@
         <PackageReference Include="SemanticVersioning" />
         <PackageReference Include="Serilog.Extensions.Logging" />
         <PackageReference Include="Serilog.Sinks.File" />
-        <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Hosting" />
         <PackageReference Include="Microsoft.Extensions.Http" />
@@ -109,7 +108,6 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
-        <PackageReference Include="System.Reflection.MetadataLoadContext" />
         <PackageReference Include="Velopack" />
         <PackageReference Include="WebDav.Client" />
         <PackageReference Include="WpfMath" />

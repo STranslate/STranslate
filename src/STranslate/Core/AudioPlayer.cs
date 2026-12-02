@@ -10,7 +10,7 @@ public class AudioPlayer : IAudioPlayer
     private readonly ILogger<AudioPlayer> _logger;
     private readonly IHttpService _httpService;
     private readonly Settings _settings;
-    private WaveOutEvent? _waveOut;
+    private WaveOut? _waveOut;
     private MemoryStream? _audioStream;
     private WaveStream? _audioReader;
     private CancellationTokenSource? _cancellationTokenSource;
@@ -68,7 +68,7 @@ public class AudioPlayer : IAudioPlayer
             // 根据音频格式创建读取器
             _audioReader = AudioReaderFactory.Create(audioData, _audioStream);
             // 创建播放设备
-            _waveOut = new WaveOutEvent();
+            _waveOut = new WaveOut();
             // 在同一次设备播放中先输出静音，避免预热后重新打开设备。
             var playbackProvider = AudioPlaybackWarmupProvider.Create(_audioReader, _settings.AudioPlaybackWarmupMs);
             _waveOut.Init(playbackProvider);

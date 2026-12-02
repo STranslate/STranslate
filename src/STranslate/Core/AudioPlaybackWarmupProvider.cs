@@ -36,28 +36,16 @@ internal sealed class AudioPlaybackWarmupProvider : IWaveProvider
         return new AudioPlaybackWarmupProvider(source, warmupMs);
     }
 
-    public int Read(byte[] buffer, int offset, int count)
+    public int Read(Span<byte> buffer)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
-        ArgumentOutOfRangeException.ThrowIfNegative(offset);
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
-        if (offset > buffer.Length - count)
-            throw new ArgumentException("缓冲区范围无效");
+        var silenceBytes = (int)Math.Min(_remainingSilenceBytes, buffer.Length);
+        buffer[..silenceBytes].Fill(_silenceValue);
+        _remainingSilenceBytes -= silenceBytes;
 
-        if (count == 0)
-            return 0;
-
-        var silenceBytes = (int)Math.Min(_remainingSilenceBytes, count);
-        if (silenceBytes > 0)
-        {
-            buffer.AsSpan(offset, silenceBytes).Fill(_silenceValue);
-            _remainingSilenceBytes -= silenceBytes;
-        }
-
-        if (silenceBytes == count)
+        if (silenceBytes == buffer.Length)
             return silenceBytes;
 
-        return silenceBytes + _source.Read(buffer, offset + silenceBytes, count - silenceBytes);
+        return silenceBytes + _source.Read(buffer[silenceBytes..]);
     }
 
     private static bool SupportsSilence(WaveFormat format)
