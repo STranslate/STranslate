@@ -67,80 +67,51 @@
         </ui:SettingsCard>
 
         <!--  Model 配置  -->
-        <ui:SettingsCard Header="{DynamicResource Model}">
-            <ui:SettingsCard.Style>
-                <Style BasedOn="{StaticResource {x:Type ui:SettingsCard}}" TargetType="ui:SettingsCard">
-                    <Setter Property="Description" Value="{Binding ModelListStatus}" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding RefreshModelsCommand.CanBeCanceled}" Value="True">
-                            <Setter Property="Description" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_ModelsLoading}" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </ui:SettingsCard.Style>
-            <ui:SettingsCard.HeaderIcon>
-                <ui:FontIcon FontFamily="{StaticResource {x:Static ui:ThemeKeys.FluentSystemIconsKey}}" Glyph="&#xF0797;" />
-            </ui:SettingsCard.HeaderIcon>
-            <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="8">
-                <ComboBox
-                    x:Name="ModelBox"
-                    Width="240"
-                    DropDownClosed="OnModelDropDownClosed"
-                    IsEditable="True"
-                    ItemsSource="{Binding Models}"
-                    LostKeyboardFocus="OnModelLostKeyboardFocus"
-                    PreviewKeyDown="OnModelKeyDown"
-                    Text="{Binding Model, Mode=OneWay}">
-                    <ComboBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel />
-                        </ItemsPanelTemplate>
-                    </ComboBox.ItemsPanel>
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <DockPanel>
-                                <Button
-                                    DockPanel.Dock="Right"
-                                    Margin="4,0,0,0"
-                                    Padding="4"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Command="{Binding DataContext.DeleteModelCommand, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                    CommandParameter="{Binding}"
-                                    ToolTip="{DynamicResource Delete}">
-                                    <ui:FontIcon
-                                        FontSize="{DynamicResource STControlFontSize12}"
-                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                        Icon="{x:Static ui:FluentSystemIcons.Delete_24_Regular}" />
-                                </Button>
-                                <TextBlock VerticalAlignment="Center" Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
-                            </DockPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
-                    <Button.Style>
-                        <Style BasedOn="{StaticResource {x:Type Button}}" TargetType="Button">
-                            <Setter Property="Command" Value="{Binding RefreshModelsCommand}" />
-                            <Setter Property="Content" Value="{x:Static ui:FluentSystemIcons.ArrowClockwise_20_Regular}" />
-                            <Setter Property="ToolTip" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_RefreshModels}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding RefreshModelsCommand.CanBeCanceled}" Value="True">
-                                    <Setter Property="Command" Value="{Binding RefreshModelsCancelCommand}" />
-                                    <Setter Property="Content" Value="{x:Static ui:FluentSystemIcons.Dismiss_20_Regular}" />
-                                    <Setter Property="ToolTip" Value="{DynamicResource STranslate_Plugin_Translate_OpenAI_CancelRefreshModels}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                    <Button.ContentTemplate>
-                        <DataTemplate>
-                            <ui:FontIcon Icon="{Binding}" />
-                        </DataTemplate>
-                    </Button.ContentTemplate>
-                </Button>
-            </ikw:SimpleStackPanel>
-        </ui:SettingsCard>
+        <ContentControl HorizontalContentAlignment="Stretch" Style="{DynamicResource STranslate.ModelPicker}">
+            <ui:SettingsCard Header="{DynamicResource Model}">
+                <ui:SettingsCard.HeaderIcon>
+                    <ui:FontIcon FontFamily="{StaticResource {x:Static ui:ThemeKeys.FluentSystemIconsKey}}" Glyph="&#xF0797;" />
+                </ui:SettingsCard.HeaderIcon>
+                <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox
+                        x:Name="ModelBox"
+                        Width="240"
+                        DropDownClosed="OnModelDropDownClosed"
+                        IsEditable="True"
+                        ItemsSource="{Binding Models}"
+                        LostKeyboardFocus="OnModelLostKeyboardFocus"
+                        PreviewKeyDown="OnModelKeyDown"
+                        Text="{Binding Model, Mode=OneWay}">
+                        <ComboBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ComboBox.ItemsPanel>
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Button
+                                        DockPanel.Dock="Right"
+                                        Margin="4,0,0,0"
+                                        Padding="4"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Command="{Binding DataContext.DeleteModelCommand, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="{DynamicResource Delete}">
+                                        <ui:FontIcon
+                                            FontSize="{DynamicResource STControlFontSize12}"
+                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                            Icon="{x:Static ui:FluentSystemIcons.Delete_24_Regular}" />
+                                    </Button>
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </ikw:SimpleStackPanel>
+            </ui:SettingsCard>
+        </ContentControl>
 
         <!--  提示词选择和编辑  -->
         <ui:SettingsCard Description="{DynamicResource Prompt_Description}" Header="{DynamicResource Prompt_Header}">

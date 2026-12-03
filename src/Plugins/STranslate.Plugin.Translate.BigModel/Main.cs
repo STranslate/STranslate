@@ -6,7 +6,7 @@ using System.Windows.Controls;
 
 namespace STranslate.Plugin.Translate.BigModel;
 
-public class Main : LlmTranslatePluginBase
+public partial class Main : LlmTranslatePluginBase
 {
     private Control? _settingUi;
     private SettingsViewModel? _viewModel;
@@ -164,14 +164,7 @@ public class Main : LlmTranslatePluginBase
             }
         };
 
-        var key = string.IsNullOrWhiteSpace(Settings.ApiKey) ? Encoding.UTF8.GetString(Convert.FromBase64String(GetFallbackKey())) : Settings.ApiKey;
-        var option = new Options
-        {
-            Headers = new Dictionary<string, string>
-            {
-                { "authorization", "Bearer " + BigModelAuthenication.GenerateToken(key, 3600) }
-            }
-        };
+        var option = CreateOptions(Settings.ApiKey, 3600);
 
         await Context.HttpService.StreamPostAsync(url, content, msg =>
         {

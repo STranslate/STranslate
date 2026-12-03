@@ -951,4 +951,14 @@
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">Request text was not recorded</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">Replace outgoing text while keeping the original.</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">Scope</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">Refresh model list</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">Cancel fetching models</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">Fetching models…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">Fetched {0} models.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">No model list available. You can enter a model ID manually.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">The service returned an invalid model list.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">The model request timed out.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">Could not fetch models. Check the address and credentials.</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">Image support unconfirmed</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">Online model. Select to save locally.</sys:String>
 </ResourceDictionary>

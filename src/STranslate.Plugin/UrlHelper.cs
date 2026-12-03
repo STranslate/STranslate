@@ -6,22 +6,22 @@ namespace STranslate.Plugin;
 public enum UrlPathMatchRule
 {
     /// <summary>
-    /// OpenAI / Claude 规则: 匹配 "/" 或 "/v1"
+    /// OpenAI / Claude 规则，识别根地址及网关下的 /v1
     /// </summary>
     OpenAI,
 
     /// <summary>
-    /// ChatGLM 规则: 匹配 "/" 或 "/api" 或 "/api/paas/v4"
+    /// ChatGLM 规则，识别根地址、/api 及网关下的 /api/paas/v4
     /// </summary>
     ChatGLM,
 
     /// <summary>
-    /// OpenRouter 规则: 匹配 "/" 或 "/api/v1"
+    /// OpenRouter 规则，识别根地址及网关下的 /api/v1
     /// </summary>
     OpenRouter,
 
     /// <summary>
-    /// 严格规则: 仅匹配 "/"
+    /// 严格规则，使用根地址或完整路径。Ollama 的 /api/chat 也接受 /api 基址。
     /// </summary>
     Strict,
 }
@@ -76,18 +76,14 @@ public static class UrlHelper
         try
         {
             // 如果以 # 结尾,表示强制使用该地址
-            if (url.TrimEnd().EndsWith('#'))
+            url = url.Trim();
+            if (url.EndsWith('#'))
             {
-                string forcedUrl = url.TrimEnd('#').TrimEnd();
-                return new UriBuilder(forcedUrl).Uri.ToString();
+                return new UriBuilder(url[..^1]).Uri.ToString();
             }
 
             var builder = new UriBuilder(url);
-
-            // 根据规则判断是否需要替换路径
-            if (ShouldReplacePath(builder.Path, rule))
-                builder.Path = path;
-
+            builder.Path = GetOperationPath(builder.Path, path, rule);
             return builder.Uri.ToString();
         }
         catch
@@ -97,17 +93,28 @@ public static class UrlHelper
     }
 
     /// <summary>
-    /// 判断路径是否需要替换
+    /// 在已识别的服务基址后补全操作路径，保留网关前缀。
     /// </summary>
-    private static bool ShouldReplacePath(string path, UrlPathMatchRule rule)
+    private static string GetOperationPath(string path, string operationPath, UrlPathMatchRule rule)
     {
-        return rule switch
+        var current = path.TrimEnd('/');
+        if (current.Length == 0 || (rule == UrlPathMatchRule.ChatGLM && current == "/api"))
+            return operationPath;
+
+        var basePath = rule switch
         {
-            UrlPathMatchRule.OpenAI => path == "/" || path == "/v1",
-            UrlPathMatchRule.ChatGLM => path == "/" || path == "/api" || path == "/api/paas/v4",
-            UrlPathMatchRule.OpenRouter => path == "/" || path == "/api/v1",
-            _ => path == "/"
+            UrlPathMatchRule.OpenAI => "/v1",
+            UrlPathMatchRule.ChatGLM => "/api/paas/v4",
+            UrlPathMatchRule.OpenRouter => "/api/v1",
+            UrlPathMatchRule.Strict when operationPath == "/api/chat" => "/api",
+            _ => null
         };
+        if (basePath is null) return path;
+        if (current.Equals(basePath, StringComparison.OrdinalIgnoreCase)) return operationPath;
+        if (current.EndsWith(basePath, StringComparison.OrdinalIgnoreCase) &&
+            operationPath.StartsWith(basePath + "/", StringComparison.OrdinalIgnoreCase))
+            return current + operationPath[basePath.Length..];
+        return path;
     }
 
     internal const string DefaultChatCompletionsPath = "/v1/chat/completions";

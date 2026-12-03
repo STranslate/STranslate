@@ -3,7 +3,7 @@
   "Name": "BigModel",
   "Description": "Official BigModel plugin for STranslate",
   "Author": "zggsong",
-  "Version": "1.0.5",
+  "Version": "1.0.6",
   "Website": "https://github.com/STranslate/STranslate",
   "ExecuteFileName": "STranslate.Plugin.Translate.BigModel.dll",
   "IconPath": "icon.png"

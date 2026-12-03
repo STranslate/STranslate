@@ -1,0 +1,17 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:picker="clr-namespace:STranslate.Plugin.ModelSelection">
+
+    <!-- 旧宿主找不到此资源时，ContentControl 会显示插件自己的手动模型框。 -->
+    <Style x:Key="STranslate.ModelPicker" TargetType="ContentControl" BasedOn="{StaticResource {x:Type ContentControl}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <picker:ModelPickerControl
+                        DataContext="{Binding DataContext.ModelPicker, RelativeSource={RelativeSource TemplatedParent}}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

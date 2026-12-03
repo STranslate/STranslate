@@ -1,3 +1,5 @@
+using STranslate.Plugin.ModelSelection;
+using SdkModelPicker = STranslate.Plugin.ModelSelection.ModelPicker;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -9,6 +11,15 @@ namespace STranslate.Plugin.Ocr.OpenAI.ViewModel;
 
 public partial class SettingsViewModel : ObservableObject, IDisposable
 {
+    private IDisposable? _modelPicker;
+    public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
+        this, _context, ModelCatalogs.OpenAI, () => new(_settings.Url, _settings.ApiKey, requireVision: true),
+        _settings.Model, _settings.Models, id =>
+        {
+            _settings.Model = id;
+            _context.SaveSettingStorage<Settings>();
+        });
+
     private readonly IPluginContext _context;
     private readonly Settings _settings;
     private bool _isUpdating = false;
@@ -23,7 +34,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         Url = _settings.Url;
         ApiKey = _settings.ApiKey;
         Model = _settings.Model;
-        Models = new ObservableCollection<string>(_settings.Models);
+        settings.Models ??= [];
+        Models = [.. settings.Models];
         Temperature = _settings.Temperature;
 
         PropertyChanged += OnPropertyChanged;
@@ -162,6 +174,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _modelPicker?.Dispose();
         PropertyChanged -= OnPropertyChanged;
         Models.CollectionChanged -= OnModelsCollectionChanged;
     }

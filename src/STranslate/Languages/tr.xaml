@@ -948,4 +948,14 @@
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">İstek metni kaydedilmemiş</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">Özgün metni korur, yalnızca gönderilen metni değiştirir.</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">Kapsam</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">Model listesini yenile</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">Model listesini almayı iptal et</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">Modeller alınıyor…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">{0} model alındı.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">Model listesi alınamadı. Model kimliğini elle girebilirsiniz.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">Hizmet geçersiz bir model listesi döndürdü.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">Model isteği zaman aşımına uğradı.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">Modeller alınamadı. Adresi ve anahtarı kontrol edin.</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">Görsel desteği doğrulanmadı</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">Çevrimiçi model. Cihaza kaydetmek için seçin.</sys:String>
 </ResourceDictionary>

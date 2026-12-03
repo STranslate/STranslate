@@ -922,4 +922,14 @@
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">전송 텍스트가 기록되지 않았습니다</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">원문을 유지하고 전송할 텍스트만 치환합니다.</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">적용 범위</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">모델 목록 새로 고침</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">모델 목록 가져오기 취소</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">모델을 가져오는 중…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">모델 {0}개를 가져왔습니다.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">모델 목록을 가져올 수 없습니다. 모델 ID를 직접 입력할 수 있습니다.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">서비스에서 잘못된 모델 목록을 반환했습니다.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">모델 요청 시간이 초과되었습니다.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">모델을 가져올 수 없습니다. 주소와 인증 정보를 확인하세요.</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">이미지 지원 미확인</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">온라인 모델입니다. 선택하면 로컬에 저장됩니다.</sys:String>
 </ResourceDictionary>

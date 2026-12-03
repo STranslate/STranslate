@@ -48,50 +48,52 @@
         </ui:SettingsCard>
 
         <!--  Model 配置  -->
-        <ui:SettingsCard Header="{DynamicResource Model}">
-            <ui:SettingsCard.HeaderIcon>
-                <ui:FontIcon FontFamily="{StaticResource {x:Static ui:ThemeKeys.FluentSystemIconsKey}}" Glyph="&#xF0797;" />
-            </ui:SettingsCard.HeaderIcon>
-            <ComboBox
-                MinWidth="200"
-                IsEditable="True"
-                ItemsSource="{Binding Models}"
-                SelectedItem="{Binding Model, Mode=TwoWay}">
-                <i:Interaction.Triggers>
-                    <i:EventTrigger EventName="LostFocus">
-                        <i:InvokeCommandAction Command="{Binding AddModelCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ComboBox}, Path=Text}" />
-                    </i:EventTrigger>
-                </i:Interaction.Triggers>
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock
-                                Grid.Column="0"
-                                VerticalAlignment="Center"
-                                Text="{Binding}" />
-                            <Button
-                                Grid.Column="1"
-                                Margin="4,0,0,0"
-                                Padding="4"
-                                VerticalAlignment="Center"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Command="{Binding DataContext.DeleteModelCommand, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                CommandParameter="{Binding}">
-                                <ui:FontIcon
-                                    FontSize="{DynamicResource STControlFontSize12}"
-                                    Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                    Icon="{x:Static ui:FluentSystemIcons.Delete_24_Regular}" />
-                            </Button>
-                        </Grid>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-        </ui:SettingsCard>
+        <ContentControl HorizontalContentAlignment="Stretch" Style="{DynamicResource STranslate.ModelPicker}">
+            <ui:SettingsCard Header="{DynamicResource Model}">
+                <ui:SettingsCard.HeaderIcon>
+                    <ui:FontIcon FontFamily="{StaticResource {x:Static ui:ThemeKeys.FluentSystemIconsKey}}" Glyph="&#xF0797;" />
+                </ui:SettingsCard.HeaderIcon>
+                <ComboBox
+                    MinWidth="200"
+                    IsEditable="True"
+                    ItemsSource="{Binding Models}"
+                    SelectedItem="{Binding Model, Mode=TwoWay}">
+                    <i:Interaction.Triggers>
+                        <i:EventTrigger EventName="LostFocus">
+                            <i:InvokeCommandAction Command="{Binding AddModelCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=ComboBox}, Path=Text}" />
+                        </i:EventTrigger>
+                    </i:Interaction.Triggers>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    Text="{Binding}" />
+                                <Button
+                                    Grid.Column="1"
+                                    Margin="4,0,0,0"
+                                    Padding="4"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{Binding DataContext.DeleteModelCommand, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                    CommandParameter="{Binding}">
+                                    <ui:FontIcon
+                                        FontSize="{DynamicResource STControlFontSize12}"
+                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                        Icon="{x:Static ui:FluentSystemIcons.Delete_24_Regular}" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </ui:SettingsCard>
+        </ContentControl>
 
         <!--  提示词选择和编辑  -->
         <ui:SettingsCard Description="{DynamicResource Prompt_Description}" Header="{DynamicResource Prompt_Header}">

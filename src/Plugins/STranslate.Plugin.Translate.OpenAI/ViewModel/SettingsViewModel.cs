@@ -1,3 +1,5 @@
+using STranslate.Plugin.ModelSelection;
+using SdkModelPicker = STranslate.Plugin.ModelSelection.ModelPicker;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using iNKORE.UI.WPF.Modern.Controls;
@@ -5,13 +7,21 @@ using Microsoft.Extensions.Logging;
 using STranslate.Plugin.Translate.OpenAI.View;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Net.Http;
 using System.Windows;
 
 namespace STranslate.Plugin.Translate.OpenAI.ViewModel;
 
 public partial class SettingsViewModel : ObservableObject, IDisposable
 {
+    private IDisposable? _modelPicker;
+    public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
+        this, _context, ModelCatalogs.OpenAI, () => new(_settings.Url, _settings.ApiKey),
+        _settings.Model, _settings.Models, id =>
+        {
+            _settings.Model = id;
+            _context.SaveSettingStorage<Settings>();
+        });
+
     private readonly IPluginContext _context;
     private readonly Settings _settings;
     private bool _isUpdating = false;
@@ -29,32 +39,13 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ApiKey = _settings.ApiKey;
         Model = _settings.Model;
         _settings.Models ??= [];
-        UpdateModelChoices([]);
+        Models = [.. _settings.Models.Append(Model ?? string.Empty)
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)];
         Temperature = _settings.Temperature;
         SendTemperature = _settings.SendTemperature;
         AdditionalParametersJson = _settings.AdditionalParametersJson ?? string.Empty;
 
         PropertyChanged += OnPropertyChanged;
-    }
-
-    private void UpdateModelChoices(IReadOnlyList<string> discovered)
-    {
-        var ordered = discovered.Concat(_settings.Models).Append(Model ?? string.Empty)
-            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
-        var choices = ordered.ToHashSet(StringComparer.Ordinal);
-
-        // 服务返回的模型优先展示。原地更新列表，以保留 ComboBox 的选择和编辑文本。
-        for (var index = Models.Count - 1; index >= 0; index--)
-            if (!choices.Contains(Models[index]))
-                Models.RemoveAt(index);
-        for (var index = 0; index < ordered.Length; index++)
-        {
-            var id = ordered[index];
-            if (index < Models.Count && Models[index] == id) continue;
-            var previous = Models.IndexOf(id);
-            if (previous < 0) Models.Insert(index, id);
-            else Models.Move(previous, index);
-        }
     }
 
     private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -66,11 +57,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 break;
             case nameof(ApiKey):
                 _settings.ApiKey = ApiKey;
-                ResetModelList();
                 break;
             case nameof(Url):
                 _settings.Url = Url;
-                ResetModelList();
                 break;
             case nameof(Model):
                 _settings.Model = Model ?? string.Empty;
@@ -97,8 +86,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string Url { get; set; }
     [ObservableProperty] public partial string ApiKey { get; set; }
     [ObservableProperty] public partial string? Model { get; set; }
-    public ObservableCollection<string> Models { get; } = [];
-    [ObservableProperty] public partial string ModelListStatus { get; set; } = string.Empty;
+    public ObservableCollection<string> Models { get; }
     [ObservableProperty] public partial double Temperature { get; set; }
     [ObservableProperty] public partial bool SendTemperature { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AdditionalParametersSummary))]
@@ -131,36 +119,6 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnApiModeChanged(OpenAIApiMode value) => OnPropertyChanged(nameof(FinalUrl));
 
     partial void OnUrlChanged(string value) => OnPropertyChanged(nameof(FinalUrl));
-
-    private void ResetModelList()
-    {
-        RefreshModelsCommand.Cancel();
-        ModelListStatus = string.Empty;
-        UpdateModelChoices([]);
-    }
-
-    // 取消后允许立即重试，即使上一条 HTTP 请求仍在结束。
-    [RelayCommand(IncludeCancelCommand = true, AllowConcurrentExecutions = true)]
-    private async Task RefreshModelsAsync(CancellationToken cancellationToken)
-    {
-        if (_disposed) return;
-        try
-        {
-            var ids = await OpenAIProtocol.GetModelsAsync(_context.HttpService, Url, ApiMode, ApiKey, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            UpdateModelChoices(ids);
-            ModelListStatus = ids.Count == 0
-                ? _context.GetTranslation("STranslate_Plugin_Translate_OpenAI_ModelsUnavailable")
-                : string.Format(_context.GetTranslation("STranslate_Plugin_Translate_OpenAI_ModelsLoaded"), ids.Count);
-        }
-        catch (Exception) when (cancellationToken.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            ModelListStatus = _context.GetTranslation("STranslate_Plugin_Translate_OpenAI_ModelsUnavailable");
-            if (ex is HttpRequestException { StatusCode: { } status })
-                ModelListStatus += $" (HTTP {(int)status})";
-        }
-    }
 
     public void CommitModel(string text)
     {
@@ -239,7 +197,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _disposed = true;
-        RefreshModelsCommand.Cancel();
+        _modelPicker?.Dispose();
         PropertyChanged -= OnPropertyChanged;
     }
 

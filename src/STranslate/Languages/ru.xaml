@@ -946,4 +946,14 @@
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">Текст запроса не сохранён</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">Заменяется только отправляемый текст, оригинал сохраняется.</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">Область применения</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">Обновить список моделей</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">Отменить загрузку списка моделей</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">Загрузка моделей…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">Получено моделей: {0}.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">Список моделей недоступен. Можно ввести идентификатор модели вручную.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">Сервис вернул некорректный список моделей.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">Истекло время ожидания списка моделей.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">Не удалось получить модели. Проверьте адрес и ключ.</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">Поддержка изображений не подтверждена</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">Модель из каталога. Выберите её, чтобы сохранить локально.</sys:String>
 </ResourceDictionary>

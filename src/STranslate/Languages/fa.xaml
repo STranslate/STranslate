@@ -963,4 +963,14 @@ Alt+کلیک چپ -> تنظیمات ترجمه متن</sys:String>
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">متن درخواست ثبت نشده است</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">فقط متن ارسالی تغییر می‌کند؛ متن اصلی حفظ می‌شود.</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">دامنه کاربرد</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">تازه‌سازی فهرست مدل‌ها</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">لغو دریافت فهرست مدل‌ها</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">در حال دریافت مدل‌ها…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">تعداد مدل‌های دریافت‌شده: {0}</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">فهرست مدل‌ها در دسترس نیست. می‌توانید شناسهٔ مدل را دستی وارد کنید.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">فهرست مدل‌های دریافتی نامعتبر است.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">زمان درخواست مدل‌ها به پایان رسید.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">دریافت مدل‌ها ممکن نشد. نشانی و کلید را بررسی کنید.</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">پشتیبانی از تصویر تأیید نشده</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">مدل آنلاین است. برای ذخیره در این دستگاه، آن را انتخاب کنید.</sys:String>
 </ResourceDictionary>

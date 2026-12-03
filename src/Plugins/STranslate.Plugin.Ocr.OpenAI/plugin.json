@@ -3,7 +3,7 @@
   "Name": "OpenAI OCR",
   "Description": "OpenAI OCR plugin for stranslate",
   "Author": "zggsong",
-  "Version": "1.0.3",
+  "Version": "1.0.4",
   "Website": "https://github.com/ZGGSONG/STranslate",
   "ExecuteFileName": "STranslate.Plugin.Ocr.OpenAI.dll",
   "IconPath": "icon.png"

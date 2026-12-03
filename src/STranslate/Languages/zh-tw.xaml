@@ -955,4 +955,14 @@
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">未記錄請求文字</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">僅替換傳送文字，保留原文。</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">適用範圍</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">重新整理模型清單</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">取消取得模型清單</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">正在取得模型…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">已取得 {0} 個模型。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">無法取得模型清單，可手動輸入模型 ID。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">服務傳回的模型清單格式無效。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">取得模型逾時。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">無法取得模型，請檢查位址與金鑰。</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">影像支援待確認</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">線上模型，選取後儲存至本機。</sys:String>
 </ResourceDictionary>

@@ -922,4 +922,14 @@
     <sys:String x:Key="General_TextPreprocessingRequestUnavailable">送信テキストの記録がありません</sys:String>
     <sys:String x:Key="General_TextPreprocessingSummary">原文を保持し、送信するテキストのみを置換します。</sys:String>
     <sys:String x:Key="General_TextPreprocessingScopeTitle">適用範囲</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">モデル一覧を更新</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">モデル一覧の取得をキャンセル</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">モデルを取得中…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">{0} 件のモデルを取得しました。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">モデル一覧を取得できません。モデル ID を手入力できます。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">サービスが返したモデル一覧の形式が無効です。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">モデルの取得がタイムアウトしました。</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">モデルを取得できません。アドレスと認証情報を確認してください。</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">画像対応は未確認</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">オンラインのモデルです。選択するとローカルに保存されます。</sys:String>
 </ResourceDictionary>

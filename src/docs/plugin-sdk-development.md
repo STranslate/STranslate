@@ -88,6 +88,54 @@
   - 两者均有带 `serviceName` 的重载，可复用指定服务 HTTP 客户端配置。
 - 取消：插件实现必须把 `CancellationToken` 继续传给 HTTP 接口；流式取消会以取消状态向上传播。
 
+
+### 可取消的模型选择器（SDK 1.0.16）
+
+`STranslate.Plugin.ModelSelection` 提供 `ModelPicker` 和 `ModelCatalogProvider`。目录预设包括 OpenAI、Claude、智谱 BigModel、Kimi、DeepSeek、Gemini、Ollama、OpenRouter、硅基流动和百炼 Qwen-MT。OpenAI 兼容网关可直接使用 `ModelCatalogs.OpenAI` 并传入服务的实际地址。请求通过宿主的 `IHttpService` 发送。
+
+```csharp
+var picker = new ModelPicker(context, ModelCatalogs.Gemini,
+    () => new ModelCatalogRequest(settings.Url, settings.ApiKey, requireVision: true),
+    settings.Model, settings.Models ??= [], id =>
+    {
+        settings.Model = id;
+        context.SaveSettingStorage<Settings>();
+    });
+var editor = picker.CreateView();
+```
+
+每个服务实例使用自己的选择器。地址或密钥修改后调用 `picker.ResetSource()`，销毁设置页的 ViewModel 时调用 `picker.Dispose()`。线上候选显示云朵，选中后加入本地历史并显示删除按钮。删除只移除本地记录，仍在供应商目录中的模型会重新显示云朵。远程候选和 OCR 能力提示只保存在内存中。
+
+要支持新的供应商，实现一个签名为 `Task<IReadOnlyList<ModelChoice>> FetchAsync(IHttpService http, ModelCatalogRequest request, CancellationToken token)` 的方法，并在上例中把 `ModelCatalogs.Gemini` 换成 `FetchAsync`。方法负责供应商的鉴权、分页、筛选和取消。返回原始模型 ID，OCR 能力未知时返回 `new ModelChoice(id, VisionUnknown: true)`。空目录返回空列表，请求或解析失败时抛出异常，选择器会保留上一次成功的候选。
+
+#### 设置页自动适配宿主
+
+引用 SDK 1.0.16，将已有手动模型卡片放进使用 `STranslate.ModelPicker` 样式的 `ContentControl`。新宿主的模板绑定设置页 ViewModel 的 `ModelPicker` 属性，旧宿主的默认模板直接显示卡片。
+
+```xml
+<ContentControl HorizontalContentAlignment="Stretch" Style="{DynamicResource STranslate.ModelPicker}">
+    <!-- 此处放入原有的手动模型卡片，保留与 Model、Models 的绑定。 -->
+</ContentControl>
+```
+
+在 ViewModel 中按需创建并缓存选择器。字段和属性使用所有宿主都能加载的 `IDisposable` 类型。旧宿主的模板只读取原有绑定，打开设置页、编辑模型和释放插件都能使用同一份插件包。
+
+```csharp
+using STranslate.Plugin.ModelSelection;
+using SdkModelPicker = STranslate.Plugin.ModelSelection.ModelPicker;
+
+private IDisposable? _modelPicker;
+public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
+    this, _context, ModelCatalogs.Claude, () => new(_settings.Url, _settings.ApiKey),
+    _settings.Model, _settings.Models, id =>
+    {
+        _settings.Model = id;
+        _context.SaveSettingStorage<Settings>();
+    });
+```
+
+`ForSettings` 监听 ViewModel 的 `Url` 和 `ApiKey` 属性通知，在来源变化时取消请求并清空远程候选。ViewModel 的 `Dispose()` 中调用 `_modelPicker?.Dispose()`。OCR 在请求中传入 `requireVision: true`。自定义供应商在同一处传入自己的目录方法即可。
+
 ### 音频播放接口
 - 新插件优先调用 `AudioPlayer.PlayAsync(AudioData, cancellationToken)` 并显式声明 `AudioFormat`。
 - MP3 和 WAV 的采样参数由容器携带；裸 PCM 必须传入 `PcmAudioFormat`，宿主不会猜测采样率、声道或位深。

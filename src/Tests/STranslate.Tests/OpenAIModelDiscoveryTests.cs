@@ -1,6 +1,6 @@
 using STranslate.Plugin;
 using STranslate.Plugin.Translate.OpenAI;
-using STranslate.Plugin.Translate.OpenAI.ViewModel;
+using STranslate.Plugin.ModelSelection;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -21,7 +21,8 @@ public class OpenAIModelDiscoveryTests
             Assert.Equal("Bearer test-key", options.Headers!["Authorization"]);
             return Task.FromResult("""{"data":[{"id":"vendor/model"},{"id":"vendor/model"},{"id":"other"},{"id":null},{}]}""");
         });
-        var ids = await OpenAIProtocol.GetModelsAsync(http, url, OpenAIApiMode.Responses, "test-key", default);
+        var choices = await ModelCatalogs.OpenAI(http, new(url, "test-key"), default);
+        var ids = choices.Select(choice => choice.Id);
         Assert.Equal(["other", "vendor/model"], ids);
     }
 
@@ -32,7 +33,7 @@ public class OpenAIModelDiscoveryTests
     public async Task OpaqueEndpointsKeepManualModelEntry(string url)
     {
         var http = Http((_, _, _) => throw new InvalidOperationException("不应发出请求"));
-        Assert.Empty(await OpenAIProtocol.GetModelsAsync(http, url, OpenAIApiMode.ChatCompletions, "", default));
+        Assert.Empty(await ModelCatalogs.OpenAI(http, new(url), default));
     }
 
     [Theory]
@@ -48,7 +49,7 @@ public class OpenAIModelDiscoveryTests
             if (urls.Count == 1) throw new HttpRequestException(null, null, failure);
             return Task.FromResult("""{"data":[]}""");
         });
-        var fetch = OpenAIProtocol.GetModelsAsync(http, "https://gateway.test/", OpenAIApiMode.ChatCompletions, "", default);
+        var fetch = ModelCatalogs.OpenAI(http, new("https://gateway.test/"), default);
         if (shouldRetry)
         {
             await fetch;
@@ -74,17 +75,17 @@ public class OpenAIModelDiscoveryTests
 
         vm.CommitModel("shared");
         Assert.Equal(3, replies.Count);
-        Assert.Equal(["manual", "shared"], vm.Models);
+        Assert.Equal(["manual", "shared"], vm.Models.Select(choice => choice.Id));
         await vm.RefreshModelsCommand.ExecuteAsync(null);
-        Assert.Equal(["Shared", "old", "selected", "shared", "manual"], vm.Models);
+        Assert.Equal(["Shared", "old", "selected", "shared", "manual"], vm.Models.Select(choice => choice.Id));
         Assert.Equal(["manual", "shared"], settings.Models);
         Assert.Equal("shared", vm.Model);
         vm.CommitModel("selected");
 
         await vm.RefreshModelsCommand.ExecuteAsync(null);
-        Assert.Contains("old", vm.Models);
+        Assert.Contains("old", vm.Models.Select(choice => choice.Id));
         await vm.RefreshModelsCommand.ExecuteAsync(null);
-        Assert.Equal(["new", "manual", "shared", "selected"], vm.Models);
+        Assert.Equal(["new", "manual", "shared", "selected"], vm.Models.Select(choice => choice.Id));
         Assert.Equal("selected", settings.Model);
         Assert.Equal(["manual", "shared", "selected"], settings.Models);
     }
@@ -120,7 +121,7 @@ public class OpenAIModelDiscoveryTests
         Assert.False(cancel.CanExecute(null));
         Assert.True(refresh.CanExecute(null));
         Assert.False(oldFetch.IsCompleted);
-        Assert.Equal(["previous", "manual"], vm.Models);
+        Assert.Equal(["previous", "manual"], vm.Models.Select(choice => choice.Id));
         Assert.Equal(previousStatus, vm.ModelListStatus);
 
         var retry = refresh.ExecuteAsync(null);
@@ -132,13 +133,13 @@ public class OpenAIModelDiscoveryTests
         Assert.True(cancel.CanExecute(null));
         Assert.False(tokens[2].IsCancellationRequested);
         Assert.Equal(3, tokens.Count);
-        Assert.Equal(["previous", "manual"], vm.Models);
+        Assert.Equal(["previous", "manual"], vm.Models.Select(choice => choice.Id));
         Assert.Equal(previousStatus, vm.ModelListStatus);
 
         retryReply.SetResult("""{"data":[{"id":"current"}]}""");
         await retry;
         Assert.False(cancel.CanExecute(null));
-        Assert.Equal(["current", "manual"], vm.Models);
+        Assert.Equal(["current", "manual"], vm.Models.Select(choice => choice.Id));
         Assert.Equal("manual", settings.Model);
         Assert.Equal(["manual"], settings.Models);
     }
@@ -155,20 +156,87 @@ public class OpenAIModelDiscoveryTests
             tokens.Add(token);
             return tokens.Count == 1 ? oldReply.Task : Task.FromResult("""{"data":[{"id":"current"}]}""");
         });
-        using var vm = ViewModel(new Settings(), http);
+        var settings = new Settings();
+        using var vm = ViewModel(settings, http);
         var oldFetch = vm.RefreshModelsCommand.ExecuteAsync(null);
-        if (changeKey) vm.ApiKey = "second-key";
-        else vm.Url = "https://second.test/v1";
+        if (changeKey) settings.ApiKey = "second-key";
+        else settings.Url = "https://second.test/v1";
+        vm.ResetSource();
         Assert.True(tokens[0].IsCancellationRequested);
         Assert.Single(tokens);
         await vm.RefreshModelsCommand.ExecuteAsync(null);
         oldReply.SetResult("""{"data":[{"id":"obsolete"}]}""");
         await oldFetch;
-        Assert.Contains("current", vm.Models);
-        Assert.DoesNotContain("obsolete", vm.Models);
+        Assert.Contains("current", vm.Models.Select(choice => choice.Id));
+        Assert.DoesNotContain("obsolete", vm.Models.Select(choice => choice.Id));
     }
 
-    private static SettingsViewModel ViewModel(Settings settings, IHttpService http)
+    [Fact]
+    public async Task OnlineModelsTrackLocalSavesAndSurviveLocalDeletion()
+    {
+        var settings = new Settings { Models = ["Shared", "manual"], Model = "manual" };
+        using var picker = ViewModel(settings, Http((_, _, _) =>
+            Task.FromResult("""{"data":[{"id":"Shared"},{"id":"shared"},{"id":"cloud"},{"id":"cloud"}]}""")));
+        await picker.RefreshModelsCommand.ExecuteAsync(null);
+        ModelChoice Row(string id) => picker.Models.Single(item => item.Id == id);
+
+        Assert.Contains("Shared", picker.SavedModelIds);
+        Assert.Contains("manual", picker.SavedModelIds);
+        Assert.DoesNotContain("shared", picker.SavedModelIds);
+        Assert.False(picker.DeleteModelCommand.CanExecute(Row("cloud")));
+        picker.DeleteModelCommand.Execute(Row("cloud"));
+        Assert.DoesNotContain("cloud", picker.SavedModelIds);
+        Assert.Equal(["Shared", "manual"], settings.Models);
+
+        var rows = picker.Models;
+        picker.CommitModel("cloud");
+        Assert.Same(rows, picker.Models);
+        Assert.Contains("cloud", picker.SavedModelIds);
+        Assert.True(picker.DeleteModelCommand.CanExecute(Row("cloud")));
+        Assert.Equal(["Shared", "manual", "cloud"], settings.Models);
+        picker.DeleteModelCommand.Execute(Row("cloud"));
+        Assert.Same(rows, picker.Models);
+        Assert.DoesNotContain("cloud", picker.SavedModelIds);
+        Assert.Equal("Shared", settings.Model);
+        Assert.Equal(["Shared", "manual"], settings.Models);
+
+        picker.DeleteModelCommand.Execute(Row("manual"));
+        Assert.DoesNotContain(picker.Models, item => item.Id == "manual");
+        await picker.RefreshModelsCommand.ExecuteAsync(null);
+        Assert.False(picker.DeleteModelCommand.CanExecute(Row("cloud")));
+        Assert.True(picker.DeleteModelCommand.CanExecute(Row("Shared")));
+    }
+
+    [Fact]
+    public async Task LegacyCurrentModelIsSavedEvenWhenMissingFromHistory()
+    {
+        var settings = new Settings { Model = "legacy", Models = [] };
+        using var picker = ViewModel(settings, Http((_, _, _) => Task.FromResult("""{"data":[{"id":"legacy"}]}""")));
+        await picker.RefreshModelsCommand.ExecuteAsync(null);
+        var current = Assert.Single(picker.Models);
+        Assert.True(picker.DeleteModelCommand.CanExecute(current));
+        Assert.Empty(settings.Models);
+        picker.DeleteModelCommand.Execute(current);
+        Assert.Empty(settings.Model);
+        Assert.False(picker.DeleteModelCommand.CanExecute(Assert.Single(picker.Models)));
+    }
+
+    [Fact]
+    public async Task DeletingTheCurrentModelOnlyFallsBackToCommittedHistory()
+    {
+        var settings = new Settings { Models = ["first", "second"], Model = "second" };
+        using var picker = ViewModel(settings, Http((_, _, _) => Task.FromResult("""{"data":[{"id":"remote"}]}""")));
+        await picker.RefreshModelsCommand.ExecuteAsync(null);
+
+        picker.DeleteModelCommand.Execute(picker.Models.Single(item => item.Id == "second"));
+        Assert.Equal("first", settings.Model);
+        picker.DeleteModelCommand.Execute(picker.Models.Single(item => item.Id == "first"));
+        Assert.Empty(settings.Model);
+        Assert.Empty(settings.Models);
+        Assert.Equal("remote", Assert.Single(picker.Models).Id);
+    }
+
+    private static ModelPicker ViewModel(Settings settings, IHttpService http)
     {
         var context = DispatchProxy.Create<IPluginContext, ServiceProxy>();
         ((ServiceProxy)(object)context).Handler = (method, args) => method.Name switch
@@ -178,7 +246,8 @@ public class OpenAIModelDiscoveryTests
             "SaveSettingStorage" => null,
             _ => throw new NotSupportedException(method.Name)
         };
-        return new SettingsViewModel(context, settings, new Main());
+        return new ModelPicker(context, ModelCatalogs.OpenAI, () => new(settings.Url, settings.ApiKey),
+            settings.Model, settings.Models, id => settings.Model = id);
     }
 
     private static IHttpService Http(Func<string, Options, CancellationToken, Task<string>> get)

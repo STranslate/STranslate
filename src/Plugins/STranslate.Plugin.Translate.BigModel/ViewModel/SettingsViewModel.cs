@@ -1,15 +1,25 @@
+using STranslate.Plugin.ModelSelection;
+using SdkModelPicker = STranslate.Plugin.ModelSelection.ModelPicker;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Text;
 
 namespace STranslate.Plugin.Translate.BigModel.ViewModel;
 
 public partial class SettingsViewModel : ObservableObject, IDisposable
 {
+    private IDisposable? _modelPicker;
+    public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
+        this, _context, ModelCatalogs.BigModel, () => new(_settings.Url, Main.GetDirectoryToken()),
+        _settings.Model, _settings.Models, id =>
+        {
+            _settings.Model = id;
+            _context.SaveSettingStorage<Settings>();
+        });
+
     private readonly IPluginContext _context;
     private readonly Settings _settings;
     private bool _isUpdating = false;
@@ -25,7 +35,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         Url = _settings.Url;
         ApiKey = _settings.ApiKey;
         Model = _settings.Model;
-        Models = new ObservableCollection<string>(_settings.Models);
+        settings.Models ??= [];
+        Models = [.. settings.Models];
         Temperature = _settings.Temperature;
         Thinking = _settings.Thinking;
 
@@ -155,14 +166,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 }
             };
 
-            var key = string.IsNullOrWhiteSpace(_settings.ApiKey) ? Encoding.UTF8.GetString(Convert.FromBase64String(Main.GetFallbackKey())) : _settings.ApiKey;
-            var option = new Options
-            {
-                Headers = new Dictionary<string, string>
-                {
-                    { "authorization", "Bearer " + BigModelAuthenication.GenerateToken(key, 60) }
-                }
-            };
+            var option = Main.CreateOptions(_settings.ApiKey, 60);
 
             await _context.HttpService.StreamPostAsync(url, content, (x) => { }, option);
 
@@ -177,6 +181,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _modelPicker?.Dispose();
         PropertyChanged -= OnPropertyChanged;
         Models.CollectionChanged -= OnModelsCollectionChanged;
     }

@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -26,57 +24,6 @@ internal static class OpenAIProtocol
 
     private static Uri? GetHttpUri(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http" ? uri : null;
-
-    internal static async Task<IReadOnlyList<string>> GetModelsAsync(
-        IHttpService http, string? url, OpenAIApiMode apiMode, string? apiKey, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        // 完整端点只替换已知后缀，保留网关前缀、端口和查询参数。
-        var configured = GetHttpUri(url?.Trim());
-        if (configured is null || GetHttpUri(BuildFinalUrl(url, apiMode)) is not { } endpoint)
-            return [];
-
-        var path = endpoint.AbsolutePath.TrimEnd('/');
-        string basePath;
-        if (path.EndsWith(ChatCompletionsPath, StringComparison.OrdinalIgnoreCase))
-            basePath = path[..^ChatCompletionsPath.Length];
-        else if (path.EndsWith(ResponsesPath, StringComparison.OrdinalIgnoreCase))
-            basePath = path[..^ResponsesPath.Length];
-        else
-            return [];
-
-        var modelsUri = new UriBuilder(endpoint) { Path = basePath + "/models", Fragment = "" };
-        var options = CreateOptions(apiKey);
-        string response;
-        try
-        {
-            response = await http.GetAsync(modelsUri.Uri.AbsoluteUri, options, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex) when (configured.AbsolutePath == "/" &&
-            ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)
-        {
-            // 部分服务在裸域名下提供 /models。仅在路径不受支持时尝试同源入口。
-            cancellationToken.ThrowIfCancellationRequested();
-            modelsUri.Path = "/models";
-            response = await http.GetAsync(modelsUri.Uri.AbsoluteUri, options, cancellationToken).ConfigureAwait(false);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        using var document = JsonDocument.Parse(response);
-        if (document.RootElement.ValueKind != JsonValueKind.Object ||
-            !document.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
-            throw new JsonException("模型列表缺少 data 数组。");
-
-        var ids = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var item in data.EnumerateArray())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out var id) &&
-                id.ValueKind == JsonValueKind.String && id.GetString()?.Trim() is { Length: > 0 } model)
-                ids.Add(model);
-        }
-        return [.. ids];
-    }
 
     internal static Options CreateOptions(string? apiKey) => new()
     {

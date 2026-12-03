@@ -1,5 +1,10 @@
 Reference this package to develop a plugin for [STranslate](https://github.com/STranslate/STranslate).
 
+## v1.0.16
+
+- 新增可取消的 WPF 模型选择器、供应商目录预设和自定义目录委托。
+- 同一插件包在新宿主显示模型获取按钮，在旧宿主显示手动模型框，兼容行为由宿主的设置页样式自动选择。
+
 ## v1.0.15 - 2026-09-04
 
 - `LangEnum` 新增维吾尔语（`Uyghur`）
