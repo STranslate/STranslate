@@ -93,7 +93,8 @@ git remote add origin https://github.com/STranslate/STranslate.Plugin.Translate.
 - **`ExecuteFileName`**：改为自己的插件 dll 文件名。
 
 ### `csproj` 调试改法
-`ThirdPlugins` 下的社区插件会受到主仓库上层 `Directory.Packages.props` 影响，所以插件项目应显式关闭集中包版本管理，并保留自己的 `PackageReference` 版本。以下是 `DeepLX` 项目文件中的实际配置参考，不要遗漏其中的 Debug / Release 输出和内容复制项；`STranslate.Plugin` 推荐使用 [NuGet 上的最新版本](https://www.nuget.org/packages/STranslate.Plugin)，截至 2026-08-14 核对为 `1.0.14`：
+
+`ThirdPlugins` 下的社区插件会受到主仓库上层 `Directory.Packages.props` 影响。插件项目应显式关闭集中包版本管理，自行指定 `PackageReference` 的版本。下面沿用 `DeepLX` 的目录布局、Debug / Release 输出和内容复制配置，以 `STranslate.Plugin` 1.0.16 为例。[STranslate.Plugin NuGet 包](https://www.nuget.org/packages/STranslate.Plugin)
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -151,7 +152,7 @@ git remote add origin https://github.com/STranslate/STranslate.Plugin.Translate.
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="STranslate.Plugin" Version="1.0.14" />
+        <PackageReference Include="STranslate.Plugin" Version="1.0.16" />
     </ItemGroup>
 
 </Project>
@@ -161,14 +162,24 @@ git remote add origin https://github.com/STranslate/STranslate.Plugin.Translate.
 - **`RepositoryUrl`**：改为自己的插件仓库地址。
 - **Debug `OutputPath` 末尾的 `STranslate.Plugin.Translate.DeepLX`**：改为自己的插件输出目录名，通常与插件项目/程序集名一致。
 - **Release `OutputPath`**：可沿用插件仓库内 `.artifacts`，如需调整则改为自己的发布输出目录。
-- **`PackageReference` 列表和版本号**：改为自己插件真实依赖；`STranslate.Plugin` 推荐先使用 NuGet 最新版本。
+- 按插件实际使用的 SDK 接口和其他依赖填写 **`PackageReference` 列表和版本号**。
 
 这些配置的作用：
 - `ManagePackageVersionsCentrally=false`：让插件仓库使用自己的 NuGet 版本声明，避免被主程序仓库的集中包版本覆盖。
-- `PackageReference Include="STranslate.Plugin"`：推荐使用 NuGet 最新版本；如果插件必须兼容旧宿主，再单独锁定较旧版本。
+- `PackageReference Include="STranslate.Plugin"` 指定编译插件时使用的 SDK。需要兼容旧宿主时，插件启动和手动设置页用到的 API 都应在目标宿主上可用。
 - `AppendTargetFrameworkToOutputPath=false` / `AppendRuntimeIdentifierToOutputPath=false`：让 `plugin.json`、插件 dll、图标、语言文件直接落在插件目录根部，符合宿主扫描预期。
 - Debug `OutputPath`：把插件输出直接放进源码版宿主的 `Plugins` 目录，启动 Debug 宿主即可加载。
 - Release `OutputPath` + `EnableAutoPackage=true`：把发布产物留在插件仓库自己的 `.artifacts` 中，并自动生成 `.spkg`。
+
+## 为翻译和 OCR 插件接入模型选择器
+
+引用 `STranslate.Plugin` 1.0.16 或更高版本后，同一份插件包在新宿主上支持刷新模型列表和取消请求，在旧宿主上自动显示原有的手动模型框。[Claude 翻译插件源码](https://github.com/STranslate/STranslate.Plugin.Translate.Claude/tree/v1.0.3/STranslate.Plugin.Translate.Claude)
+
+1. **选择供应商目录。** Claude 翻译使用 `ModelCatalogs.Claude`。OpenAI 兼容网关可使用 `ModelCatalogs.OpenAI`，有独立目录协议的插件可实现 `ModelCatalogProvider`。OCR 插件在目录请求中传入 `requireVision: true`。
+2. **绑定现有配置。** 在设置 ViewModel 中公开 `IDisposable ModelPicker` 属性，首次读取时用 `ModelPicker.ForSettings` 创建并缓存选择器，请求使用当前地址和密钥。传入原有的 `Model` 和 `Models`，在保存回调中写回模型 ID 并保存配置。ViewModel 释放时调用 `_modelPicker?.Dispose()`。
+3. **接入设置页。** 在 `SettingsView.xaml` 中用 `ContentControl` 包住原有的手动模型卡片，设置 `Style="{DynamicResource STranslate.ModelPicker}"`。保留卡片中的绑定和增删命令，供旧宿主使用。[XAML 和 ViewModel 示例](plugin-sdk-development.md#设置页自动适配宿主)
+
+联调时，在新宿主刷新模型列表，取消后重试。选中带云朵图标的模型执行一次翻译或 OCR，核对请求中的模型 ID。再将同一个包安装到旧宿主，手动输入模型，重启后确认选择已保存。
 
 ## 本地断点调试
 ### 主仓库源码联调
