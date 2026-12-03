@@ -53,9 +53,7 @@ public class TopEdgeAutoHideTests
                 controller.Update();
                 controller.SetMoving(true);
                 controller.Collapse(animate: false);
-                var strip = (Window)typeof(TopEdgeAutoHideController)
-                    .GetField("_strip", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                    .GetValue(controller)!;
+                var strip = GetStripWindow(controller);
                 strip.Resources.MergedDictionaries.Add(new iNKORE.UI.WPF.Modern.Controls.XamlControlsResources());
                 PumpFor(TimeSpan.FromMilliseconds(150));
                 strip.UpdateLayout();
@@ -77,6 +75,48 @@ public class TopEdgeAutoHideTests
                 Assert.True(Enumerable.Range(0, pixels.Length / 4).Any(i => pixels[i * 4 + 3] > 128), "感应条内容被裁剪，未渲染出可见像素");
                 Assert.Equal(iNKORE.UI.WPF.Modern.ThemeManager.GetActualTheme(window),
                     iNKORE.UI.WPF.Modern.ThemeManager.GetActualTheme(strip));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CollapsedStripAlignsWithMainWindowOnFirstShowAndAcrossMonitors(bool animate)
+    {
+        RunOnSta(() =>
+        {
+            var window = CreateWindow();
+            using var controller = new TopEdgeAutoHideController(window, () => true);
+            try
+            {
+                var primary = MonitorInfo.GetPrimaryDisplayMonitor().Name;
+                foreach (var monitor in MonitorInfo.GetDisplayMonitors().OrderBy(screen => screen.Name == primary))
+                {
+                    var workArea = monitor.WorkingArea;
+                    var left = (int)workArea.Left + 100;
+                    var top = (int)workArea.Top;
+                    controller.SetMoving(true);
+                    // 先移入目标屏，再贴到顶边，让主窗口按目标屏 DPI 完成跨屏拖动。
+                    Win32Helper.SetWindowPhysicalBounds(window, left + 20, top + 20, 360, 180);
+                    PumpFor(TimeSpan.FromMilliseconds(50));
+                    Win32Helper.SetWindowPhysicalBounds(window, left, top, 360, 180);
+                    controller.SetMoving(false);
+                    Assert.True(controller.IsDocked);
+                    controller.SetMoving(true);
+                    Assert.True(GetWindowRect(Win32Helper.GetWindowHandle(window), out var mainBounds));
+                    var stripHeight = (int)Math.Round(6 * VisualTreeHelper.GetDpi(window).DpiScaleY);
+
+                    controller.Collapse(animate);
+                    PumpUntil(() => !controller.IsAnimating);
+                    PumpFor(TimeSpan.FromMilliseconds(50));
+                    var strip = GetStripWindow(controller);
+                    Assert.True(GetWindowRect(Win32Helper.GetWindowHandle(strip), out var stripBounds));
+                    Assert.Equal((mainBounds.Left, top, mainBounds.Right, top + stripHeight),
+                        (stripBounds.Left, stripBounds.Top, stripBounds.Right, stripBounds.Bottom));
+                    controller.Undock();
+                }
             }
             finally { window.Close(); }
         });
@@ -392,6 +432,11 @@ public class TopEdgeAutoHideTests
             finally { window.Close(); }
         });
     }
+
+    private static Window GetStripWindow(TopEdgeAutoHideController controller) =>
+        (Window)typeof(TopEdgeAutoHideController)
+            .GetField("_strip", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(controller)!;
 
     private static void PumpUntil(Func<bool> condition)
     {

@@ -1,6 +1,8 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using iNKORE.UI.WPF.Modern;
 using Windows.Win32;
@@ -105,11 +107,17 @@ internal sealed class TopEdgeAutoHideController : IDisposable
         }
 
         if (!PInvoke.GetCursorPos(out var cursor)) return;
+        if (IsCollapsed && !IsAnimating)
+        {
+            if (_strip is not null && PInvoke.GetWindowRect(Win32Helper.GetWindowHandle(_strip), out var stripBounds) &&
+                ((System.Drawing.Rectangle)stripBounds).Contains(cursor))
+                Expand();
+            return;
+        }
+
         var point = Win32Helper.TransformPixelsToDIP(_window, cursor.X, cursor.Y);
         var bounds = IsAnimating
             ? new Rect(_window.Left, _edgeTop, _window.ActualWidth, _animation!.VisibleHeight)
-            : IsCollapsed
-            ? new Rect(_window.Left, _edgeTop, _window.ActualWidth, StripHeight)
             : new Rect(_window.Left, _window.Top, _window.ActualWidth, _window.ActualHeight);
         if (bounds.Contains(point))
         {
@@ -149,18 +157,36 @@ internal sealed class TopEdgeAutoHideController : IDisposable
     private void FinishCollapse()
     {
         _strip ??= CreateStripWindow();
-        _strip.Left = _window.Left;
-        _strip.Top = _edgeTop;
-        _strip.Width = _window.ActualWidth;
         _changingVisibility = true;
         try
         {
+            PositionStrip(_strip);
             _strip.Show();
             ApplyStripRegion();
             _window.Hide();
             StopAnimation();
         }
         finally { _changingVisibility = false; }
+    }
+
+    private void PositionStrip(Window strip)
+    {
+        strip.Left = _window.Left;
+        strip.Top = _edgeTop;
+        strip.Width = _window.ActualWidth;
+
+        var hwnd = Win32Helper.GetWindowHandle(_window);
+        if (!PInvoke.GetWindowRect(hwnd, out var bounds) || bounds.Width <= 0) return;
+
+        // 首次创建或跨屏复用时，感应条可能仍按原屏 DPI 解释 Left/Top，显示前按物理像素对齐。
+        var workArea = MonitorInfo.GetNearestDisplayMonitor(hwnd).WorkingArea;
+        var height = (int)Math.Round(StripHeight * VisualTreeHelper.GetDpi(_window).DpiScaleY);
+        try
+        {
+            Win32Helper.SetWindowPhysicalBounds(strip, bounds.left, (int)workArea.Top, bounds.Width, height,
+                showWindow: false);
+        }
+        catch (Win32Exception) { /* 原生定位失败时沿用上面设置的 WPF 位置。 */ }
     }
 
     private Window CreateStripWindow()
