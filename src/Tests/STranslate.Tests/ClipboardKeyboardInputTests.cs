@@ -5,6 +5,8 @@ namespace STranslate.Tests;
 
 public class ClipboardKeyboardInputTests
 {
+    private const VIRTUAL_KEY MenuMaskKey = (VIRTUAL_KEY)0xE8;
+
     private static readonly VIRTUAL_KEY[] Modifiers =
     [
         VIRTUAL_KEY.VK_LCONTROL, VIRTUAL_KEY.VK_RCONTROL,
@@ -18,42 +20,40 @@ public class ClipboardKeyboardInputTests
     [InlineData(false)]
     public void CopyAndPasteUseOneBatchWithOnlyCtrlAtTarget(bool isCopy)
     {
+        var inputs = CaptureShortcutInputs(isCopy);
+        var target = isCopy ? VIRTUAL_KEY.VK_C : VIRTUAL_KEY.VK_V;
         for (var mask = 0; mask < 1 << Modifiers.Length; mask++)
         {
             var pressed = Modifiers.Where((_, index) => (mask & (1 << index)) != 0).ToHashSet();
-            var calls = 0;
+            var menuMaskTapped = false;
             var targetDowns = 0;
-            var target = isCopy ? VIRTUAL_KEY.VK_C : VIRTUAL_KEY.VK_V;
 
-            ClipboardHelper.SendCtrlCV(isCopy, inputs =>
+            foreach (var input in inputs)
             {
-                calls++;
-                foreach (var input in inputs)
+                Assert.Equal(INPUT_TYPE.INPUT_KEYBOARD, input.type);
+                var key = input.Anonymous.ki.wVk;
+                var up = input.Anonymous.ki.dwFlags.HasFlag(KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP);
+                if (key is VIRTUAL_KEY.VK_RCONTROL or VIRTUAL_KEY.VK_RMENU or VIRTUAL_KEY.VK_LWIN or VIRTUAL_KEY.VK_RWIN)
+                    Assert.True(input.Anonymous.ki.dwFlags.HasFlag(KEYBD_EVENT_FLAGS.KEYEVENTF_EXTENDEDKEY));
+
+                if (key == MenuMaskKey)
                 {
-                    Assert.Equal(INPUT_TYPE.INPUT_KEYBOARD, input.type);
-                    var key = input.Anonymous.ki.wVk;
-                    var up = input.Anonymous.ki.dwFlags.HasFlag(KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP);
-                    if (key is VIRTUAL_KEY.VK_RCONTROL or VIRTUAL_KEY.VK_RMENU or VIRTUAL_KEY.VK_LWIN or VIRTUAL_KEY.VK_RWIN)
-                        Assert.True(input.Anonymous.ki.dwFlags.HasFlag(KEYBD_EVENT_FLAGS.KEYEVENTF_EXTENDEDKEY));
-
-                    if (up && key is VIRTUAL_KEY.VK_MENU or VIRTUAL_KEY.VK_LMENU or VIRTUAL_KEY.VK_RMENU or VIRTUAL_KEY.VK_LWIN or VIRTUAL_KEY.VK_RWIN)
-                        Assert.Contains(VIRTUAL_KEY.VK_LCONTROL, pressed);
-                    if (!up && key == VIRTUAL_KEY.VK_CONTROL)
-                    {
-                        Assert.DoesNotContain(VIRTUAL_KEY.VK_LSHIFT, pressed);
-                        Assert.DoesNotContain(VIRTUAL_KEY.VK_RSHIFT, pressed);
-                    }
-                    if (!up && key == target)
-                    {
-                        Assert.Equal(VIRTUAL_KEY.VK_LCONTROL, Assert.Single(pressed));
-                        targetDowns++;
-                    }
-                    Apply(input, pressed);
+                    Assert.False(menuMaskTapped);
+                    Assert.Equal(up, pressed.Contains(MenuMaskKey));
+                    menuMaskTapped = up;
                 }
-                return (uint)inputs.Length;
-            });
+                if (up && key is VIRTUAL_KEY.VK_MENU or VIRTUAL_KEY.VK_LMENU or VIRTUAL_KEY.VK_RMENU or VIRTUAL_KEY.VK_LWIN or VIRTUAL_KEY.VK_RWIN)
+                    Assert.True(menuMaskTapped, "释放 Alt/Win 前应已点按菜单屏蔽键");
+                if (!up && key == VIRTUAL_KEY.VK_CONTROL)
+                    Assert.Empty(pressed);
+                if (!up && key == target)
+                {
+                    Assert.Equal(VIRTUAL_KEY.VK_LCONTROL, Assert.Single(pressed));
+                    targetDowns++;
+                }
+                Apply(input, pressed);
+            }
 
-            Assert.Equal(1, calls);
             Assert.Equal(1, targetDowns);
             Assert.Empty(pressed);
         }
@@ -62,13 +62,16 @@ public class ClipboardKeyboardInputTests
     public static IEnumerable<object[]> PartialSends()
     {
         foreach (var isCopy in new[] { true, false })
-        for (var sent = 0; sent < 15; sent++)
-            yield return [isCopy, sent];
+        {
+            var batchLength = CaptureShortcutInputs(isCopy).Length;
+            for (var sent = 0; sent < batchLength; sent++)
+                yield return [isCopy, sent];
+        }
     }
 
     [Theory]
     [MemberData(nameof(PartialSends))]
-    public void PartialSendReleasesTargetAndCtrlAndReportsFailure(bool isCopy, int sent)
+    public void PartialSendReleasesAllSimulatedKeysAndReportsFailure(bool isCopy, int sent)
     {
         var pressed = new HashSet<VIRTUAL_KEY>();
         var calls = 0;
@@ -98,6 +101,17 @@ public class ClipboardKeyboardInputTests
         }));
         Assert.Same(error, actual);
         Assert.Equal(2, calls);
+    }
+
+    private static INPUT[] CaptureShortcutInputs(bool isCopy)
+    {
+        var batches = new List<INPUT[]>();
+        ClipboardHelper.SendCtrlCV(isCopy, inputs =>
+        {
+            batches.Add(inputs);
+            return (uint)inputs.Length;
+        });
+        return Assert.Single(batches);
     }
 
     private static void Apply(INPUT input, HashSet<VIRTUAL_KEY> pressed)

@@ -10,6 +10,8 @@ namespace STranslate.Helpers;
 
 public class ClipboardHelper
 {
+    // 用未分配的虚拟键抑制 Alt/Win 菜单，避免在 Alt 仍按下时触发 Ctrl+Alt 快捷键。
+    private const VIRTUAL_KEY MenuMaskKey = (VIRTUAL_KEY)0xE8;
     private static readonly UiaTextReader _uiaTextReader = new();
 
     /// <summary>
@@ -31,12 +33,14 @@ public class ClipboardHelper
             CreateKeyboardInput(VIRTUAL_KEY.VK_SHIFT, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_LSHIFT, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_RSHIFT, keyUp: true),
-            CreateKeyboardInput(VIRTUAL_KEY.VK_CONTROL),
+            CreateKeyboardInput(MenuMaskKey),
+            CreateKeyboardInput(MenuMaskKey, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_MENU, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_LMENU, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_RMENU, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_LWIN, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_RWIN, keyUp: true),
+            CreateKeyboardInput(VIRTUAL_KEY.VK_CONTROL),
             CreateKeyboardInput(key),
             CreateKeyboardInput(key, keyUp: true),
             CreateKeyboardInput(VIRTUAL_KEY.VK_CONTROL, keyUp: true)
@@ -48,10 +52,14 @@ public class ClipboardHelper
         }
         catch
         {
-            // 部分发送可能留下按住的 C/V 或 Ctrl；尽力释放，并保留原始异常。
+            // 部分发送可能留下按住的屏蔽键、C/V 或 Ctrl，尽力释放并保留原始异常。
             try
             {
-                sendInput([CreateKeyboardInput(key, keyUp: true), CreateKeyboardInput(VIRTUAL_KEY.VK_CONTROL, keyUp: true)]);
+                sendInput([
+                    CreateKeyboardInput(MenuMaskKey, keyUp: true),
+                    CreateKeyboardInput(key, keyUp: true),
+                    CreateKeyboardInput(VIRTUAL_KEY.VK_CONTROL, keyUp: true)
+                ]);
             }
             catch
             {
