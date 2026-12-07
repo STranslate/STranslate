@@ -1,7 +1,9 @@
+using iNKORE.UI.WPF.Modern.Controls;
+using Microsoft.Win32;
+using STranslate.Controls;
 using STranslate.Core;
 using STranslate.Plugin;
 using System.IO;
-using Microsoft.Win32;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -123,11 +125,22 @@ public partial class PromptLibraryPage
 
     private async void Import(object sender, RoutedEventArgs e)
     {
+        var owner = Window.GetWindow(this);
         var dialog = new OpenFileDialog { Filter = "JSON (*.json)|*.json", Title = _i18n.GetTranslation("ImportFromFile") };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        if (dialog.ShowDialog(owner) != true) return;
         try
         {
-            var added = await _library.ImportAsync(dialog.FileName);
+            var templates = await PromptLibrary.ReadImportAsync(dialog.FileName);
+            if (!IsLoaded) return;
+            if (templates.Count == 0)
+            {
+                _snackbar.ShowInfo(_i18n.GetTranslation("PromptImportEmpty"));
+                return;
+            }
+
+            var picker = new PromptTransferDialog(templates) { Title = _i18n.GetTranslation("PromptImport") };
+            if (await picker.ShowAsync(owner) != ContentDialogResult.Primary) return;
+            var added = _library.ImportTemplates(picker.SelectedTemplates);
             _snackbar.ShowSuccess(string.Format(_i18n.GetTranslation("PromptImportCount"), added));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
@@ -138,15 +151,20 @@ public partial class PromptLibraryPage
 
     private async void Export(object sender, RoutedEventArgs e)
     {
+        var owner = Window.GetWindow(this);
+        var title = _i18n.GetTranslation("PromptExport");
+        var picker = new PromptTransferDialog(_library.GetExportTemplates()) { Title = title };
+        if (await picker.ShowAsync(owner) != ContentDialogResult.Primary) return;
+
         var dialog = new SaveFileDialog
         {
             Filter = "JSON (*.json)|*.json", FileName = "STranslate-prompts.json", DefaultExt = ".json",
-            Title = _i18n.GetTranslation("PromptExportAll")
+            Title = title
         };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        if (dialog.ShowDialog(owner) != true) return;
         try
         {
-            await _library.ExportAsync(dialog.FileName);
+            await _library.ExportAsync(dialog.FileName, picker.SelectedTemplates);
             _snackbar.ShowSuccess(_i18n.GetTranslation("ExportSuccess"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

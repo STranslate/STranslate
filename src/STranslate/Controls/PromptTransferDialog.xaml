@@ -1,0 +1,66 @@
+<ui:ContentDialog
+    x:Class="STranslate.Controls.PromptTransferDialog"
+    x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:plugin="clr-namespace:STranslate.Plugin;assembly=STranslate.Plugin"
+    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
+    CloseButtonText="{DynamicResource Cancel}"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False"
+    PrimaryButtonText="{DynamicResource Confirm}">
+    <Grid MinWidth="300" MaxWidth="440">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,6">
+            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                <Run Text="{Binding SelectedItems.Count, ElementName=TemplateList, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding Items.Count, ElementName=TemplateList, Mode=OneWay}" />
+            </TextBlock>
+            <CheckBox x:Name="SelectAllBox" Content="{DynamicResource SelectAll}" Checked="ToggleAll" Unchecked="ToggleAll" />
+        </DockPanel>
+        <ListBox x:Name="TemplateList" Grid.Row="1" MaxHeight="340" SelectionMode="Multiple"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="SelectionChanged">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Width="24" MinWidth="0" Padding="0" Focusable="False" AutomationProperties.Name="{Binding Name}"
+                                  IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=TwoWay}" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis">
+                            <TextBlock.ToolTip>
+                                <ItemsControl ItemsSource="{Binding Messages}" MaxWidth="400">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock MaxHeight="80" TextWrapping="Wrap" TextTrimming="CharacterEllipsis">
+                                                <Run FontWeight="SemiBold" Text="{Binding Role, Mode=OneWay}" /> <Run Text="{Binding Content, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </TextBlock.ToolTip>
+                        </TextBlock>
+                        <TextBlock x:Name="KindLabel" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Translate}" />
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static plugin:PromptKind.Ocr}">
+                            <Setter TargetName="KindLabel" Property="Text" Value="{DynamicResource Ocr}" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</ui:ContentDialog>

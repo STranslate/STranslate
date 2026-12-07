@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging;
 using STranslate.Plugin;
 using STranslate.Views;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text.Json;
 using System.Windows;
 
 namespace STranslate.Core;
@@ -46,6 +48,18 @@ public class PluginContext(PluginMetaData metaData, string serviceId) : IPluginC
     {
         var storage = new PluginStorage<T>(metaData, serviceId);
         var data = storage.Load();
+
+        if (data is LegacyPromptSettings settings && PromptSelection is { } selection)
+        {
+            try
+            {
+                storage.MigrateLegacyPrompts(selection, settings);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                Logger.LogWarning(ex, "服务 {ServiceId} 的旧提示词迁移失败，将在下次加载时重试。", serviceId);
+            }
+        }
 
         // 初始化时尝试创建配置文件
         if (storage.IsDefaultData)

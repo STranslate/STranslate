@@ -1,6 +1,6 @@
 namespace STranslate.Plugin.Translate.BigModel;
 
-public class Settings
+public class Settings : LegacyPromptSettings
 {
     public string ApiKey { get; set; } = string.Empty;
     public string Url { get; set; } = "https://open.bigmodel.cn/";

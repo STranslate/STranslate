@@ -36,6 +36,46 @@ public class SharedPromptTests : IDisposable
     }
 
     [Fact]
+    public async Task SelectedTransferUsesPreviewedTemplatesAndMergesOnlyChosenRows()
+    {
+        var source = new PromptLibrary(PathToLibrary);
+        source.SaveTemplate(new("text", "同名", PromptKind.Text, [new("user", "翻译")]), "source-service");
+        source.SaveTemplate(new("skip", "跳过", PromptKind.Ocr, [new("user", "跳过")]));
+        source.SaveTemplate(new("ocr", "同名", PromptKind.Ocr, [new("user", "识别")]));
+        var selected = source.GetExportTemplates().Where(p => p.Name == "同名").ToArray();
+        source.SaveTemplate(new("text", "已改名", PromptKind.Text, [new("user", "新的正文")]));
+
+        var file = Path.Combine(_directory.FullName, "selection.json");
+        await source.ExportAsync(file, selected);
+        var candidates = await PromptLibrary.ReadImportAsync(file);
+        Assert.Equal([PromptKind.Text, PromptKind.Ocr], candidates.Select(p => p.Kind));
+        Assert.All(candidates, p => Assert.Equal("同名", p.Name));
+        Assert.Equal("翻译", Assert.Single(candidates[0].Messages).Content);
+
+        File.Delete(file);
+        var target = new PromptLibrary(Path.Combine(_directory.FullName, "target.json"));
+        var originalId = target.GetSelected("local", PromptKind.Ocr).Id;
+        Assert.Equal(1, target.ImportTemplates([candidates[1]]));
+        Assert.Equal(0, target.ImportTemplates([candidates[1]]));
+        Assert.Equal("识别", target.GetTemplates(PromptKind.Ocr).Single(p => p.Name == "同名").Messages[0].Content);
+        Assert.DoesNotContain(target.GetTemplates(PromptKind.Text), p => p.Name == "同名");
+        Assert.Equal(originalId, target.GetSelected("local", PromptKind.Ocr).Id);
+    }
+
+    [Fact]
+    public async Task EmptyTransferSelectionLeavesBothFilesUntouched()
+    {
+        var library = new PromptLibrary(PathToLibrary);
+        var file = Path.Combine(_directory.FullName, "existing.json");
+        await File.WriteAllTextAsync(file, "已有内容");
+
+        await library.ExportAsync(file, []);
+        Assert.Equal("已有内容", await File.ReadAllTextAsync(file));
+        Assert.Equal(0, library.ImportTemplates([]));
+        Assert.False(File.Exists(PathToLibrary));
+    }
+
+    [Fact]
     public async Task InvalidImportDoesNotPartiallySave()
     {
         var library = new PromptLibrary(PathToLibrary);
@@ -209,7 +249,7 @@ public class SharedPromptTests : IDisposable
         Assert.Equal("image_url", sent[3].GetProperty("content")[0].GetProperty("type").GetString());
     }
 
-    private static IPluginContext CreateContext(List<JsonElement> bodies)
+    internal static IPluginContext CreateContext(List<JsonElement> bodies, IPluginContext? settingsContext = null)
     {
         var http = DispatchProxy.Create<IHttpService, OpenAIModelDiscoveryTests.ServiceProxy>();
         ((OpenAIModelDiscoveryTests.ServiceProxy)(object)http).Handler = (method, args) =>
@@ -231,6 +271,7 @@ public class SharedPromptTests : IDisposable
             "get_HttpService" => http,
             "get_ImageQuality" => ImageQuality.Medium,
             nameof(IPluginContext.GetTranslation) => args[0],
+            nameof(IPluginContext.LoadSettingStorage) when settingsContext != null => method.Invoke(settingsContext, args),
             nameof(IPluginContext.LoadSettingStorage) => Activator.CreateInstance(method.GetGenericArguments()[0]),
             _ => throw new NotSupportedException(method.Name)
         };

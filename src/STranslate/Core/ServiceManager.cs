@@ -187,9 +187,10 @@ public class ServiceManager
             duplicateData.IconPath = CopyCustomIcon(source, duplicateServiceId);
 
             duplicate = CreateService(source.MetaData, duplicateData);
+            // 初始化副本前继承迁移记录，复制来的旧配置可能仍带有 Prompts。
+            if (source.Plugin is ISharedPromptPlugin)
+                _promptLibrary.CopyServiceSelection(source.ServiceID, duplicateServiceId);
             duplicate.Initialize();
-            if (source.Plugin is ISharedPromptPlugin original)
-                _promptLibrary.Select(duplicateServiceId, original.PromptKind, original.PromptSelection.SelectedPromptId);
 
             var sourceRuntimeIndex = _services.IndexOf(source);
             if (sourceRuntimeIndex >= 0)
@@ -376,7 +377,7 @@ public class ServiceManager
         var context = new PluginContext(metaDataClone, serviceID);
         if (plugin is ISharedPromptPlugin shared)
         {
-            var selection = new ServicePromptSelection(_promptLibrary, serviceID, shared.PromptKind);
+            var selection = new ServicePromptSelection(_promptLibrary, serviceID, shared.PromptKind, service.DisplayName, _logger);
             shared.PromptSelection = selection;
             context.PromptSelection = selection;
         }

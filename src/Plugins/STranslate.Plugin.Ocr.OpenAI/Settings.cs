@@ -1,6 +1,6 @@
 namespace STranslate.Plugin.Ocr.OpenAI;
 
-public class Settings
+public class Settings : LegacyPromptSettings
 {
     public string ApiKey { get; set; } = string.Empty;
     public string Url { get; set; } = "https://api.openai.com/";

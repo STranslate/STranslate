@@ -555,7 +555,9 @@
     <sys:String x:Key="SharedPromptEdit">編輯共用提示詞</sys:String>
     <sys:String x:Key="SharedPromptName">提示詞名稱</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">正在使用此提示詞的服務：{0}</sys:String>
-    <sys:String x:Key="PromptExportAll">匯出所有提示詞</sys:String>
+    <sys:String x:Key="PromptImport">匯入提示詞</sys:String>
+    <sys:String x:Key="PromptExport">匯出提示詞</sys:String>
+    <sys:String x:Key="PromptImportEmpty">這個檔案中沒有可匯入的提示詞。</sys:String>
     <sys:String x:Key="PromptImportCount">已新增 {0} 個提示詞。</sys:String>
     <sys:String x:Key="PromptImportFailed">匯入失敗</sys:String>
     <sys:String x:Key="SharedPromptUp">上移</sys:String>

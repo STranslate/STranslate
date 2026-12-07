@@ -553,7 +553,9 @@
     <sys:String x:Key="SharedPromptEdit">Редагувати спільний промпт</sys:String>
     <sys:String x:Key="SharedPromptName">Назва промпту</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Промпт використовують: {0}</sys:String>
-    <sys:String x:Key="PromptExportAll">Експортувати всі промпти</sys:String>
+    <sys:String x:Key="PromptImport">Імпортувати промпти</sys:String>
+    <sys:String x:Key="PromptExport">Експортувати промпти</sys:String>
+    <sys:String x:Key="PromptImportEmpty">У цьому файлі немає промптів для імпорту.</sys:String>
     <sys:String x:Key="PromptImportCount">Додано промптів: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">Не вдалося імпортувати</sys:String>
     <sys:String x:Key="SharedPromptUp">Вгору</sys:String>

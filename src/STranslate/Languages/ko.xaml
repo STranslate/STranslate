@@ -540,7 +540,9 @@
     <sys:String x:Key="SharedPromptEdit">공유 프롬프트 편집</sys:String>
     <sys:String x:Key="SharedPromptName">프롬프트 이름</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">이 프롬프트를 사용하는 서비스: {0}</sys:String>
-    <sys:String x:Key="PromptExportAll">모든 프롬프트 내보내기</sys:String>
+    <sys:String x:Key="PromptImport">프롬프트 가져오기</sys:String>
+    <sys:String x:Key="PromptExport">프롬프트 내보내기</sys:String>
+    <sys:String x:Key="PromptImportEmpty">이 파일에는 가져올 프롬프트가 없습니다.</sys:String>
     <sys:String x:Key="PromptImportCount">추가된 프롬프트: {0}개</sys:String>
     <sys:String x:Key="PromptImportFailed">가져오기 실패</sys:String>
     <sys:String x:Key="SharedPromptUp">위로</sys:String>

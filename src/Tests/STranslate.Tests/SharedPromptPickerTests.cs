@@ -1,7 +1,10 @@
+using STranslate.Controls;
 using STranslate.Core;
 using STranslate.Plugin;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -10,6 +13,51 @@ namespace STranslate.Tests;
 [Collection("WPF UI")]
 public class SharedPromptPickerTests
 {
+    [Fact]
+    public void TransferDialogSelectsSameNameRowsIndependentlyAndKeepsSourceOrder()
+    {
+        WpfUiCollection.Run(() =>
+        {
+            PromptLibrary.TransferTemplate[] templates =
+            [
+                new() { Name = "同名", Kind = PromptKind.Text, Messages = [new("user", "一")] },
+                new() { Name = "同名", Kind = PromptKind.Text, Messages = [new("user", "二")] },
+                new() { Name = "同名", Kind = PromptKind.Ocr, Messages = [new("user", "三")] }
+            ];
+            var dialog = new PromptTransferDialog(templates);
+            var toggle = dialog.SelectAllBox;
+            var list = dialog.TemplateList;
+            list.Resources["Translate"] = "文本翻译";
+            list.Resources["Ocr"] = "文本识别";
+            list.Measure(new Size(400, 250));
+            list.Arrange(new Rect(0, 0, 400, 250));
+            list.UpdateLayout();
+            var first = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var last = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(2);
+            Assert.Equal("文本翻译", Utilities.FindVisualChild<TextBlock>(first, "KindLabel")?.Text);
+            Assert.Equal("文本识别", Utilities.FindVisualChild<TextBlock>(last, "KindLabel")?.Text);
+            Assert.True(toggle.IsChecked);
+            Assert.True(dialog.IsPrimaryButtonEnabled);
+            Assert.Equal(templates, dialog.SelectedTemplates);
+
+            static void Toggle(CheckBox box) => ((IToggleProvider)new CheckBoxAutomationPeer(box)).Toggle();
+            Toggle(toggle);
+            Assert.False(toggle.IsChecked);
+            Assert.False(dialog.IsPrimaryButtonEnabled);
+            Assert.Empty(dialog.SelectedTemplates);
+
+            Toggle(Assert.IsType<CheckBox>(Utilities.FindVisualChild<CheckBox>(last)));
+            Toggle(Assert.IsType<CheckBox>(Utilities.FindVisualChild<CheckBox>(first)));
+            Assert.Null(toggle.IsChecked);
+            Assert.True(dialog.IsPrimaryButtonEnabled);
+            Assert.Equal([templates[0], templates[2]], dialog.SelectedTemplates);
+
+            Toggle(toggle);
+            Assert.True(toggle.IsChecked);
+            Assert.Equal(templates, dialog.SelectedTemplates);
+        });
+    }
+
     [Fact]
     public void SavingSelectedPromptKeepsBothPickersOnTheUpdatedItem()
     {

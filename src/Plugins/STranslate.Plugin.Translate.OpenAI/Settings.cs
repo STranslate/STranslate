@@ -1,6 +1,6 @@
 namespace STranslate.Plugin.Translate.OpenAI;
 
-public class Settings
+public class Settings : LegacyPromptSettings
 {
     public OpenAIApiMode ApiMode { get; set; } = OpenAIApiMode.ChatCompletions;
     public string ApiKey { get; set; } = string.Empty;

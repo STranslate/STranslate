@@ -12,6 +12,7 @@ public class StorageBase<T> : ISavable where T : new()
     public const string FileSuffix = ".json";
 
     public bool IsDefaultData { get; private set; }
+    protected bool LoadedFromBackup { get; private set; }
 
     public bool Exists() => File.Exists(FilePath);
 
@@ -33,7 +34,7 @@ public class StorageBase<T> : ISavable where T : new()
 
     private string TempFilePath => $"{FilePath}.tmp";
 
-    private string BackupFilePath => $"{FilePath}.bak";
+    protected string BackupFilePath => $"{FilePath}.bak";
 
     protected string DirectoryPath { get; init; } = null!;
 
@@ -66,6 +67,7 @@ public class StorageBase<T> : ISavable where T : new()
             return Data;
         }
 
+        LoadedFromBackup = false;
         string? serialized = null;
 
         if (File.Exists(FilePath))
@@ -137,10 +139,12 @@ public class StorageBase<T> : ISavable where T : new()
         {
             File.Move(BackupFilePath, FilePath);
         }
+        LoadedFromBackup = true;
     }
 
     public T Load()
     {
+        LoadedFromBackup = false;
         string? serialized = null;
 
         if (File.Exists(FilePath))

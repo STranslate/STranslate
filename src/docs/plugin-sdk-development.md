@@ -144,6 +144,8 @@ public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
 
 ### 共享提示词
 
+接入共享库时，若旧配置将 SDK 的 `List<Prompt>` 存在 `Prompts` 字段，可让新版设置类继承 `LegacyPromptSettings`，由基类接管旧字段。宿主在 `LoadSettingStorage<T>()` 中按服务迁移，写入成功后再在下次正常保存时清理旧字段。使用其他旧格式的插件可在 `Init` 中将有序消息转换为标准角色，再通过 `PromptSelection is ILegacyPromptMigration migration` 取得迁移入口，调用 `migration.MigrateLegacyPrompts(prompts)`。调用成功后即可清理原配置。旧版 `ILlm` 插件继续使用原有的私有提示词设置。
+
 翻译或 OCR 插件可实现 `ISharedPromptPlugin`，并将 `PromptKind` 声明为 `Text` 或 `Ocr`。宿主在 `Init` 前为每个服务实例注入 `IServicePromptSelection`。设置页下拉框绑定 `PromptSelection.Options`，将 `SelectedValuePath` 设为 `Id`，并双向绑定 `PromptSelection.SelectedPromptId`。保存正文或改名时，宿主保留对应的下拉条目，执行时通过 `SelectedPrompt` 获取最新提示词。编辑命令调用 `PromptSelection.Edit(owner)`。
 
 执行翻译时使用 `request.Prompt.Render(source, target, request.Text)` 获取本次请求的有序消息。OCR 使用 `request.Prompt.Render(null, target, null)`，然后按供应商协议附上图片。设置页测试可从 `PromptSelection.SelectedPrompt` 读取当前模板。OpenAI 翻译、智谱翻译和 OpenAI OCR 提供了完整示例。

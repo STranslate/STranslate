@@ -540,7 +540,9 @@
     <sys:String x:Key="SharedPromptEdit">共有プロンプトを編集</sys:String>
     <sys:String x:Key="SharedPromptName">プロンプト名</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">使用中のサービス：{0}</sys:String>
-    <sys:String x:Key="PromptExportAll">すべてのプロンプトをエクスポート</sys:String>
+    <sys:String x:Key="PromptImport">プロンプトをインポート</sys:String>
+    <sys:String x:Key="PromptExport">プロンプトをエクスポート</sys:String>
+    <sys:String x:Key="PromptImportEmpty">このファイルにはインポートできるプロンプトがありません。</sys:String>
     <sys:String x:Key="PromptImportCount">追加したプロンプトの数：{0}</sys:String>
     <sys:String x:Key="PromptImportFailed">インポートに失敗しました</sys:String>
     <sys:String x:Key="SharedPromptUp">上へ</sys:String>

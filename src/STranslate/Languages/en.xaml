@@ -575,7 +575,9 @@
     <sys:String x:Key="SharedPromptEdit">Edit shared prompt</sys:String>
     <sys:String x:Key="SharedPromptName">Prompt name</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Services using this prompt: {0}</sys:String>
-    <sys:String x:Key="PromptExportAll">Export all prompts</sys:String>
+    <sys:String x:Key="PromptImport">Import prompts</sys:String>
+    <sys:String x:Key="PromptExport">Export prompts</sys:String>
+    <sys:String x:Key="PromptImportEmpty">This file contains no prompts to import.</sys:String>
     <sys:String x:Key="PromptImportCount">New prompts added: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">Import failed</sys:String>
     <sys:String x:Key="SharedPromptUp">Move up</sys:String>

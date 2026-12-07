@@ -41,7 +41,7 @@
                             <Button x:Name="UpButton" Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource SharedPromptUp}" Click="MoveUp" />
                             <Button x:Name="DownButton" Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource SharedPromptDown}" Click="MoveDown" />
                             <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource ImportFromFile}" Click="Import" />
-                            <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource PromptExportAll}" Click="Export" />
+                            <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource PromptExport}" Click="Export" />
                         </ToolBar>
                     </ToolBarTray>
                 </ikw:SimpleStackPanel>

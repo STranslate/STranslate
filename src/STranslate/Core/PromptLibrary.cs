@@ -12,10 +12,13 @@ internal sealed record PromptLibraryState
     public ImmutableList<SharedPrompt> Templates { get; init; } = [.. PromptDefaults.Templates];
     public ImmutableDictionary<string, string> Selections { get; init; } = ImmutableDictionary<string, string>.Empty;
     public ImmutableDictionary<PromptKind, string> Defaults { get; init; } = ImmutableDictionary<PromptKind, string>.Empty;
+    public ImmutableDictionary<string, int> LegacyPromptMigrations { get; init; } = ImmutableDictionary<string, int>.Empty;
 }
 
 public sealed class PromptLibrary
 {
+    private const int LegacyMigrationVersion = 1;
+
     private sealed class Storage(string path) : StorageBase<PromptLibraryState>(path)
     {
         internal void Write(PromptLibraryState state)
@@ -72,6 +75,45 @@ public sealed class PromptLibrary
         }, prompt.Kind, selectForService);
     }
 
+    internal bool HasMigratedLegacyPrompts(string serviceId) =>
+        _state.LegacyPromptMigrations.GetValueOrDefault(serviceId) >= LegacyMigrationVersion;
+
+    internal bool MigrateLegacyPrompts(string serviceId, string serviceName, PromptKind kind, IReadOnlyList<Prompt> prompts)
+    {
+        return Update(state =>
+        {
+            if (state.LegacyPromptMigrations.GetValueOrDefault(serviceId) >= LegacyMigrationVersion) return state;
+
+            var templates = state.Templates.ToBuilder();
+            var names = state.Templates.Where(p => p.Kind == kind).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string? enabledId = null;
+            foreach (var prompt in prompts)
+            {
+                if (prompt?.Items is null || prompt.Items.Any(m => m?.Role is not ("system" or "user" or "assistant") || m.Content is null))
+                    throw new InvalidDataException("旧提示词包含无法迁入的消息或角色。");
+
+                var baseName = $"{prompt.Name?.Trim()}({serviceName})";
+                var name = baseName;
+                for (var suffix = 1; !names.Add(name); suffix++)
+                    name = $"{baseName}_{suffix}";
+                var id = Guid.NewGuid().ToString("N");
+                templates.Add(new(id, name, kind, [.. prompt.Items.Select(m => new PromptMessage(m.Role, m.Content))]));
+                if (prompt.IsEnabled) enabledId ??= id;
+            }
+
+            var selections = state.Selections;
+            var currentId = selections.GetValueOrDefault(serviceId);
+            if (enabledId != null && !state.Templates.Any(p => p.Kind == kind && p.Id == currentId))
+                selections = selections.SetItem(serviceId, enabledId);
+            return state with
+            {
+                Templates = templates.ToImmutable(),
+                Selections = selections,
+                LegacyPromptMigrations = state.LegacyPromptMigrations.SetItem(serviceId, LegacyMigrationVersion)
+            };
+        }, kind, serviceId);
+    }
+
     private static string DefaultId(PromptLibraryState state, PromptKind kind) =>
         state.Defaults.GetValueOrDefault(kind, PromptDefaults.DefaultId(kind));
 
@@ -122,9 +164,28 @@ public sealed class PromptLibrary
         }, prompt.Kind, null);
     }
 
+    internal void CopyServiceSelection(string sourceId, string targetId)
+    {
+        Update(state =>
+        {
+            var selection = state.Selections.GetValueOrDefault(sourceId);
+            if (selection == null && !state.LegacyPromptMigrations.ContainsKey(sourceId)) return state;
+            return state with
+            {
+                Selections = selection == null ? state.Selections : state.Selections.SetItem(targetId, selection),
+                LegacyPromptMigrations = state.LegacyPromptMigrations.TryGetValue(sourceId, out var version)
+                    ? state.LegacyPromptMigrations.SetItem(targetId, version) : state.LegacyPromptMigrations
+            };
+        }, null, targetId);
+    }
+
     internal void ForgetService(string serviceId) =>
-        Update(state => state.Selections.ContainsKey(serviceId)
-            ? state with { Selections = state.Selections.Remove(serviceId) } : state, null, serviceId);
+        Update(state => state.Selections.ContainsKey(serviceId) || state.LegacyPromptMigrations.ContainsKey(serviceId)
+            ? state with
+            {
+                Selections = state.Selections.Remove(serviceId),
+                LegacyPromptMigrations = state.LegacyPromptMigrations.Remove(serviceId)
+            } : state, null, serviceId);
 
     internal string CopyName(SharedPrompt prompt, string suffix)
     {
@@ -136,8 +197,14 @@ public sealed class PromptLibrary
     }
 
     // 交换文件只包含模板。服务选择和本地模板 ID 由各自的主程序管理。
-    private sealed record TransferTemplate(string Name, [property: JsonRequired] PromptKind Kind, PromptMessage[] Messages);
-    private sealed record TransferFile(int Version, TransferTemplate[] Templates);
+    internal sealed class TransferTemplate
+    {
+        public required string Name { get; init; }
+        public required PromptKind Kind { get; init; }
+        public required ImmutableArray<PromptMessage> Messages { get; init; }
+    }
+
+    private sealed record TransferFile(int Version, IReadOnlyList<TransferTemplate> Templates);
     private static readonly JsonSerializerOptions TransferOptions = new(JsonSerializerDefaults.General)
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -146,13 +213,18 @@ public sealed class PromptLibrary
         Converters = { new JsonStringEnumConverter<PromptKind>(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
     };
 
-    internal async Task ExportAsync(string path)
+    internal IReadOnlyList<TransferTemplate> GetExportTemplates() => _state.Templates
+        .Select(p => new TransferTemplate { Name = p.Name, Kind = p.Kind, Messages = p.Messages }).ToArray();
+
+    internal async Task ExportAsync(string path, IReadOnlyList<TransferTemplate>? templates = null)
     {
+        templates ??= GetExportTemplates();
+        if (templates.Count == 0) return;
+
         path = Path.GetFullPath(path);
         if (string.Equals(path, _path, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("请选择与本地提示词配置不同的导出文件。");
-        var data = new TransferFile(1, _state.Templates.Select(p =>
-            new TransferTemplate(p.Name, p.Kind, [.. p.Messages])).ToArray());
+        var data = new TransferFile(1, templates);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -163,20 +235,27 @@ public sealed class PromptLibrary
         finally { File.Delete(temporary); }
     }
 
-    internal async Task<int> ImportAsync(string path)
+    internal static async Task<IReadOnlyList<TransferTemplate>> ReadImportAsync(string path)
     {
         await using var stream = File.OpenRead(path);
         var data = await JsonSerializer.DeserializeAsync<TransferFile>(stream, TransferOptions);
         if (data is not { Version: 1, Templates: not null } || data.Templates.Any(p =>
-            p == null || string.IsNullOrWhiteSpace(p.Name) || p.Messages is not { Length: > 0 } ||
+            p == null || string.IsNullOrWhiteSpace(p.Name) || p.Messages.IsDefaultOrEmpty ||
             p.Messages.Any(m => m == null || m.Role is not ("system" or "user" or "assistant") || string.IsNullOrWhiteSpace(m.Content))))
             throw new InvalidDataException("文件格式、版本或提示词内容无效。");
 
+        return data.Templates;
+    }
+
+    internal async Task<int> ImportAsync(string path) => ImportTemplates(await ReadImportAsync(path));
+
+    internal int ImportTemplates(IReadOnlyList<TransferTemplate> selected)
+    {
         var added = 0;
         Update(state =>
         {
             var templates = state.Templates.ToBuilder();
-            foreach (var item in data.Templates)
+            foreach (var item in selected)
             {
                 var baseName = item.Name.Trim();
                 var name = baseName;
@@ -187,7 +266,7 @@ public sealed class PromptLibrary
                     !existing.Messages.SequenceEqual(item.Messages))
                     name = $"{baseName} ({suffix++})";
                 if (existing != null) continue;
-                templates.Add(new(Guid.NewGuid().ToString("N"), name, item.Kind, [.. item.Messages]));
+                templates.Add(new(Guid.NewGuid().ToString("N"), name, item.Kind, item.Messages));
                 added++;
             }
             return added == 0 ? state : state with { Templates = templates.ToImmutable() };

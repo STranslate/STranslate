@@ -106,6 +106,21 @@ public interface ISharedPromptPlugin
     IServicePromptSelection PromptSelection { get; set; }
 }
 
+/// <summary>从旧版服务配置的 Prompts 字段迁入共享库的插件设置。</summary>
+public abstract class LegacyPromptSettings
+{
+    /// <summary>迁移成功后清空。保留原始 JSON，以便写入失败时随服务配置保存并重试。</summary>
+    [JsonPropertyName("Prompts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? LegacyPrompts { get; set; }
+}
+
+/// <summary>选择器提供的可选能力，供使用其他旧配置格式的插件在 Init 中迁移。</summary>
+public interface ILegacyPromptMigration
+{
+    /// <summary>按本服务迁入旧模板和第一条启用项。成功后可以清理原配置。</summary>
+    void MigrateLegacyPrompts(IReadOnlyList<Prompt> prompts);
+}
+
 /// <summary>选择器中按 ID 保持稳定的条目。改名时通知界面。</summary>
 public sealed class PromptOption : ObservableObject
 {

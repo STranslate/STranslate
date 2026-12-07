@@ -554,7 +554,9 @@
     <sys:String x:Key="SharedPromptEdit">Paylaşılan istemi düzenle</sys:String>
     <sys:String x:Key="SharedPromptName">İstem adı</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Bu istemi kullanan hizmetler: {0}</sys:String>
-    <sys:String x:Key="PromptExportAll">Tüm istemleri dışa aktar</sys:String>
+    <sys:String x:Key="PromptImport">İstemleri içe aktar</sys:String>
+    <sys:String x:Key="PromptExport">İstemleri dışa aktar</sys:String>
+    <sys:String x:Key="PromptImportEmpty">Bu dosyada içe aktarılacak istem yok.</sys:String>
     <sys:String x:Key="PromptImportCount">Eklenen istem sayısı: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">İçe aktarma başarısız</sys:String>
     <sys:String x:Key="SharedPromptUp">Yukarı taşı</sys:String>
