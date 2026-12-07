@@ -6,7 +6,7 @@ using System.Windows.Controls;
 
 namespace STranslate.Plugin.Translate.BigModel;
 
-public partial class Main : LlmTranslatePluginBase
+public partial class Main : TranslatePluginBase, ISharedPromptPlugin
 {
     private Control? _settingUi;
     private SettingsViewModel? _viewModel;
@@ -16,14 +16,8 @@ public partial class Main : LlmTranslatePluginBase
     private readonly int[] _config = [90, 109, 69, 52, 77, 109, 77, 122, 79, 84, 99, 119, 78, 68, 85, 122, 78, 87, 69, 52, 78, 106, 107, 50, 77, 87, 78, 105, 77, 109, 90, 108, 79, 87, 81, 48, 79, 84, 107, 53, 77, 106, 103, 117, 87, 110, 74, 90, 87, 109, 120, 82, 90, 87, 49, 71, 99, 69, 48, 121, 86, 88, 82, 104, 87, 81, 61, 61];
     internal string GetFallbackKey() => string.Concat(_config.Select(x => (char)x));
 
-    public override void SelectPrompt(Prompt? prompt)
-    {
-        base.SelectPrompt(prompt);
-
-        // 保存到配置
-        Settings.Prompts = [.. Prompts.Select(p => p.Clone())];
-        Context.SaveSettingStorage<Settings>();
-    }
+    public PromptKind PromptKind => PromptKind.Text;
+    public IServicePromptSelection PromptSelection { get; set; } = null!;
 
     public override Control GetSettingUI()
     {
@@ -112,8 +106,6 @@ public partial class Main : LlmTranslatePluginBase
     {
         Context = context;
         Settings = context.LoadSettingStorage<Settings>();
-
-        Settings.Prompts.ForEach(Prompts.Add);
     }
 
     public override void Dispose() => _viewModel?.Dispose();
@@ -138,16 +130,7 @@ public partial class Main : LlmTranslatePluginBase
         model = string.IsNullOrEmpty(model) ? "glm-4" : model;
 
         // 替换Prompt关键字
-        var messages = (Prompts.FirstOrDefault(x => x.IsEnabled) ?? throw new Exception("请先完善Prompt配置"))
-            .Clone()
-            .Items;
-        messages.ToList()
-            .ForEach(item =>
-                item.Content = item.Content
-                .Replace("$source", sourceStr)
-                .Replace("$target", targetStr)
-                .Replace("$content", request.Text)
-                );
+        var messages = (request.Prompt ?? PromptSelection.SelectedPrompt).Render(sourceStr, targetStr, request.Text);
 
         // 温度限定
         var temperature = Math.Clamp(Settings.Temperature, 0, 1);

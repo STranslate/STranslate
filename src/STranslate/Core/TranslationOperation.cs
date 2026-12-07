@@ -12,6 +12,10 @@ internal sealed class TranslationOperation
     private readonly Func<string, string> _getTranslation;
     private readonly Lazy<Task<PreparedTranslationInput>> _preparation;
     private PreparedTranslationInput? _preparedInput;
+    private readonly Dictionary<IPlugin, SharedPrompt> _prompts = new(ReferenceEqualityComparer.Instance);
+    private readonly SharedPrompt? _backPrompt;
+
+    internal SharedPrompt? GetPrompt(IPlugin plugin) => _prompts.GetValueOrDefault(plugin) ?? _backPrompt;
 
     internal TranslationOperation(
         TranslationResultCoordinator coordinator,
@@ -23,10 +27,12 @@ internal sealed class TranslationOperation
         CancellationToken cancellationToken,
         PreparedTranslationInput? preparedInput = null,
         Func<Task<PreparedTranslationInput>>? prepareInput = null,
-        LangDetectOptions? detectionOptions = null)
+        LangDetectOptions? detectionOptions = null,
+        SharedPrompt? backPrompt = null)
     {
         _coordinator = coordinator;
         _getTranslation = getTranslation;
+        _backPrompt = backPrompt;
         OperationId = operationId;
         Text = text;
         _preparedInput = preparedInput ?? (prepareInput is null
@@ -59,13 +65,15 @@ internal sealed class TranslationOperation
 
     internal void BindMainResult(ITranslatePlugin plugin, string text, LangEnum source, LangEnum target) =>
         _coordinator.BindResultContext(plugin.TransResult, OperationId,
-            new(PreparedInput, SourceLang, TargetLang, source, target, text));
+            new(PreparedInput, SourceLang, TargetLang, source, target, text, GetPrompt(plugin)));
 
     internal void BindPreparedInput(object channel) =>
         _coordinator.BindPreparedInput(channel, OperationId, PreparedInput);
 
     internal bool TryPrepare(ITranslatePlugin plugin)
     {
+        if (plugin is ISharedPromptPlugin shared)
+            _prompts.TryAdd(plugin, shared.PromptSelection.SelectedPrompt);
         var canPublishMainResult = TryReset(plugin.TransResult);
         TryReset(plugin.TransBackResult);
         return canPublishMainResult;
@@ -104,7 +112,7 @@ internal sealed class TranslationOperation
         EnsureNonEmptyInput();
         var result = await ExecuteTranslateAsync(
             plugin,
-            new TranslateRequest(RequestText, source, target),
+            new TranslateRequest(RequestText, source, target) { Prompt = GetPrompt(plugin) },
             plugin.TransResult).ConfigureAwait(false);
         if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Text))
             BindMainResult(plugin, result.Text, source, target);
@@ -125,7 +133,7 @@ internal sealed class TranslationOperation
         LangEnum target) =>
         ExecuteTranslateAsync(
             plugin,
-            new TranslateRequest(text, source, target),
+            new TranslateRequest(text, source, target) { Prompt = GetPrompt(plugin) },
             plugin.TransBackResult);
 
     internal async Task<DictionaryResult> LookupAsync(IDictionaryPlugin plugin)
@@ -227,4 +235,5 @@ internal sealed record TranslationResultContext(
     LangEnum TargetLang,
     LangEnum EffectiveSource,
     LangEnum EffectiveTarget,
-    string TranslatedText);
+    string TranslatedText,
+    SharedPrompt? Prompt = null);

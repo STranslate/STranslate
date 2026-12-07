@@ -559,6 +559,23 @@ localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
     <sys:String x:Key="TranslateFail">ترجمه ناموفق بود</sys:String>
 
     <!--  // Prompt //  -->
+    <sys:String x:Key="PromptLibraryTitle">دستورها</sys:String>
+    <sys:String x:Key="SharedPromptEdit">ویرایش دستور مشترک</sys:String>
+    <sys:String x:Key="SharedPromptName">نام دستور</sys:String>
+    <sys:String x:Key="SharedPromptUsedBy">سرویس‌های استفاده‌کننده از دستور: {0}</sys:String>
+    <sys:String x:Key="PromptExportAll">صدور همهٔ دستورها</sys:String>
+    <sys:String x:Key="PromptImportCount">تعداد دستورهای افزوده‌شده: {0}</sys:String>
+    <sys:String x:Key="PromptImportFailed">درون‌ریزی ناموفق بود</sys:String>
+    <sys:String x:Key="SharedPromptUp">انتقال به بالا</sys:String>
+    <sys:String x:Key="SharedPromptDown">انتقال به پایین</sys:String>
+    <sys:String x:Key="SharedPromptInvalid">نام دستور را وارد کنید و دست‌کم یک پیام بنویسید. هیچ پیامی نباید خالی باشد.</sys:String>
+    <sys:String x:Key="SharedPromptDuplicateName">دستوری با این نام در این دسته وجود دارد.</sys:String>
+    <sys:String x:Key="SharedPromptDelete">دستور مشترک «{0}» حذف شود؟</sys:String>
+    <sys:String x:Key="SharedPromptRevert">این سرویس‌ها از دستور پیش‌فرض استفاده خواهند کرد: {0}</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">«{0}» دستور پیش‌فرض این دسته خواهد شد.</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">این آخرین دستور این دسته است. پس از حذف، دستور داخلی «{0}» بازیابی و به‌عنوان پیش‌فرض انتخاب می‌شود.</sys:String>
+    <sys:String x:Key="SharedPromptTextVariables">متغیرها: $source (زبان مبدأ)، $target (زبان مقصد)، $content (متن ورودی)</sys:String>
+    <sys:String x:Key="SharedPromptOcrVariables">متغیر: $target (زبان تشخیص). تصویر همراه درخواست ارسال می‌شود.</sys:String>
     <sys:String x:Key="NewPrompt">پرامپت جدید</sys:String>
     <sys:String x:Key="NewPromptSuffix">_جدید</sys:String>
     <sys:String x:Key="EditPrompt">ویرایش پرامپت</sys:String>
@@ -909,8 +926,8 @@ Alt+کلیک چپ -> تنظیمات ترجمه متن</sys:String>
     <sys:String x:Key="ApiKey_Suggestion">لطفاً کلید API را وارد کنید</sys:String>
     <sys:String x:Key="Model">انتخاب مدل</sys:String>
     <sys:String x:Key="Prompt_Header">پیکربندی پرامپت</sys:String>
-    <sys:String x:Key="Prompt_Description">انتخاب یا ویرایش الگوی پرامپت مورد استفاده برای ترجمه</sys:String>
-    <sys:String x:Key="Prompt_Placeholder">انتخاب الگوی پرامپت</sys:String>
+    <sys:String x:Key="Prompt_Description">انتخاب یا ویرایش دستور مورد استفاده برای ترجمه</sys:String>
+    <sys:String x:Key="Prompt_Placeholder">انتخاب دستور</sys:String>
     <sys:String x:Key="EditPrompt_ToolTip">ویرایش پرامپت</sys:String>
     <sys:String x:Key="EditPrompt_Content">ویرایش</sys:String>
     <sys:String x:Key="Temperature">میزان خلاقیت (Temperature)</sys:String>

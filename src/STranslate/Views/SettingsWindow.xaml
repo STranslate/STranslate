@@ -133,6 +133,12 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
+                <ui:NavigationViewItem Content="{DynamicResource PromptLibraryTitle}" Tag="PromptLibraryPage">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:BitmapIcon ShowAsMonochrome="False" UriSource="/Resources/prompt.png" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
                 <ui:NavigationViewItem Content="{DynamicResource History}" Tag="HistoryPage">
                     <ui:NavigationViewItem.Icon>
                         <ui:BitmapIcon ShowAsMonochrome="False" UriSource="/Resources/history.png" />

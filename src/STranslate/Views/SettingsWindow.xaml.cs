@@ -98,6 +98,7 @@ public partial class SettingsWindow
         {
             nameof(GeneralPage) => sp.GetRequiredService<GeneralPage>(),
             nameof(TranslatePage) => sp.GetRequiredService<TranslatePage>(),
+            nameof(PromptLibraryPage) => sp.GetRequiredService<PromptLibraryPage>(),
             nameof(OcrPage) => sp.GetRequiredService<OcrPage>(),
             nameof(TtsPage) => sp.GetRequiredService<TtsPage>(),
             nameof(VocabularyPage) => sp.GetRequiredService<VocabularyPage>(),
@@ -129,11 +130,14 @@ public partial class SettingsWindow
                 case nameof(VocabularyPage):
                     RootNavigation.SelectedItem = (RootNavigation.MenuItems[1] as NavigationViewItem)?.MenuItems[3];
                     break;
+                case nameof(PromptLibraryPage):
+                    RootNavigation.SelectedItem = RootNavigation.MenuItems[3];
+                    break;
                 case nameof(StandalonePage):
                     RootNavigation.SelectedItem = RootNavigation.MenuItems[2];
                     break;
                 case nameof(HistoryPage):
-                    RootNavigation.SelectedItem = RootNavigation.MenuItems[3];
+                    RootNavigation.SelectedItem = RootNavigation.MenuItems[4];
                     break;
                 default:
                     break;
@@ -183,6 +187,9 @@ public partial class SettingsWindow
                 break;
             case HistoryPage page:
                 FocusAndSelectAll(page.PART_SearchBox);
+                break;
+            case PromptLibraryPage page:
+                FocusAndSelectAll(page.SearchBox);
                 break;
             case PluginPage page:
                 FocusAndSelectAll(page.ViewModel.IsMarketView ? page.MarketFilterTextbox : page.PluginFilterTextbox);

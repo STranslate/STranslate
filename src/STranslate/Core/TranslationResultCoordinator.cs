@@ -64,7 +64,7 @@ internal sealed class TranslationResultCoordinator
 
     internal TranslationOperation BeginBackOperation(TranslationResultContext context, CancellationToken cancellationToken) =>
         new(this, _getTranslation, Interlocked.Increment(ref _lastOperationId),
-            context.Input.OriginalText, context.SourceLang, context.TargetLang, cancellationToken, context.Input);
+            context.Input.OriginalText, context.SourceLang, context.TargetLang, cancellationToken, context.Input, backPrompt: context.Prompt);
 
     internal TranslationResultContext? GetResultContext(TranslateResult result)
     {

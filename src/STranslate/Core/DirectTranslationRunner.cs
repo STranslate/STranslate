@@ -10,7 +10,7 @@ internal static class DirectTranslationRunner
         TextPreprocessingService preprocessing,
         ITranslatePlugin plugin,
         Func<string, CancellationToken, Task<(bool IsSuccess, LangEnum Source, LangEnum Target)>> detectLanguage,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, SharedPrompt? prompt = null)
     {
         var prepared = await preprocessing.PrepareAsync(text, settings, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(prepared.RequestText))
@@ -21,7 +21,7 @@ internal static class DirectTranslationRunner
         var (_, source, target) = await detectLanguage(prepared.RequestText, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var result = new TranslateResult();
-        await plugin.TranslateAsync(new(prepared.RequestText, source, target), result, cancellationToken).ConfigureAwait(false);
+        await plugin.TranslateAsync(new(prepared.RequestText, source, target) { Prompt = prompt }, result, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }

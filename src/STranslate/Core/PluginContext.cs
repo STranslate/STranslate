@@ -12,6 +12,8 @@ public class PluginContext(PluginMetaData metaData, string serviceId) : IPluginC
 {
     private IPluginSavable Savable { get => field; set => field = value; } = null!;
 
+    internal ServicePromptSelection? PromptSelection { get; set; }
+
     public PluginMetaData MetaData => metaData;
 
     public ILogger Logger => Ioc.Default.GetRequiredService<ILoggerFactory>().CreateLogger(metaData.AssemblyName);
@@ -65,6 +67,7 @@ public class PluginContext(PluginMetaData metaData, string serviceId) : IPluginC
 
     public void Dispose()
     {
+        PromptSelection?.Dispose();
         Savable.Delete();
         Savable.Clean();
     }

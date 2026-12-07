@@ -536,6 +536,23 @@
     <sys:String x:Key="TranslateCancel">翻訳キャンセル</sys:String>
     <sys:String x:Key="TranslateFail">翻訳失敗</sys:String>
 
+    <sys:String x:Key="PromptLibraryTitle">プロンプト</sys:String>
+    <sys:String x:Key="SharedPromptEdit">共有プロンプトを編集</sys:String>
+    <sys:String x:Key="SharedPromptName">プロンプト名</sys:String>
+    <sys:String x:Key="SharedPromptUsedBy">使用中のサービス：{0}</sys:String>
+    <sys:String x:Key="PromptExportAll">すべてのプロンプトをエクスポート</sys:String>
+    <sys:String x:Key="PromptImportCount">追加したプロンプトの数：{0}</sys:String>
+    <sys:String x:Key="PromptImportFailed">インポートに失敗しました</sys:String>
+    <sys:String x:Key="SharedPromptUp">上へ</sys:String>
+    <sys:String x:Key="SharedPromptDown">下へ</sys:String>
+    <sys:String x:Key="SharedPromptInvalid">名前と各メッセージの内容を入力してください。</sys:String>
+    <sys:String x:Key="SharedPromptDuplicateName">この種類には同じ名前のプロンプトがあります。</sys:String>
+    <sys:String x:Key="SharedPromptDelete">共有プロンプト「{0}」を削除しますか？</sys:String>
+    <sys:String x:Key="SharedPromptRevert">次のサービスは既定のプロンプトに戻ります：{0}</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">このカテゴリの既定のプロンプトは「{0}」になります。</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">このカテゴリの最後のプロンプトです。削除すると、組み込みの「{0}」が既定のプロンプトとして復元されます。</sys:String>
+    <sys:String x:Key="SharedPromptTextVariables">変数：$source（原文の言語）、$target（訳文の言語）、$content（原文）</sys:String>
+    <sys:String x:Key="SharedPromptOcrVariables">変数：$target（認識言語）。画像はリクエストと共に送信されます。</sys:String>
     <sys:String x:Key="NewPrompt">新しいプロンプト</sys:String>
     <sys:String x:Key="NewPromptSuffix">_新規</sys:String>
     <sys:String x:Key="EditPrompt">プロンプトを編集</sys:String>
@@ -868,8 +885,8 @@
     <sys:String x:Key="ApiKey_Suggestion">APIキーを入力してください</sys:String>
     <sys:String x:Key="Model">モデルを選択</sys:String>
     <sys:String x:Key="Prompt_Header">プロンプト設定</sys:String>
-    <sys:String x:Key="Prompt_Description">翻訳に使用するプロンプトテンプレートを選択または編集</sys:String>
-    <sys:String x:Key="Prompt_Placeholder">プロンプトテンプレートを選択</sys:String>
+    <sys:String x:Key="Prompt_Description">翻訳に使用するプロンプトを選択または編集</sys:String>
+    <sys:String x:Key="Prompt_Placeholder">プロンプトを選択</sys:String>
     <sys:String x:Key="EditPrompt_ToolTip">プロンプトを編集</sys:String>
     <sys:String x:Key="EditPrompt_Content">編集</sys:String>
     <sys:String x:Key="Temperature">温度 (Temperature)</sys:String>

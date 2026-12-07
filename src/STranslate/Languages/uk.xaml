@@ -549,6 +549,23 @@
     <sys:String x:Key="TranslateFail">Не вдалося перекласти</sys:String>
 
     <!--  // Prompt //  -->
+    <sys:String x:Key="PromptLibraryTitle">Промпти</sys:String>
+    <sys:String x:Key="SharedPromptEdit">Редагувати спільний промпт</sys:String>
+    <sys:String x:Key="SharedPromptName">Назва промпту</sys:String>
+    <sys:String x:Key="SharedPromptUsedBy">Промпт використовують: {0}</sys:String>
+    <sys:String x:Key="PromptExportAll">Експортувати всі промпти</sys:String>
+    <sys:String x:Key="PromptImportCount">Додано промптів: {0}.</sys:String>
+    <sys:String x:Key="PromptImportFailed">Не вдалося імпортувати</sys:String>
+    <sys:String x:Key="SharedPromptUp">Вгору</sys:String>
+    <sys:String x:Key="SharedPromptDown">Вниз</sys:String>
+    <sys:String x:Key="SharedPromptInvalid">Укажіть назву та додайте принаймні одне повідомлення. Заповніть кожне повідомлення.</sys:String>
+    <sys:String x:Key="SharedPromptDuplicateName">У цій категорії вже є промпт із такою назвою.</sys:String>
+    <sys:String x:Key="SharedPromptDelete">Видалити спільний промпт «{0}»?</sys:String>
+    <sys:String x:Key="SharedPromptRevert">Ці служби повернуться до типового промпту: {0}</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">Промптом за замовчуванням для цієї категорії стане «{0}».</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">Це останній промпт у категорії. Після видалення вбудований промпт «{0}» буде відновлено і вибрано за замовчуванням.</sys:String>
+    <sys:String x:Key="SharedPromptTextVariables">Змінні: $source (мова оригіналу), $target (мова перекладу), $content (оригінал)</sys:String>
+    <sys:String x:Key="SharedPromptOcrVariables">Змінна: $target (мова розпізнавання). Зображення надсилається із запитом.</sys:String>
     <sys:String x:Key="NewPrompt">Новий промпт</sys:String>
     <sys:String x:Key="NewPromptSuffix">_Новий</sys:String>
     <sys:String x:Key="EditPrompt">Змінити промпт</sys:String>
@@ -892,8 +909,8 @@
     <sys:String x:Key="ApiKey_Suggestion">Введіть ключ API</sys:String>
     <sys:String x:Key="Model">Модель</sys:String>
     <sys:String x:Key="Prompt_Header">Налаштування промпту</sys:String>
-    <sys:String x:Key="Prompt_Description">Виберіть або відредагуйте шаблон промпту для перекладу</sys:String>
-    <sys:String x:Key="Prompt_Placeholder">Виберіть шаблон промпту</sys:String>
+    <sys:String x:Key="Prompt_Description">Виберіть або відредагуйте промпт для перекладу</sys:String>
+    <sys:String x:Key="Prompt_Placeholder">Виберіть промпт</sys:String>
     <sys:String x:Key="EditPrompt_ToolTip">Змінити промпт</sys:String>
     <sys:String x:Key="EditPrompt_Content">Змінити</sys:String>
     <sys:String x:Key="Temperature">Температура</sys:String>

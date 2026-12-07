@@ -5,21 +5,15 @@ using System.Windows.Controls;
 
 namespace STranslate.Plugin.Translate.OpenAI;
 
-public class Main : LlmTranslatePluginBase
+public class Main : TranslatePluginBase, ISharedPromptPlugin
 {
     private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
 
-    public override void SelectPrompt(Prompt? prompt)
-    {
-        base.SelectPrompt(prompt);
-
-        // 保存到配置
-        Settings.Prompts = [.. Prompts.Select(p => p.Clone())];
-        Context.SaveSettingStorage<Settings>();
-    }
+    public PromptKind PromptKind => PromptKind.Text;
+    public IServicePromptSelection PromptSelection { get; set; } = null!;
 
     public override Control GetSettingUI()
     {
@@ -108,8 +102,6 @@ public class Main : LlmTranslatePluginBase
     {
         Context = context;
         Settings = context.LoadSettingStorage<Settings>();
-
-        Settings.Prompts.ForEach(Prompts.Add);
     }
 
     public override void Dispose() => _viewModel?.Dispose();
@@ -127,32 +119,14 @@ public class Main : LlmTranslatePluginBase
             return;
         }
 
-        var messages = BuildMessages(sourceStr, targetStr, request.Text);
+        var messages = (request.Prompt ?? PromptSelection.SelectedPrompt).Render(sourceStr, targetStr, request.Text);
         await ExecuteStreamingAsync(messages, text => result.Text = text, cancellationToken);
     }
 
     internal async Task ValidateApiAsync(CancellationToken cancellationToken = default)
     {
-        var messages = BuildMessages("en-US", "zh-CN", "Hello world");
+        var messages = PromptSelection.SelectedPrompt.Render("en-US", "zh-CN", "Hello world");
         await ExecuteStreamingAsync(messages, null, cancellationToken);
-    }
-
-    private List<PromptItem> BuildMessages(string source, string target, string text)
-    {
-        var messages = (Prompts.FirstOrDefault(x => x.IsEnabled) ?? throw new Exception("请先完善Prompt配置"))
-            .Clone()
-            .Items
-            .ToList();
-
-        foreach (var item in messages)
-        {
-            item.Content = item.Content
-                .Replace("$source", source)
-                .Replace("$target", target)
-                .Replace("$content", text);
-        }
-
-        return messages;
     }
 
     private async Task<string> ExecuteStreamingAsync(

@@ -56,11 +56,25 @@
         </ComboBox>
     </DataTemplate>
 
+    <DataTemplate x:Key="SharedPromptTemplate" DataType="plugin:Service">
+        <ComboBox
+            MinWidth="120"
+            VerticalAlignment="Center"
+            DisplayMemberPath="Name"
+            IsSynchronizedWithCurrentItem="False"
+            ItemsSource="{Binding Plugin.PromptSelection.Options}"
+            Text="{Binding Plugin.PromptSelection.SelectedPrompt.Name, Mode=OneWay}"
+            SelectedValuePath="Id"
+            SelectedValue="{Binding Plugin.PromptSelection.SelectedPromptId, Mode=TwoWay}"
+            Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowPrompt, Converter={cnvt:BoolToVisibilityConverter}}" />
+    </DataTemplate>
+
     <DataTemplate x:Key="EmptyTemplate" />
 
     <control:OutputComboBoxSelector
         x:Key="OutputComboBoxSelector"
         ComboBoxTemplate="{StaticResource ComboBoxTemplate}"
+        SharedPromptTemplate="{StaticResource SharedPromptTemplate}"
         EmptyTemplate="{StaticResource EmptyTemplate}" />
 
     <!--#endregion-->

@@ -1,0 +1,110 @@
+<ui:Page
+    x:Class="STranslate.Views.Pages.PromptLibraryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
+    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
+    Title="{DynamicResource PromptLibraryTitle}">
+    <ui:Page.Resources>
+        <Style x:Key="PromptAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="5,3" />
+            <Setter Property="ui:ControlHelper.CornerRadius" Value="6" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+        </Style>
+    </ui:Page.Resources>
+    <Grid Margin="20,10,0,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <WrapPanel Margin="0,0,12,12">
+            <TextBlock VerticalAlignment="Center" Style="{DynamicResource {x:Static ui:ThemeKeys.SubtitleTextBlockStyleKey}}"
+                       Text="{DynamicResource PromptLibraryTitle}" />
+            <Border Margin="12,0,0,0" Padding="4" CornerRadius="4"
+                    Background="{DynamicResource {x:Static ui:ThemeKeys.ControlFillColorSecondaryBrushKey}}">
+                <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Style="{StaticResource PromptAction}" ToolTip="{DynamicResource Add}" Click="Add">
+                        <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Add_20_Regular}" />
+                    </Button>
+                    <Button x:Name="EditButton" Style="{StaticResource PromptAction}" ToolTip="{DynamicResource EditPrompt_Content}" Click="Edit">
+                        <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Edit_20_Regular}" />
+                    </Button>
+                    <Button x:Name="CopyButton" Style="{StaticResource PromptAction}" ToolTip="{DynamicResource Copy}" Click="Copy">
+                        <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Copy_20_Regular}" />
+                    </Button>
+                    <Button x:Name="DeleteButton" Style="{StaticResource PromptAction}" ToolTip="{DynamicResource Delete}" Click="Delete">
+                        <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Delete_20_Regular}" />
+                    </Button>
+                    <Rectangle Width="1" Height="20" Margin="4,0" Fill="{DynamicResource {x:Static ui:ThemeKeys.ControlStrokeColorDefaultBrushKey}}" />
+                    <ToolBarTray Width="36" Style="{StaticResource ResponsiveOverflowToolBarTrayStyle}">
+                        <ToolBar Style="{StaticResource ResponsiveOverflowToolBarStyle}">
+                            <Button x:Name="UpButton" Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource SharedPromptUp}" Click="MoveUp" />
+                            <Button x:Name="DownButton" Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource SharedPromptDown}" Click="MoveDown" />
+                            <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource ImportFromFile}" Click="Import" />
+                            <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource PromptExportAll}" Click="Export" />
+                        </ToolBar>
+                    </ToolBarTray>
+                </ikw:SimpleStackPanel>
+            </Border>
+        </WrapPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="175" MaxWidth="400" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="3*" MinWidth="205" />
+            </Grid.ColumnDefinitions>
+            <DockPanel Margin="0,0,10,0">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="KindBox" SelectedIndex="0" SelectionChanged="KindChanged">
+                        <ComboBoxItem Content="{DynamicResource Translate}" />
+                        <ComboBoxItem Content="{DynamicResource Ocr}" />
+                    </ComboBox>
+                    <TextBox x:Name="SearchBox" Grid.Column="1" Margin="6,0,0,0"
+                             ui:ControlHelper.PlaceholderText="{DynamicResource SharedPromptName}"
+                             AutomationProperties.Name="{DynamicResource SharedPromptName}" TextChanged="SearchChanged" />
+                </Grid>
+                <TextBlock DockPanel.Dock="Bottom" Margin="10,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <Run Text="{Binding Items.Count, ElementName=TemplateList, Mode=OneWay}" /><Run Text=" " /><Run Text="{DynamicResource Item}" />
+                </TextBlock>
+                <ListBox x:Name="TemplateList" Background="Transparent" SelectionChanged="SelectionChanged" MouseDoubleClick="Edit">
+                    <ListBox.ItemContainerStyle>
+                        <Style BasedOn="{StaticResource {x:Type ListBoxItem}}" TargetType="ListBoxItem">
+                            <Setter Property="Height" Value="40" />
+                            <Setter Property="Padding" Value="10,0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" /></DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource CardStrokeColorDefaultBrush}"
+                          ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
+            <ui:ScrollViewerEx Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="20,0" DataContext="{Binding SelectedItem, ElementName=TemplateList}">
+                    <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="UsageText" Margin="0,4,0,12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Messages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,8" Padding="12" CornerRadius="6" BorderThickness="1"
+                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Role}" />
+                                        <TextBlock Margin="0,6,0,0" Text="{Binding Content}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:ScrollViewerEx>
+        </Grid>
+    </Grid>
+</ui:Page>

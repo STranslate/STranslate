@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\STranslate\STranslate.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.OcrSpace\STranslate.Plugin.Ocr.OcrSpace.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.OpenAI\STranslate.Plugin.Translate.OpenAI.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.BigModel\STranslate.Plugin.Translate.BigModel.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.OpenAI\STranslate.Plugin.Ocr.OpenAI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

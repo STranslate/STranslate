@@ -104,6 +104,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
 
                     // 注册核心服务
                     services.AddSingleton<PluginManager>();
+                    services.AddSingleton<PromptLibrary>();
                     services.AddSingleton<ServiceManager>();
                     services.AddSingleton<PluginService>();
                     services.AddSingleton<TextPreprocessingService>();

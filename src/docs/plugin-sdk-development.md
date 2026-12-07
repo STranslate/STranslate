@@ -142,9 +142,18 @@ public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
 - `AudioFormat.Auto` 只识别 MP3/WAV，主要用于兼容旧 `byte[]` 和 URL 播放接口；AAC、FLAC、Ogg、Opus 当前不属于保证支持范围。
 - Gemini 等返回裸 PCM 的服务可直接传入 `AudioFormat.Pcm`，例如单声道、24 kHz、16-bit little-endian PCM。
 
+### 共享提示词
+
+翻译或 OCR 插件可实现 `ISharedPromptPlugin`，并将 `PromptKind` 声明为 `Text` 或 `Ocr`。宿主在 `Init` 前为每个服务实例注入 `IServicePromptSelection`。设置页下拉框绑定 `PromptSelection.Options`，将 `SelectedValuePath` 设为 `Id`，并双向绑定 `PromptSelection.SelectedPromptId`。保存正文或改名时，宿主保留对应的下拉条目，执行时通过 `SelectedPrompt` 获取最新提示词。编辑命令调用 `PromptSelection.Edit(owner)`。
+
+执行翻译时使用 `request.Prompt.Render(source, target, request.Text)` 获取本次请求的有序消息。OCR 使用 `request.Prompt.Render(null, target, null)`，然后按供应商协议附上图片。设置页测试可从 `PromptSelection.SelectedPrompt` 读取当前模板。OpenAI 翻译、智谱翻译和 OpenAI OCR 提供了完整示例。
+
+库内统一保存 `system`、`user`、`assistant` 三种角色。插件可按当前模型选择 `Render` 重载。例如，调用 `Render(source, target, text, SystemPromptPlacement.Separate, "model")` 后，将 `SystemInstruction` 放入供应商的独立指令字段，将 `Messages` 写入对话数组。助手示例在此数组中使用 `model`。只接受对话消息的接口可显式选择 `FirstUser`，将开头的系统指令作为普通用户内容发送。两种转换遇到对话中途的系统指令会报告不兼容，避免擅自改变指令的作用范围。旧版社区插件沿用自身的角色适配。
+
 ### 接口与基类选择建议
+
 - 文本翻译：优先继承 `TranslatePluginBase`。
-- 大模型翻译：优先继承 `LlmTranslatePluginBase`（内置 Prompt 选择机制）。
+- 大模型翻译可继承 `TranslatePluginBase` 并实现 `ISharedPromptPlugin`，接入主程序的提示词库。使用插件私有提示词的旧版插件沿用 `LlmTranslatePluginBase`。
 - 词典类：继承 `DictionaryPluginBase`。
 - OCR/TTS/生词本：分别实现 `IOcrPlugin`、`ITtsPlugin`、`IVocabularyPlugin`。
 - OCR 插件如果希望参与图片翻译，override `SupportBoxPoints()` 返回 `true` 并为 OCR 内容返回图片像素坐标 `BoxPoints`。

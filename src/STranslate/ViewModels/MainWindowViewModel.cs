@@ -36,6 +36,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly MouseSelectionService _mouseSelectionService;
     private readonly MouseSelectionIconWindow _mouseSelectionIconWindow;
     private readonly TextPreprocessingService _textPreprocessingService;
+    private readonly PromptLibrary _promptLibrary;
     private bool _mouseSelectionTranslationHasTopmostLease;
     private bool _incrementalHasTopmostLease;
     private int _managedTopmostLeaseCount;
@@ -82,6 +83,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings settings,
         HotkeySettings hotkeySettings,
         TextPreprocessingService textPreprocessingService,
+        PromptLibrary promptLibrary,
         MouseSelectionService mouseSelectionService,
         MouseSelectionIconWindow mouseSelectionIconWindow)
     {
@@ -104,6 +106,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings = settings;
         HotkeySettings = hotkeySettings;
         _textPreprocessingService = textPreprocessingService;
+        _promptLibrary = promptLibrary;
+        _promptLibrary.ServiceSelectionChanged += OnPromptSelected;
         _translationCoordinator = new(i18n.GetTranslation, textPreprocessingService, settings);
         _translationCoordinator.ProcessingStateChanged += NotifyManualTranslationCanExecuteChanged;
         _translationCoordinator.RequestContextChanged += QueuePreparedRequestsRefresh;
@@ -611,6 +615,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     TransResult = CloneTranslateResult(translateResult)
                 };
+                historyData.PromptFingerprint = operation.GetPrompt(plugin)?.Fingerprint;
                 historyData.ApplyPreprocessingContext(operation, context.EffectiveSource, context.EffectiveTarget);
 
                 if (service.Options?.AutoBackTranslation ?? false)
@@ -705,6 +710,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             TransBackResult = CloneTranslateResult(backResult)
         };
         historyData.ApplyPreprocessingContext(operation, context.EffectiveSource, context.EffectiveTarget);
+        historyData.PromptFingerprint = mainContext.Prompt?.Fingerprint;
         historyData.BackTranslationSourceText = sourceText;
 
         await MergeManualHistoryDataAsync(
@@ -881,8 +887,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     enabledSvcs,
                     operation);
                 var cachedTranslation = enabledSvcs.Select(history.GetData).FirstOrDefault(data =>
-                    data?.TransResult is { IsSuccess: true } &&
-                    data.IsCompatible(operation.Text, operation.RequestText, operation.RulesFingerprint));
+                    data?.TransResult is { IsSuccess: true });
                 if (cachedTranslation != null)
                 {
                     operation.PublishIdentifiedLanguage(
@@ -986,7 +991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             operation.CancellationToken.ThrowIfCancellationRequested();
             if (history.GetData(service) is { } data)
             {
-                if (!data.IsCompatible(operation.Text, operation.RequestText, operation.RulesFingerprint) ||
+                if (!data.IsCompatible(operation.Text, operation.RequestText, operation.RulesFingerprint, operation.GetPrompt(service.Plugin)?.Fingerprint) ||
                     !data.HasSuccessfulMainResult(service))
                 {
                     history.ExcludeFromCache(data);
@@ -1162,6 +1167,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
 
         var historyData = new HistoryData(service);
+        historyData.PromptFingerprint = operation.GetPrompt(plugin)?.Fingerprint;
         historyData.ApplyPreprocessingContext(operation, source, target);
         lock (history.Data)
             history.Data.Add(historyData);
@@ -1210,6 +1216,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         history.RecordTranslationUpdate(new HistoryData(service)
         {
             RequestText = historyData.RequestText, PreprocessingFingerprint = historyData.PreprocessingFingerprint,
+            PromptFingerprint = historyData.PromptFingerprint,
             EffectiveSourceLang = historyData.EffectiveSourceLang, EffectiveTargetLang = historyData.EffectiveTargetLang,
             TransBackResult = backResult, BackTranslationSourceText = historyData.BackTranslationSourceText
         });
@@ -1283,7 +1290,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             CursorHelper.Execute();
             var data = Utilities.ToBytes(bitmap, Settings.GetImageFormat());
             var result = await ocrPlugin.RecognizeAsync(
-                new OcrRequest(data, Settings.ScreenshotOcrLanguage, bitmap.Width, bitmap.Height),
+                new OcrRequest(data, Settings.ScreenshotOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrPlugin as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
                 cancellationToken);
             Utilities.PrepareOcrResult(result);
 
@@ -1439,7 +1446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             CursorHelper.Execute();
             var data = Utilities.ToBytes(bitmap, Settings.GetImageFormat());
             var result = await ocrPlugin.RecognizeAsync(
-                new OcrRequest(data, Settings.ScreenshotOcrLanguage, bitmap.Width, bitmap.Height),
+                new OcrRequest(data, Settings.ScreenshotOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrPlugin as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
                 cancellationToken);
             Utilities.PrepareOcrResult(result);
             if (result.IsSuccess && !string.IsNullOrEmpty(result.Text))
@@ -2004,7 +2011,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         if (!isSuccess)
                             _snackbar.ShowWarning(_i18n.GetTranslation("LanguageDetectionFailed"));
-                    }, options: detectionOptions), cancellationToken).ConfigureAwait(false);
+                    }, options: detectionOptions), cancellationToken, (transPlugin as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt).ConfigureAwait(false);
 
             if (result.IsSuccess && !string.IsNullOrEmpty(result.Text))
                 InputHelper.PrintText(result.Text);
@@ -2302,6 +2309,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     #endregion
 
     #region Window Position
+
+    private void OnPromptSelected(string serviceId)
+    {
+        if (!Settings.AutoTranslateOnPromptChanged) return;
+        var service = TranslateService.Services.FirstOrDefault(s => s.ServiceID == serviceId && s.IsEnabled);
+        if (service != null && SingleTranslateCommand.CanExecute(service)) SingleTranslateCommand.Execute(service);
+    }
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -3055,6 +3069,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _promptLibrary.ServiceSelectionChanged -= OnPromptSelected;
     }
 
     #endregion

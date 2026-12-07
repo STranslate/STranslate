@@ -106,10 +106,13 @@
                     MinWidth="200"
                     ui:ControlHelper.PlaceholderText="{DynamicResource Prompt_Placeholder}"
                     DisplayMemberPath="Name"
-                    ItemsSource="{Binding Main.Prompts}"
-                    SelectedItem="{Binding Main.SelectedPrompt, Mode=TwoWay}" />
+                    ItemsSource="{Binding Main.PromptSelection.Options}"
+                    Text="{Binding Main.PromptSelection.SelectedPrompt.Name, Mode=OneWay}"
+                    SelectedValuePath="Id"
+                    IsSynchronizedWithCurrentItem="False"
+                    SelectedValue="{Binding Main.PromptSelection.SelectedPromptId, Mode=TwoWay}" />
 
-                <Button Command="{Binding EditPromptCommand}" ToolTip="{DynamicResource EditPrompt_ToolTip}">
+                <Button Command="{Binding EditPromptCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{DynamicResource SharedPromptEdit}">
                     <ui:IconAndText Content="{DynamicResource EditPrompt_Content}" Icon="{x:Static ui:FluentSystemIcons.Edit_24_Regular}" />
                 </Button>
             </ikw:SimpleStackPanel>

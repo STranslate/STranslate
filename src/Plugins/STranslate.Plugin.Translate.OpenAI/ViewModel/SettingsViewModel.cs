@@ -152,20 +152,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void EditPrompt()
-    {
-        var dialog = _context.GetPromptEditWindow(Main.Prompts);
-
-        if (dialog.ShowDialog() == true)
-        {
-            // 保存更新后的 Prompts
-            _settings.Prompts = [.. Main.Prompts.Select(p => p.Clone())];
-            _context.SaveSettingStorage<Settings>();
-
-            // 更新选中项
-            Main.SelectedPrompt = Main.Prompts.FirstOrDefault(p => p.IsEnabled);
-        }
-    }
+    private void EditPrompt(System.Windows.Window owner) => Main.PromptSelection.Edit(owner);
 
     [RelayCommand]
     private async Task EditAdditionalParametersAsync(FrameworkElement element)

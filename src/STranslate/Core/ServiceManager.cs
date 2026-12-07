@@ -6,13 +6,15 @@ namespace STranslate.Core;
 
 public class ServiceManager
 {
+    private readonly PromptLibrary _promptLibrary;
     private readonly PluginManager _pluginManager;
     private readonly ServiceSettings _serviceSettings;
     private readonly ILogger<ServiceManager> _logger;
     private readonly List<Service> _services;
 
-    public ServiceManager(PluginManager pluginManager, ServiceSettings serviceSettings, ILogger<ServiceManager> logger)
+    public ServiceManager(PluginManager pluginManager, ServiceSettings serviceSettings, ILogger<ServiceManager> logger, PromptLibrary promptLibrary)
     {
+        _promptLibrary = promptLibrary;
         _pluginManager = pluginManager;
         _serviceSettings = serviceSettings;
         _logger = logger;
@@ -21,6 +23,10 @@ public class ServiceManager
         Directory.CreateDirectory(DataLocation.PluginSettingsDirectory);
     }
     public IEnumerable<Service> AllServices => _services;
+
+    internal string[] GetPromptUsers(string promptId) => AllServices
+        .Where(service => service.Plugin is ISharedPromptPlugin shared && shared.PromptSelection.SelectedPromptId == promptId)
+        .Select(service => service.DisplayName).ToArray();
 
     public void LoadServices()
     {
@@ -96,6 +102,7 @@ public class ServiceManager
         var lossSvcs = svcSettingJsons.Except(svcJsonNames);
         if (lossSvcs.Any())
         {
+            foreach (var serviceId in lossSvcs) _promptLibrary.ForgetService(serviceId);
             _serviceSettings.TranSvcDatas.RemoveAll(s => lossSvcs.Contains(s.SvcID));
             _serviceSettings.OcrSvcDatas.RemoveAll(s => lossSvcs.Contains(s.SvcID));
             _serviceSettings.TtsSvcDatas.RemoveAll(s => lossSvcs.Contains(s.SvcID));
@@ -181,6 +188,8 @@ public class ServiceManager
 
             duplicate = CreateService(source.MetaData, duplicateData);
             duplicate.Initialize();
+            if (source.Plugin is ISharedPromptPlugin original)
+                _promptLibrary.Select(duplicateServiceId, original.PromptKind, original.PromptSelection.SelectedPromptId);
 
             var sourceRuntimeIndex = _services.IndexOf(source);
             if (sourceRuntimeIndex >= 0)
@@ -212,6 +221,7 @@ public class ServiceManager
     /// <param name="type">服务类型</param>
     public void RemoveService(Service service, ServiceType type)
     {
+        _promptLibrary.ForgetService(service.ServiceID);
         // 清理服务自定义图标文件（不影响插件默认图标）
         if (!string.IsNullOrEmpty(service.IconPath) &&
             service.IconPath != service.MetaData.IconPath)
@@ -300,7 +310,10 @@ public class ServiceManager
                 if (duplicate.IsInitialized)
                     duplicate.Dispose();
                 else
+                {
+                    (duplicate.Context as PluginContext)?.PromptSelection?.Dispose();
                     duplicate.Plugin.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -308,6 +321,7 @@ public class ServiceManager
             }
         }
 
+        _promptLibrary.ForgetService(duplicateData.SvcID);
         serviceDataCollection.Remove(duplicateData);
 
         var settingsPath = GetPluginSettingsPath(metaData, duplicateData.SvcID);
@@ -360,6 +374,12 @@ public class ServiceManager
         }
         var plugin = metaDataClone.CreatePluginService();
         var context = new PluginContext(metaDataClone, serviceID);
+        if (plugin is ISharedPromptPlugin shared)
+        {
+            var selection = new ServicePromptSelection(_promptLibrary, serviceID, shared.PromptKind);
+            shared.PromptSelection = selection;
+            context.PromptSelection = selection;
+        }
         service.Plugin = plugin;
         service.Context = context;
 

@@ -571,6 +571,23 @@
     <sys:String x:Key="TranslateFail">翻译失败</sys:String>
 
     <!--  // Prompt //  -->
+    <sys:String x:Key="PromptLibraryTitle">提示词</sys:String>
+    <sys:String x:Key="SharedPromptEdit">编辑共享提示词</sys:String>
+    <sys:String x:Key="SharedPromptName">提示词名称</sys:String>
+    <sys:String x:Key="SharedPromptUsedBy">正在使用此提示词的服务：{0}</sys:String>
+    <sys:String x:Key="PromptExportAll">导出全部提示词</sys:String>
+    <sys:String x:Key="PromptImportCount">已新增 {0} 条提示词。</sys:String>
+    <sys:String x:Key="PromptImportFailed">导入失败</sys:String>
+    <sys:String x:Key="SharedPromptUp">上移</sys:String>
+    <sys:String x:Key="SharedPromptDown">下移</sys:String>
+    <sys:String x:Key="SharedPromptInvalid">请输入提示词名称，并为每条消息填写内容。</sys:String>
+    <sys:String x:Key="SharedPromptDuplicateName">该用途下已有同名提示词，请换一个名称。</sys:String>
+    <sys:String x:Key="SharedPromptDelete">删除共享提示词“{0}”？</sys:String>
+    <sys:String x:Key="SharedPromptRevert">以下服务将恢复默认提示词：{0}</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">删除后，此分类的默认提示词将改为“{0}”。</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">这是此分类的最后一条提示词。删除后将恢复内置提示词“{0}”作为默认项。</sys:String>
+    <sys:String x:Key="SharedPromptTextVariables">可用变量：$source（源语言）、$target（目标语言）、$content（原文）</sys:String>
+    <sys:String x:Key="SharedPromptOcrVariables">可用变量：$target（识别语言）。图片随请求发送。</sys:String>
     <sys:String x:Key="NewPrompt">新提示词</sys:String>
     <sys:String x:Key="NewPromptSuffix">_新</sys:String>
     <sys:String x:Key="EditPrompt">编辑提示词</sys:String>
@@ -915,8 +932,8 @@
     <sys:String x:Key="ApiKey_Suggestion">请输入密钥</sys:String>
     <sys:String x:Key="Model">请选择模型</sys:String>
     <sys:String x:Key="Prompt_Header">提示词配置</sys:String>
-    <sys:String x:Key="Prompt_Description">选择或编辑翻译使用的提示词模板</sys:String>
-    <sys:String x:Key="Prompt_Placeholder">选择提示词模板</sys:String>
+    <sys:String x:Key="Prompt_Description">选择或编辑翻译使用的提示词</sys:String>
+    <sys:String x:Key="Prompt_Placeholder">选择提示词</sys:String>
     <sys:String x:Key="EditPrompt_ToolTip">编辑提示词</sys:String>
     <sys:String x:Key="EditPrompt_Content">编辑</sys:String>
     <sys:String x:Key="Temperature">温度控制</sys:String>

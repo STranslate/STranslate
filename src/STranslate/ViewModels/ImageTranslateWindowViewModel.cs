@@ -198,6 +198,8 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                 return;
             }
 
+            var tranSvc = _translateService.ImageTranslateService?.Plugin as ITranslatePlugin;
+            var translationPrompt = (tranSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt;
             var preprocessingSettings = Settings.TextPreprocessing?.Clone();
             var sourceLanguage = Settings.ImageTranslateSourceLang;
             var targetLanguage = Settings.ImageTranslateTargetLang;
@@ -206,7 +208,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                 Settings.ImageTranslateSourceLangIfAuto, Settings.ImageTranslateFirstLanguage, Settings.ImageTranslateSecondLanguage);
             var data = Utilities.ToBytes(bitmap, Settings.GetImageFormat());
             _lastOcrResult = await ocrSvc.RecognizeAsync(
-                new OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height),
+                new OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
                 cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Utilities.PrepareOcrResult(_lastOcrResult);
@@ -234,7 +236,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
             // 生成分段后的标注图像（显示合并后的边框）
             _annotatedImage = ImageTranslateRenderer.GenerateAnnotatedImage(_lastOcrResult, _sourceImage);
 
-            if (_translateService.ImageTranslateService?.Plugin is not ITranslatePlugin tranSvc)
+            if (tranSvc is null)
             {
                 _snackbar.ShowWarning(_i18n.GetTranslation("NoTranslateService"));
                 return;
@@ -259,7 +261,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                                 if (!isSuccess)
                                     _snackbar.ShowWarning(_i18n.GetTranslation("LanguageDetectionFailed"));
                             },
-                            options: detectOptions), cancellationToken).ConfigureAwait(false);
+                            options: detectOptions), cancellationToken, translationPrompt).ConfigureAwait(false);
                 }
                 catch (TextPreprocessingException ex)
                 {

@@ -167,7 +167,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
 
             var qrCodeTask = Task.Run(() => QrCodeDecoder.Decode(data), cancellationToken);
             var ocrTask = ocrSvc.RecognizeAsync(
-                new OcrRequest(data, Settings.OcrWindowOcrLanguage, bitmap.Width, bitmap.Height),
+                new OcrRequest(data, Settings.OcrWindowOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
                 cancellationToken);
 
             var qrCodeResult = await qrCodeTask;

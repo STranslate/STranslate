@@ -143,7 +143,8 @@ public class ServiceDuplicationTests
 
         var serviceSettings = new ServiceSettings();
         serviceSettings.SetStorage(new NoOpServiceSettingsStorage());
-        var manager = new ServiceManager(null!, serviceSettings, NullLogger<ServiceManager>.Instance);
+        var manager = new ServiceManager(null!, serviceSettings, NullLogger<ServiceManager>.Instance,
+            new PromptLibrary(Path.Combine(testDirectory, "prompts.json")));
         var source = manager.AddService(metaData, type);
 
         source.DisplayName = "Original";

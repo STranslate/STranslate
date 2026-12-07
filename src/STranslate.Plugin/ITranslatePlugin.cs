@@ -197,7 +197,11 @@ public interface ITranslatePlugin : IPlugin
 /// <param name="Text">文本</param>
 /// <param name="SourceLang">源语言</param>
 /// <param name="TargetLang">目标语言</param>
-public record TranslateRequest(string Text, LangEnum SourceLang, LangEnum TargetLang);
+public record TranslateRequest(string Text, LangEnum SourceLang, LangEnum TargetLang)
+{
+    /// <summary>请求开始时为该服务选中的模板快照。</summary>
+    public SharedPrompt? Prompt { get; init; }
+}
 
 /// <summary>
 /// 表示翻译结果，包括翻译后的文本、源语言、目标语言、耗时、是否成功及错误信息。

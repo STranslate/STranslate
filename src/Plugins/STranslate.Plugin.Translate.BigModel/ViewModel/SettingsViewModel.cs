@@ -117,18 +117,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void EditPrompt()
-    {
-        var dialog = _context.GetPromptEditWindow(Main.Prompts);
-
-        if (dialog.ShowDialog() != true) return;
-        // 保存更新后的 Prompts
-        _settings.Prompts = [.. Main.Prompts.Select(p => p.Clone())];
-        _context.SaveSettingStorage<Settings>();
-
-        // 更新选中项
-        Main.SelectedPrompt = Main.Prompts.FirstOrDefault(p => p.IsEnabled);
-    }
+    private void EditPrompt(System.Windows.Window owner) => Main.PromptSelection.Edit(owner);
 
     [RelayCommand]
     public async Task ValidateAsync()
@@ -141,15 +130,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             var model = string.IsNullOrEmpty(_settings.Model?.Trim()) ? "glm-4" : _settings.Model.Trim();
 
             // 替换Prompt关键字
-            var prompt = (Main.Prompts.FirstOrDefault(x => x.IsEnabled) ?? throw new Exception("请先完善Prompt配置"));
-            var messages = prompt.Clone().Items;
-            foreach (var item in messages)
-            {
-                item.Content = item.Content
-                    .Replace("$source", "en-US")
-                    .Replace("$target", "zh-CN")
-                    .Replace("$content", "Hello world");
-            }
+            var messages = Main.PromptSelection.SelectedPrompt.Render("en-US", "zh-CN", "Hello world");
 
             // 温度限定
             var temperature = Math.Clamp(_settings.Temperature, 0, 1);

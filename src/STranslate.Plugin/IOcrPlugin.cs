@@ -32,7 +32,11 @@ public interface IOcrPlugin : IPlugin
 /// <param name="Language">语言</param>
 /// <param name="PixelWidth">图片像素宽度。</param>
 /// <param name="PixelHeight">图片像素高度。</param>
-public record OcrRequest(byte[] ImageData, LangEnum Language, int PixelWidth = 0, int PixelHeight = 0);
+public record OcrRequest(byte[] ImageData, LangEnum Language, int PixelWidth = 0, int PixelHeight = 0)
+{
+    /// <summary>请求开始时为该服务选中的模板快照。</summary>
+    public SharedPrompt? Prompt { get; init; }
+}
 
 /// <summary>
 /// OCR 识别结果，包含识别出的文本、内容列表、语言、耗时、成功标志及错误信息。

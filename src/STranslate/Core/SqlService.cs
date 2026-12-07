@@ -685,6 +685,7 @@ public class HistoryData
     /// 生成 RequestText 时使用的规则指纹；空值表示未使用预处理。
     /// </summary>
     public string? PreprocessingFingerprint { get; set; }
+    public string? PromptFingerprint { get; set; }
     public string? EffectiveSourceLang { get; set; }
     public string? EffectiveTargetLang { get; set; }
     public string? BackTranslationSourceText { get; set; }
@@ -730,7 +731,7 @@ public class HistoryData
         {
             if (incoming.BackTranslationSourceText != TransResult?.Text ||
                 incoming.RequestText != RequestText ||
-                incoming.PreprocessingFingerprint != PreprocessingFingerprint ||
+                incoming.PreprocessingFingerprint != PreprocessingFingerprint || incoming.PromptFingerprint != PromptFingerprint ||
                 incoming.EffectiveSourceLang != EffectiveSourceLang || incoming.EffectiveTargetLang != EffectiveTargetLang)
                 return false;
             TransBackResult = incoming.TransBackResult;
@@ -741,11 +742,12 @@ public class HistoryData
         // 同一请求、语种及主译文本对应的有效回译可以保留，避免较晚提交的主译抹掉刚补好的回译。
         var keepBack = incoming.TransBackResult is null && HasSuccessfulBackResult &&
             incoming.TransResult?.Text == TransResult?.Text && incoming.RequestText == RequestText &&
-            incoming.PreprocessingFingerprint == PreprocessingFingerprint &&
+            incoming.PreprocessingFingerprint == PreprocessingFingerprint && incoming.PromptFingerprint == PromptFingerprint &&
             incoming.EffectiveSourceLang == EffectiveSourceLang && incoming.EffectiveTargetLang == EffectiveTargetLang;
         ServiceDisplayName = incoming.ServiceDisplayName ?? ServiceDisplayName;
         RequestText = incoming.RequestText;
         PreprocessingFingerprint = incoming.PreprocessingFingerprint;
+        PromptFingerprint = incoming.PromptFingerprint;
         EffectiveSourceLang = incoming.EffectiveSourceLang;
         EffectiveTargetLang = incoming.EffectiveTargetLang;
         if (incoming.TransResult is not null)
@@ -761,13 +763,14 @@ public class HistoryData
         return true;
     }
 
-    internal bool IsCompatible(string originalText, string requestText, string rulesFingerprint)
+    internal bool IsCompatible(string originalText, string requestText, string rulesFingerprint, string? promptFingerprint = null)
     {
         if (!string.IsNullOrEmpty(PreprocessingFingerprint) && RequestText is null)
             return false;
         var storedFingerprint = PreprocessingFingerprint ?? string.Empty;
         var storedRequestText = RequestText ?? originalText;
-        return string.Equals(storedFingerprint, rulesFingerprint, StringComparison.Ordinal) &&
+        return PromptFingerprint == promptFingerprint &&
+               string.Equals(storedFingerprint, rulesFingerprint, StringComparison.Ordinal) &&
                string.Equals(storedRequestText, requestText, StringComparison.Ordinal);
     }
 }
