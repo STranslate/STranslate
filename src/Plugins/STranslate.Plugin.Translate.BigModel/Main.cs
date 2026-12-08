@@ -147,7 +147,7 @@ public partial class Main : TranslatePluginBase, ISharedPromptPlugin
             }
         };
 
-        var option = CreateOptions(Settings.ApiKey, 3600);
+        var option = CreateOptions(Settings.ApiKey);
 
         await Context.HttpService.StreamPostAsync(url, content, msg =>
         {

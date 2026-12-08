@@ -6,6 +6,10 @@ namespace STranslate.Plugin.Translate.BigModel;
 
 public class BigModelAuthenication
 {
+    public const int DefaultExpirationSeconds = 3600;
+
+    public static string GenerateToken(string apiKey) => GenerateToken(apiKey, DefaultExpirationSeconds);
+
     public static string GenerateToken(string apiKey, int expSeconds)
     {
         var parts = apiKey.Split('.');
@@ -21,11 +25,12 @@ public class BigModelAuthenication
         var securityKey = new SymmetricSecurityKey(keyBytes);
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var payload = new JwtPayload
         {
             { "api_key", id },
-            { "exp", DateTimeOffset.UtcNow.ToUnixTimeSeconds() + expSeconds },
-            { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeSeconds() }
+            { "exp", now + (long)expSeconds * 1000 },
+            { "timestamp", now }
         };
 
         var header = new JwtHeader(credentials)
