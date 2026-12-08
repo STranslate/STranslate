@@ -1,9 +1,10 @@
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Interop;
 using STranslate.Helpers;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.Accessibility;
 
 namespace STranslate.Tests;
 
@@ -55,11 +56,12 @@ public class UiaSelectionSourceTests
     [Fact]
     public void RichTextBoxSelectionIsReadFromEmbeddedButtonButNotFromDataGridCell()
     {
+        const string selection = "选区 🌍 — outer selection";
         Window? window = null;
         nint hwnd = 0;
         WpfUiCollection.Run(() =>
         {
-            var paragraph = new Paragraph(new Run("outer selection"));
+            var paragraph = new Paragraph(new Run(selection));
             var dataGrid = new DataGrid
             {
                 ItemsSource = new[] { new { Name = "cell" } },
@@ -89,22 +91,33 @@ public class UiaSelectionSourceTests
 
         try
         {
-            var root = AutomationElement.FromHandle(hwnd);
+            var automation = (IUIAutomation)new CUIAutomation();
+            var root = automation.ElementFromHandle(new HWND(hwnd));
+            IUIAutomationElement FindControl(IUIAutomationElement parent, UIA_CONTROLTYPE_ID type)
+            {
+                var condition = automation.CreatePropertyCondition(UIA_PROPERTY_ID.UIA_ControlTypePropertyId, (int)type);
+                return parent.FindFirst(TreeScope.TreeScope_Descendants, condition);
+            }
+
             // 只在 RichTextBox 内查找，避免找到窗口标题栏上的按钮。
-            var document = root.FindFirst(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+            var document = FindControl(root, UIA_CONTROLTYPE_ID.UIA_DocumentControlTypeId);
             Assert.NotNull(document);
-            var button = document.FindFirst(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
-            var row = document.FindFirst(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem));
+            var button = FindControl(document, UIA_CONTROLTYPE_ID.UIA_ButtonControlTypeId);
+            var row = FindControl(document, UIA_CONTROLTYPE_ID.UIA_DataItemControlTypeId);
             Assert.NotNull(button);
             Assert.NotNull(row);
-            var cell = TreeWalker.ControlViewWalker.GetFirstChild(row);
+            var cell = automation.ControlViewWalker.GetFirstChildElement(row);
             Assert.NotNull(cell);
 
-            Assert.Equal("outer selection", UiaTextReader.ReadSelection(button));
-            Assert.Null(UiaTextReader.ReadSelection(cell));
+            Assert.Equal(selection, UiaTextReader.ReadSelection(automation, button));
+            Assert.Null(UiaTextReader.ReadSelection(automation, cell));
+
+            WpfUiCollection.Run(() =>
+            {
+                var editor = (RichTextBox)window!.Content;
+                editor.Selection.Select(editor.Document.ContentStart, editor.Document.ContentStart);
+            });
+            Assert.Null(UiaTextReader.ReadSelection(automation, document));
         }
         finally
         {

@@ -99,3 +99,7 @@ CreateRoundRectRgn
 SetWindowRgn
 DWM_TNP_*
 SetLayeredWindowAttributes
+
+CUIAutomation
+IUIAutomation
+IUIAutomationTextPattern

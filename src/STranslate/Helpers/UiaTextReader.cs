@@ -1,9 +1,11 @@
-using System.Windows.Automation;
+using System.Runtime.InteropServices;
+using System.Text;
+using Windows.Win32.UI.Accessibility;
 
 namespace STranslate.Helpers;
 
 /// <summary>
-/// 在后台读取焦点元素或其所在文档的文字选区，不操作剪贴板。
+/// 通过 Windows UI Automation COM 接口读取焦点元素或其所在文档的文字选区。
 /// </summary>
 internal sealed class UiaTextReader(Func<string?>? readSelection = null)
 {
@@ -54,30 +56,52 @@ internal sealed class UiaTextReader(Func<string?>? readSelection = null)
 
     private static string? ReadFocusedSelection()
     {
-        var element = AutomationElement.FocusedElement;
-        if (element == null || element.Current.IsPassword)
-            return null;
-
-        return ReadSelection(element);
+        var automation = (IUIAutomation)new CUIAutomation();
+        return ReadSelection(automation, automation.GetFocusedElement());
     }
 
     /// <summary>
     /// 从指定元素开始查找选区来源并读取选区；找不到时返回 null，由调用方回退到模拟复制。
     /// </summary>
-    internal static string? ReadSelection(AutomationElement element)
+    internal static string? ReadSelection(IUIAutomation automation, IUIAutomationElement? element)
     {
-        var source = FindSelectionSource(
-            element,
-            TreeWalker.ControlViewWalker.GetParent,
-            current => (bool)current.GetCurrentPropertyValue(AutomationElement.IsTextPatternAvailableProperty),
-            current => (bool)current.GetCurrentPropertyValue(AutomationElement.IsSelectionPatternAvailableProperty) ||
-                       (bool)current.GetCurrentPropertyValue(AutomationElement.IsGridPatternAvailableProperty));
-        if (source == null)
+        if (element == null || element.CurrentIsPassword)
             return null;
 
-        // 未选择文字时 GetSelection 返回空范围，GetText 返回空字符串。
-        var pattern = (TextPattern)source.GetCurrentPattern(TextPattern.Pattern);
-        return string.Concat(pattern.GetSelection().Select(range => range.GetText(-1)));
+        var source = FindSelectionSource(
+            element,
+            automation.ControlViewWalker.GetParentElement,
+            current => current.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsTextPatternAvailablePropertyId) is true,
+            current => current.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsSelectionPatternAvailablePropertyId) is true ||
+                       current.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsGridPatternAvailablePropertyId) is true);
+        if (source?.GetCurrentPattern(UIA_PATTERN_ID.UIA_TextPatternId) is not IUIAutomationTextPattern pattern)
+            return null;
+
+        var ranges = pattern.GetSelection();
+        if (ranges == null)
+            return null;
+
+        var text = new StringBuilder();
+        var count = ranges.Length;
+        for (var index = 0; index < count; index++)
+        {
+            var range = ranges.GetElement(index);
+            if (range == null)
+                return null;
+
+            var rangeText = range.GetText(-1);
+            try
+            {
+                text.Append(rangeText.AsSpan());
+            }
+            finally
+            {
+                // GetText 返回的 BSTR 由调用方释放。
+                Marshal.FreeBSTR(rangeText);
+            }
+        }
+
+        return text.Length == 0 ? null : text.ToString();
     }
 
     /// <summary>
