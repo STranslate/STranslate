@@ -1,5 +1,5 @@
 <ui:ContentDialog
-    x:Class="STranslate.Controls.PromptTransferDialog"
+    x:Class="STranslate.Controls.PromptSelectionDialog"
     x:ClassModifier="internal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -13,6 +13,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,6">
             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
@@ -62,5 +63,9 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+        <ScrollViewer x:Name="DetailsPanel" Grid.Row="2" Margin="0,8,0,0" MaxHeight="96" Visibility="Collapsed"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock x:Name="DetailsText" TextWrapping="Wrap" />
+        </ScrollViewer>
     </Grid>
 </ui:ContentDialog>

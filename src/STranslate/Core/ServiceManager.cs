@@ -24,8 +24,10 @@ public class ServiceManager
     }
     public IEnumerable<Service> AllServices => _services;
 
-    internal string[] GetPromptUsers(string promptId) => AllServices
-        .Where(service => service.Plugin is ISharedPromptPlugin shared && shared.PromptSelection.SelectedPromptId == promptId)
+    internal string[] GetPromptUsers(string promptId) => GetPromptUsers(new HashSet<string> { promptId });
+
+    internal string[] GetPromptUsers(IReadOnlySet<string> promptIds) => AllServices
+        .Where(service => service.Plugin is ISharedPromptPlugin shared && promptIds.Contains(shared.PromptSelection.SelectedPromptId))
         .Select(service => service.DisplayName).ToArray();
 
     public void LoadServices()

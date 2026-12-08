@@ -575,8 +575,8 @@
     <sys:String x:Key="SharedPromptEdit">Edit shared prompt</sys:String>
     <sys:String x:Key="SharedPromptName">Prompt name</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Services using this prompt: {0}</sys:String>
-    <sys:String x:Key="PromptImport">Import prompts</sys:String>
-    <sys:String x:Key="PromptExport">Export prompts</sys:String>
+    <sys:String x:Key="PromptImport">Import</sys:String>
+    <sys:String x:Key="PromptExport">Export</sys:String>
     <sys:String x:Key="PromptImportEmpty">This file contains no prompts to import.</sys:String>
     <sys:String x:Key="PromptImportCount">New prompts added: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">Import failed</sys:String>
@@ -584,10 +584,9 @@
     <sys:String x:Key="SharedPromptDown">Move down</sys:String>
     <sys:String x:Key="SharedPromptInvalid">Enter a name and at least one message. Fill in each message.</sys:String>
     <sys:String x:Key="SharedPromptDuplicateName">A prompt with this name already exists in this category.</sys:String>
-    <sys:String x:Key="SharedPromptDelete">Delete the shared prompt “{0}”?</sys:String>
     <sys:String x:Key="SharedPromptRevert">These services will use their default prompt: {0}</sys:String>
-    <sys:String x:Key="SharedPromptNewDefault">“{0}” will become the default prompt for this category.</sys:String>
-    <sys:String x:Key="SharedPromptRestoreDefault">This is the last prompt in this category. Deleting it will restore the built-in prompt “{0}” as the default.</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">“{1}” will become the default for {0}.</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">The built-in “{1}” will be restored as the default for {0}.</sys:String>
     <sys:String x:Key="SharedPromptTextVariables">Variables: $source (source language), $target (target language), $content (input text)</sys:String>
     <sys:String x:Key="SharedPromptOcrVariables">Variable: $target (recognition language). The image is sent with the request.</sys:String>
     <sys:String x:Key="NewPrompt">New Prompt</sys:String>

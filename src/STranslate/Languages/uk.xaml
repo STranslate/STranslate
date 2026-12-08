@@ -553,8 +553,8 @@
     <sys:String x:Key="SharedPromptEdit">Редагувати спільний промпт</sys:String>
     <sys:String x:Key="SharedPromptName">Назва промпту</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Промпт використовують: {0}</sys:String>
-    <sys:String x:Key="PromptImport">Імпортувати промпти</sys:String>
-    <sys:String x:Key="PromptExport">Експортувати промпти</sys:String>
+    <sys:String x:Key="PromptImport">Імпорт</sys:String>
+    <sys:String x:Key="PromptExport">Експорт</sys:String>
     <sys:String x:Key="PromptImportEmpty">У цьому файлі немає промптів для імпорту.</sys:String>
     <sys:String x:Key="PromptImportCount">Додано промптів: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">Не вдалося імпортувати</sys:String>
@@ -562,10 +562,9 @@
     <sys:String x:Key="SharedPromptDown">Вниз</sys:String>
     <sys:String x:Key="SharedPromptInvalid">Укажіть назву та додайте принаймні одне повідомлення. Заповніть кожне повідомлення.</sys:String>
     <sys:String x:Key="SharedPromptDuplicateName">У цій категорії вже є промпт із такою назвою.</sys:String>
-    <sys:String x:Key="SharedPromptDelete">Видалити спільний промпт «{0}»?</sys:String>
     <sys:String x:Key="SharedPromptRevert">Ці служби повернуться до типового промпту: {0}</sys:String>
-    <sys:String x:Key="SharedPromptNewDefault">Промптом за замовчуванням для цієї категорії стане «{0}».</sys:String>
-    <sys:String x:Key="SharedPromptRestoreDefault">Це останній промпт у категорії. Після видалення вбудований промпт «{0}» буде відновлено і вибрано за замовчуванням.</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">Для категорії «{0}» промптом за замовчуванням стане «{1}».</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">Для категорії «{0}» буде відновлено вбудований промпт за замовчуванням «{1}».</sys:String>
     <sys:String x:Key="SharedPromptTextVariables">Змінні: $source (мова оригіналу), $target (мова перекладу), $content (оригінал)</sys:String>
     <sys:String x:Key="SharedPromptOcrVariables">Змінна: $target (мова розпізнавання). Зображення надсилається із запитом.</sys:String>
     <sys:String x:Key="NewPrompt">Новий промпт</sys:String>

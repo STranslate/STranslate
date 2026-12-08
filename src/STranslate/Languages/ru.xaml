@@ -553,8 +553,8 @@
     <sys:String x:Key="SharedPromptEdit">Изменить общий промпт</sys:String>
     <sys:String x:Key="SharedPromptName">Имя промпта</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Промпт используют: {0}</sys:String>
-    <sys:String x:Key="PromptImport">Импортировать промпты</sys:String>
-    <sys:String x:Key="PromptExport">Экспортировать промпты</sys:String>
+    <sys:String x:Key="PromptImport">Импорт</sys:String>
+    <sys:String x:Key="PromptExport">Экспорт</sys:String>
     <sys:String x:Key="PromptImportEmpty">В этом файле нет промптов для импорта.</sys:String>
     <sys:String x:Key="PromptImportCount">Добавлено промптов: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">Ошибка импорта</sys:String>
@@ -562,10 +562,9 @@
     <sys:String x:Key="SharedPromptDown">Вниз</sys:String>
     <sys:String x:Key="SharedPromptInvalid">Укажите имя и заполните хотя бы одно сообщение. Сообщения не должны быть пустыми.</sys:String>
     <sys:String x:Key="SharedPromptDuplicateName">В этой категории уже есть промпт с таким именем.</sys:String>
-    <sys:String x:Key="SharedPromptDelete">Удалить общий промпт «{0}»?</sys:String>
     <sys:String x:Key="SharedPromptRevert">Эти службы перейдут на промпт по умолчанию: {0}</sys:String>
-    <sys:String x:Key="SharedPromptNewDefault">Промптом по умолчанию для этой категории станет «{0}».</sys:String>
-    <sys:String x:Key="SharedPromptRestoreDefault">Это последний промпт в категории. После удаления встроенный промпт «{0}» будет восстановлен и выбран по умолчанию.</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">Для категории «{0}» промптом по умолчанию станет «{1}».</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">Для категории «{0}» будет восстановлен встроенный промпт по умолчанию «{1}».</sys:String>
     <sys:String x:Key="SharedPromptTextVariables">Переменные: $source (исходный язык), $target (язык перевода), $content (исходный текст)</sys:String>
     <sys:String x:Key="SharedPromptOcrVariables">Переменная: $target (язык распознавания). Изображение отправляется с запросом.</sys:String>
     <sys:String x:Key="NewPrompt">Новый промпт</sys:String>

@@ -540,8 +540,8 @@
     <sys:String x:Key="SharedPromptEdit">공유 프롬프트 편집</sys:String>
     <sys:String x:Key="SharedPromptName">프롬프트 이름</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">이 프롬프트를 사용하는 서비스: {0}</sys:String>
-    <sys:String x:Key="PromptImport">프롬프트 가져오기</sys:String>
-    <sys:String x:Key="PromptExport">프롬프트 내보내기</sys:String>
+    <sys:String x:Key="PromptImport">가져오기</sys:String>
+    <sys:String x:Key="PromptExport">내보내기</sys:String>
     <sys:String x:Key="PromptImportEmpty">이 파일에는 가져올 프롬프트가 없습니다.</sys:String>
     <sys:String x:Key="PromptImportCount">추가된 프롬프트: {0}개</sys:String>
     <sys:String x:Key="PromptImportFailed">가져오기 실패</sys:String>
@@ -549,10 +549,9 @@
     <sys:String x:Key="SharedPromptDown">아래로</sys:String>
     <sys:String x:Key="SharedPromptInvalid">이름과 각 메시지의 내용을 입력하세요.</sys:String>
     <sys:String x:Key="SharedPromptDuplicateName">이 범주에 같은 이름의 프롬프트가 있습니다.</sys:String>
-    <sys:String x:Key="SharedPromptDelete">공유 프롬프트 “{0}”을 삭제할까요?</sys:String>
     <sys:String x:Key="SharedPromptRevert">다음 서비스가 기본 프롬프트로 돌아갑니다: {0}</sys:String>
-    <sys:String x:Key="SharedPromptNewDefault">이 분류의 기본 프롬프트가 “{0}”(으)로 변경됩니다.</sys:String>
-    <sys:String x:Key="SharedPromptRestoreDefault">이 분류의 마지막 프롬프트입니다. 삭제하면 기본 제공 프롬프트 “{0}”이(가) 기본값으로 복원됩니다.</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">{0}의 기본 프롬프트가 “{1}”(으)로 변경됩니다.</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">{0}의 기본 프롬프트로 기본 제공 프롬프트 “{1}”을(를) 복원합니다.</sys:String>
     <sys:String x:Key="SharedPromptTextVariables">변수: $source (원본 언어), $target (대상 언어), $content (원문)</sys:String>
     <sys:String x:Key="SharedPromptOcrVariables">변수: $target (인식 언어). 요청과 함께 이미지가 전송됩니다.</sys:String>
     <sys:String x:Key="NewPrompt">새 프롬프트</sys:String>

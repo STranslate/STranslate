@@ -32,7 +32,7 @@
                     <Button x:Name="CopyButton" Style="{StaticResource PromptAction}" ToolTip="{DynamicResource Copy}" Click="Copy">
                         <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Copy_20_Regular}" />
                     </Button>
-                    <Button x:Name="DeleteButton" Style="{StaticResource PromptAction}" ToolTip="{DynamicResource Delete}" Click="Delete">
+                    <Button Style="{StaticResource PromptAction}" ToolTip="{DynamicResource Delete}" Click="Delete">
                         <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Delete_20_Regular}" />
                     </Button>
                     <Rectangle Width="1" Height="20" Margin="4,0" Fill="{DynamicResource {x:Static ui:ThemeKeys.ControlStrokeColorDefaultBrushKey}}" />
@@ -40,7 +40,7 @@
                         <ToolBar Style="{StaticResource ResponsiveOverflowToolBarStyle}">
                             <Button x:Name="UpButton" Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource SharedPromptUp}" Click="MoveUp" />
                             <Button x:Name="DownButton" Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource SharedPromptDown}" Click="MoveDown" />
-                            <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource ImportFromFile}" Click="Import" />
+                            <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource PromptImport}" Click="Import" />
                             <Button Margin="3" ToolBar.OverflowMode="Always" Content="{DynamicResource PromptExport}" Click="Export" />
                         </ToolBar>
                     </ToolBarTray>

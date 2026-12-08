@@ -24,7 +24,7 @@ public class SharedPromptPickerTests
                 new() { Name = "同名", Kind = PromptKind.Text, Messages = [new("user", "二")] },
                 new() { Name = "同名", Kind = PromptKind.Ocr, Messages = [new("user", "三")] }
             ];
-            var dialog = new PromptTransferDialog(templates);
+            var dialog = new PromptSelectionDialog<PromptLibrary.TransferTemplate>(templates);
             var toggle = dialog.SelectAllBox;
             var list = dialog.TemplateList;
             list.Resources["Translate"] = "文本翻译";
@@ -55,6 +55,35 @@ public class SharedPromptPickerTests
             Toggle(toggle);
             Assert.True(toggle.IsChecked);
             Assert.Equal(templates, dialog.SelectedTemplates);
+        });
+    }
+
+    [Fact]
+    public void DeletePickerStartsEmptyAndUpdatesImpactForTheSelectedIds()
+    {
+        WpfUiCollection.Run(() =>
+        {
+            SharedPrompt[] templates =
+            [
+                new("text", "同名", PromptKind.Text, [new("user", "翻译")]),
+                new("ocr", "同名", PromptKind.Ocr, [new("user", "识别")])
+            ];
+            var dialog = new PromptSelectionDialog<SharedPrompt>(templates, selectAll: false,
+                describeSelection: selected => string.Join(", ", selected.Select(p => p.Id)));
+            Assert.False(dialog.IsPrimaryButtonEnabled);
+            Assert.Empty(dialog.SelectedTemplates);
+            Assert.Equal(Visibility.Collapsed, dialog.DetailsPanel.Visibility);
+
+            dialog.TemplateList.SelectedItems.Add(templates[1]);
+            Assert.True(dialog.IsPrimaryButtonEnabled);
+            Assert.Equal("ocr", dialog.DetailsText.Text);
+            Assert.Equal(Visibility.Visible, dialog.DetailsPanel.Visibility);
+
+            dialog.TemplateList.SelectAll();
+            Assert.Equal("text, ocr", dialog.DetailsText.Text);
+            dialog.TemplateList.UnselectAll();
+            Assert.False(dialog.IsPrimaryButtonEnabled);
+            Assert.Equal(Visibility.Collapsed, dialog.DetailsPanel.Visibility);
         });
     }
 

@@ -110,13 +110,76 @@ public class SharedPromptTests : IDisposable
             Assert.Equal(other.Id, restored.GetSelected(service, kind).Id);
         Assert.Equal(other.Id, Assert.Single(restored.GetTemplates(kind)).Id);
 
-        var expected = restored.ReplacementDefault(other)!;
+        var expected = Assert.Single(restored.GetReplacementDefaults(new HashSet<string> { other.Id })).Prompt;
         restored.Delete(other);
         var reopened = new PromptLibrary(PathToLibrary);
         Assert.NotEqual(other.Id, expected.Id);
         Assert.Equal(expected.Id, Assert.Single(reopened.GetTemplates(kind)).Id);
         Assert.Equal(expected.Id, reopened.GetSelected("explicit", kind).Id);
         Assert.Equal(expected.Id, reopened.GetSelected("unaffected", kind).Id);
+    }
+
+    [Fact]
+    public void BatchDeleteAcrossKindsSavesOnceAndOnlyReassignsAffectedServices()
+    {
+        var library = new PromptLibrary(PathToLibrary);
+        var text = library.GetTemplates(PromptKind.Text);
+        var ocr = library.GetTemplates(PromptKind.Ocr);
+        var remove = new SharedPrompt("remove", "同名", PromptKind.Text, [new("user", "翻译")]);
+        var keep = new SharedPrompt("keep", "同名", PromptKind.Ocr, [new("user", "识别")]);
+        library.SaveTemplate(remove, "changed");
+        library.SaveTemplate(keep, "unchanged");
+        using var changed = new ServicePromptSelection(library, "changed", PromptKind.Text);
+        using var unchanged = new ServicePromptSelection(library, "unchanged", PromptKind.Ocr);
+        SharedPrompt[] selected = [text[0], text[1], remove, ocr[0]];
+        var ids = selected.Select(p => p.Id).ToHashSet();
+        var preview = library.GetReplacementDefaults(ids).ToArray();
+        Assert.All(preview, replacement => Assert.False(replacement.RestoreBuiltIn));
+        Assert.Equal([text[2].Id, ocr[1].Id], preview.Select(r => r.Prompt.Id));
+
+        var before = File.ReadAllText(PathToLibrary);
+        var notifications = new List<PromptKind?>();
+        library.Changed += (kind, _) => notifications.Add(kind);
+        library.Delete(selected);
+        library.Delete(selected);
+        Assert.Null(Assert.Single(notifications));
+        Assert.Equal(before, File.ReadAllText(PathToLibrary + ".bak"));
+        Assert.Equal(text[2].Id, changed.SelectedPromptId);
+        Assert.Equal(keep.Id, unchanged.SelectedPromptId);
+        Assert.DoesNotContain(changed.Options, p => ids.Contains(p.Id));
+        Assert.DoesNotContain(unchanged.Options, p => ids.Contains(p.Id));
+
+        var reopened = new PromptLibrary(PathToLibrary);
+        Assert.DoesNotContain(reopened.GetTemplates(), p => ids.Contains(p.Id));
+        Assert.Equal(text[2].Id, reopened.GetSelected("changed", PromptKind.Text).Id);
+        Assert.Equal(ocr[1].Id, reopened.GetSelected("implicit", PromptKind.Ocr).Id);
+        Assert.Equal(keep.Id, reopened.GetSelected("unchanged", PromptKind.Ocr).Id);
+    }
+
+    [Fact]
+    public void SelectingTheWholeLibraryRestoresOnePristineBuiltInPerKind()
+    {
+        var library = new PromptLibrary(PathToLibrary);
+        foreach (var kind in Enum.GetValues<PromptKind>())
+        {
+            var id = PromptDefaults.DefaultId(kind);
+            library.SaveTemplate(new(id, "已自定义", kind, [new("user", "已修改")]), kind.ToString());
+        }
+        var selected = library.GetTemplates();
+        var preview = library.GetReplacementDefaults(selected.Select(p => p.Id).ToHashSet()).ToArray();
+        Assert.Equal(2, preview.Length);
+        Assert.All(preview, r => Assert.True(r.RestoreBuiltIn));
+        library.Delete(selected);
+
+        var reopened = new PromptLibrary(PathToLibrary);
+        foreach (var (expected, _) in preview)
+        {
+            var prompt = Assert.Single(reopened.GetTemplates(expected.Kind));
+            Assert.Equal(expected.Id, prompt.Id);
+            Assert.Equal(expected.Name, prompt.Name);
+            Assert.Equal(expected.Messages.ToArray(), prompt.Messages.ToArray());
+            Assert.Equal(prompt.Id, reopened.GetSelected(expected.Kind.ToString(), expected.Kind).Id);
+        }
     }
 
     [Fact]

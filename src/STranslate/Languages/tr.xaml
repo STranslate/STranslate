@@ -554,8 +554,8 @@
     <sys:String x:Key="SharedPromptEdit">Paylaşılan istemi düzenle</sys:String>
     <sys:String x:Key="SharedPromptName">İstem adı</sys:String>
     <sys:String x:Key="SharedPromptUsedBy">Bu istemi kullanan hizmetler: {0}</sys:String>
-    <sys:String x:Key="PromptImport">İstemleri içe aktar</sys:String>
-    <sys:String x:Key="PromptExport">İstemleri dışa aktar</sys:String>
+    <sys:String x:Key="PromptImport">İçe aktar</sys:String>
+    <sys:String x:Key="PromptExport">Dışa aktar</sys:String>
     <sys:String x:Key="PromptImportEmpty">Bu dosyada içe aktarılacak istem yok.</sys:String>
     <sys:String x:Key="PromptImportCount">Eklenen istem sayısı: {0}.</sys:String>
     <sys:String x:Key="PromptImportFailed">İçe aktarma başarısız</sys:String>
@@ -563,10 +563,9 @@
     <sys:String x:Key="SharedPromptDown">Aşağı taşı</sys:String>
     <sys:String x:Key="SharedPromptInvalid">Bir ad girin ve en az bir ileti ekleyin. Her iletiyi doldurun.</sys:String>
     <sys:String x:Key="SharedPromptDuplicateName">Bu kategoride aynı ada sahip bir istem var.</sys:String>
-    <sys:String x:Key="SharedPromptDelete">“{0}” paylaşılan istem silinsin mi?</sys:String>
     <sys:String x:Key="SharedPromptRevert">Şu hizmetler varsayılan isteme dönecek: {0}</sys:String>
-    <sys:String x:Key="SharedPromptNewDefault">Bu kategorinin varsayılan istemi “{0}” olacak.</sys:String>
-    <sys:String x:Key="SharedPromptRestoreDefault">Bu kategorideki son istem. Silindiğinde yerleşik “{0}” istemi geri yüklenip varsayılan olarak kullanılacak.</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">{0} için varsayılan istem “{1}” olacak.</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">{0} için yerleşik “{1}” istemi varsayılan olarak geri yüklenecek.</sys:String>
     <sys:String x:Key="SharedPromptTextVariables">Değişkenler: $source (kaynak dil), $target (hedef dil), $content (kaynak metin)</sys:String>
     <sys:String x:Key="SharedPromptOcrVariables">Değişken: $target (tanıma dili). Görüntü istekle birlikte gönderilir.</sys:String>
     <sys:String x:Key="NewPrompt">Yeni İstem</sys:String>

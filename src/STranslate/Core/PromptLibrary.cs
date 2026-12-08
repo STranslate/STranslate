@@ -45,6 +45,8 @@ public sealed class PromptLibrary
     internal event Action<PromptKind?, string?>? Changed;
     internal event Action<string>? ServiceSelectionChanged;
 
+    internal IReadOnlyList<SharedPrompt> GetTemplates() => _state.Templates;
+
     internal IReadOnlyList<SharedPrompt> GetTemplates(PromptKind kind) =>
         _state.Templates.Where(p => p.Kind == kind).ToArray();
 
@@ -117,34 +119,47 @@ public sealed class PromptLibrary
     private static string DefaultId(PromptLibraryState state, PromptKind kind) =>
         state.Defaults.GetValueOrDefault(kind, PromptDefaults.DefaultId(kind));
 
-    internal SharedPrompt? ReplacementDefault(SharedPrompt prompt) => ReplacementDefault(_state, prompt);
+    internal sealed record DefaultReplacement(SharedPrompt Prompt, bool RestoreBuiltIn);
 
-    private static SharedPrompt? ReplacementDefault(PromptLibraryState state, SharedPrompt prompt)
+    internal IEnumerable<DefaultReplacement> GetReplacementDefaults(IReadOnlySet<string> ids) =>
+        GetReplacementDefaults(_state, ids);
+
+    private static IEnumerable<DefaultReplacement> GetReplacementDefaults(PromptLibraryState state, IReadOnlySet<string> ids)
     {
-        if (prompt.Id != DefaultId(state, prompt.Kind)) return null;
-        return state.Templates.FirstOrDefault(p => p.Kind == prompt.Kind && p.Id != prompt.Id)
-            ?? PromptDefaults.Templates.First(p => p.Kind == prompt.Kind && p.Id != prompt.Id);
+        foreach (var kind in Enum.GetValues<PromptKind>())
+        {
+            if (!ids.Contains(DefaultId(state, kind))) continue;
+            var remaining = state.Templates.FirstOrDefault(p => p.Kind == kind && !ids.Contains(p.Id));
+            var replacement = remaining ?? PromptDefaults.Templates.FirstOrDefault(p => p.Kind == kind && !ids.Contains(p.Id))
+                ?? PromptDefaults.Templates.First(p => p.Id == PromptDefaults.DefaultId(kind));
+            yield return new(replacement, remaining == null);
+        }
     }
 
-    internal void Delete(SharedPrompt prompt)
+    internal void Delete(SharedPrompt prompt) => Delete([prompt]);
+
+    internal void Delete(IReadOnlyList<SharedPrompt> selected)
     {
+        if (selected.Count == 0) return;
+        var ids = selected.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var kind = selected[0].Kind;
         Update(state =>
         {
-            var templates = state.Templates.RemoveAll(p => p.Id == prompt.Id);
+            var templates = state.Templates.RemoveAll(p => ids.Contains(p.Id));
             if (templates.Count == state.Templates.Count) return state;
             var defaults = state.Defaults;
-            if (ReplacementDefault(state, prompt) is { } replacement)
+            foreach (var (replacement, restoreBuiltIn) in GetReplacementDefaults(state, ids))
             {
-                defaults = defaults.SetItem(prompt.Kind, replacement.Id);
-                if (!templates.Contains(replacement)) templates = templates.Add(replacement);
+                defaults = defaults.SetItem(replacement.Kind, replacement.Id);
+                if (restoreBuiltIn) templates = templates.Add(replacement);
             }
             return state with
             {
                 Templates = templates,
                 Defaults = defaults,
-                Selections = state.Selections.RemoveRange(state.Selections.Where(pair => pair.Value == prompt.Id).Select(pair => pair.Key))
+                Selections = state.Selections.RemoveRange(state.Selections.Where(pair => ids.Contains(pair.Value)).Select(pair => pair.Key))
             };
-        }, prompt.Kind, null);
+        }, selected.All(p => p.Kind == kind) ? kind : null, null);
     }
 
     internal void Move(SharedPrompt prompt, int direction)

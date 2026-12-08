@@ -63,7 +63,7 @@ public partial class PromptLibraryPage
 
     private void UpdateActionsAndUsage()
     {
-        EditButton.IsEnabled = CopyButton.IsEnabled = DeleteButton.IsEnabled = Selected != null;
+        EditButton.IsEnabled = CopyButton.IsEnabled = Selected != null;
         var canReorder = string.IsNullOrWhiteSpace(SearchBox.Text);
         UpButton.IsEnabled = canReorder && TemplateList.SelectedIndex > 0;
         DownButton.IsEnabled = canReorder && TemplateList.SelectedIndex >= 0 && TemplateList.SelectedIndex + 1 < TemplateList.Items.Count;
@@ -98,21 +98,34 @@ public partial class PromptLibraryPage
         }
     }
 
-    private void Delete(object sender, RoutedEventArgs e)
+    private async void Delete(object sender, RoutedEventArgs e)
     {
-        if (Selected is not { } prompt) return;
-        var users = _services.GetPromptUsers(prompt.Id);
-        var message = string.Format(_i18n.GetTranslation("SharedPromptDelete"), prompt.Name);
-        if (_library.ReplacementDefault(prompt) is { } replacement)
+        var title = _i18n.GetTranslation("Delete");
+        var picker = new PromptSelectionDialog<SharedPrompt>(_library.GetTemplates(), selectAll: false, describeSelection: DescribeDeletion)
         {
-            var key = _library.GetTemplates(prompt.Kind).Count == 1 ? "SharedPromptRestoreDefault" : "SharedPromptNewDefault";
-            message += Environment.NewLine + string.Format(_i18n.GetTranslation(key), replacement.Name);
+            Title = title,
+            PrimaryButtonText = title,
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await picker.ShowAsync(Window.GetWindow(this)) == ContentDialogResult.Primary)
+            UpdateLibrary(() => _library.Delete(picker.SelectedTemplates));
+    }
+
+    private string DescribeDeletion(IReadOnlyList<SharedPrompt> selected)
+    {
+        if (selected.Count == 0) return string.Empty;
+        var ids = selected.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var details = new List<string>();
+        foreach (var (replacement, restoreBuiltIn) in _library.GetReplacementDefaults(ids))
+        {
+            var kind = _i18n.GetTranslation(replacement.Kind == PromptKind.Ocr ? "Ocr" : "Translate");
+            var key = restoreBuiltIn ? "SharedPromptRestoreDefault" : "SharedPromptNewDefault";
+            details.Add(string.Format(_i18n.GetTranslation(key), kind, replacement.Name));
         }
+        var users = _services.GetPromptUsers(ids);
         if (users.Length > 0)
-            message += Environment.NewLine + string.Format(_i18n.GetTranslation("SharedPromptRevert"), string.Join(" / ", users));
-        if (AppMessageBox.Show(message, _i18n.GetTranslation("Delete"), MessageBoxButton.OKCancel,
-            MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK)
-            UpdateLibrary(() => _library.Delete(prompt));
+            details.Add(string.Format(_i18n.GetTranslation("SharedPromptRevert"), string.Join(" / ", users)));
+        return string.Join(Environment.NewLine, details);
     }
 
     private void MoveUp(object sender, RoutedEventArgs e) => Move(-1);
@@ -126,7 +139,8 @@ public partial class PromptLibraryPage
     private async void Import(object sender, RoutedEventArgs e)
     {
         var owner = Window.GetWindow(this);
-        var dialog = new OpenFileDialog { Filter = "JSON (*.json)|*.json", Title = _i18n.GetTranslation("ImportFromFile") };
+        var title = _i18n.GetTranslation("PromptImport");
+        var dialog = new OpenFileDialog { Filter = "JSON (*.json)|*.json", Title = title };
         if (dialog.ShowDialog(owner) != true) return;
         try
         {
@@ -138,7 +152,7 @@ public partial class PromptLibraryPage
                 return;
             }
 
-            var picker = new PromptTransferDialog(templates) { Title = _i18n.GetTranslation("PromptImport") };
+            var picker = new PromptSelectionDialog<PromptLibrary.TransferTemplate>(templates) { Title = title };
             if (await picker.ShowAsync(owner) != ContentDialogResult.Primary) return;
             var added = _library.ImportTemplates(picker.SelectedTemplates);
             _snackbar.ShowSuccess(string.Format(_i18n.GetTranslation("PromptImportCount"), added));
@@ -153,7 +167,7 @@ public partial class PromptLibraryPage
     {
         var owner = Window.GetWindow(this);
         var title = _i18n.GetTranslation("PromptExport");
-        var picker = new PromptTransferDialog(_library.GetExportTemplates()) { Title = title };
+        var picker = new PromptSelectionDialog<PromptLibrary.TransferTemplate>(_library.GetExportTemplates()) { Title = title };
         if (await picker.ShowAsync(owner) != ContentDialogResult.Primary) return;
 
         var dialog = new SaveFileDialog
