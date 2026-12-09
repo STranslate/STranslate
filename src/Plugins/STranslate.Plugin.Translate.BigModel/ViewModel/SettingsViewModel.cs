@@ -147,7 +147,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 }
             };
 
-            var option = Main.CreateOptions(_settings.ApiKey, 60);
+            var option = Main.CreateOptions(_settings.ApiKey);
 
             await _context.HttpService.StreamPostAsync(url, content, (x) => { }, option);
 
