@@ -49,6 +49,9 @@
     <sys:String x:Key="General_DisableGlobalHotkeys">グローバルホットキーを無効化</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">全画面モードでホットキーを無視</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">「グローバルホットキーを無効化」より優先度が低く、主にゲーム等の場面で使用します。</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">よく使う言語</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">翻訳と OCR の言語リストに表示する言語を選びます。選択をすべて解除すると、すべての言語が表示されます。</sys:String>
+    <sys:String x:Key="SelectLanguages">言語を選択</sys:String>
     <sys:String x:Key="General_LanguageDetector">言語検出</sys:String>
     <sys:String x:Key="General_LocalDetector">ローカル認識における英数字の割合</sys:String>
     <sys:String x:Key="General_LocalDetectorDescription">「ローカル認識」において、英字が全文字数に占める割合の閾値を設定します。</sys:String>

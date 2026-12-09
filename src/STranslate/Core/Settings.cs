@@ -107,6 +107,8 @@ public partial class Settings : ObservableObject
     /// </summary>
     [ObservableProperty] public partial int AudioPlaybackWarmupMs { get; set; } = 0;
 
+    [ObservableProperty] public partial LangEnum[] FavoriteLanguages { get; set; } = [];
+
     [ObservableProperty] public partial LangEnum SourceLang { get; set; } = LangEnum.Auto;
 
     [ObservableProperty] public partial LangEnum TargetLang { get; set; } = LangEnum.Auto;

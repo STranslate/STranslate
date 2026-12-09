@@ -97,7 +97,7 @@
                     </ui:SettingsCard.HeaderIcon>
                     <ComboBox
                         DisplayMemberPath="Display"
-                        ItemsSource="{Binding DataProvider.LangEnums}"
+                        ItemsSource="{cnvt:LanguageOptions Settings.OcrWindowOcrLanguage}"
                         SelectedValue="{Binding Settings.OcrWindowOcrLanguage}"
                         SelectedValuePath="Value" />
                 </ui:SettingsCard>
@@ -126,7 +126,7 @@
                     </ui:SettingsCard.HeaderIcon>
                     <ComboBox
                         DisplayMemberPath="Display"
-                        ItemsSource="{Binding DataProvider.LangEnums}"
+                        ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateOcrLanguage}"
                         SelectedValue="{Binding Settings.ImageTranslateOcrLanguage}"
                         SelectedValuePath="Value" />
                 </ui:SettingsCard>
@@ -202,7 +202,7 @@
                         <ui:SettingsCard Description="{DynamicResource Standalone_ImTranDefaultSourceLanguageDescription}" Header="{DynamicResource Standalone_ImTranDefaultSourceLanguage}">
                             <ComboBox
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateSourceLangIfAuto}"
                                 SelectedValue="{Binding Settings.ImageTranslateSourceLangIfAuto}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>
@@ -210,7 +210,7 @@
                         <ui:SettingsCard Description="{DynamicResource Standalone_ImTranFirstLanguageDescription}" Header="{DynamicResource Standalone_ImTranFirstLanguage}">
                             <ComboBox
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateFirstLanguage}"
                                 SelectedValue="{Binding Settings.ImageTranslateFirstLanguage}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>
@@ -218,7 +218,7 @@
                         <ui:SettingsCard Description="{DynamicResource Standalone_ImTranSecondLanguageDescription}" Header="{DynamicResource Standalone_ImTranSecondLanguage}">
                             <ComboBox
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateSecondLanguage}"
                                 SelectedValue="{Binding Settings.ImageTranslateSecondLanguage}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>

@@ -46,6 +46,15 @@ public partial class GeneralViewModel : SearchViewModelBase
             : _i18n.GetTranslation("General_TextPreprocessingStatusDisabled");
 
     [RelayCommand]
+    private async Task EditFavoriteLanguagesAsync(FrameworkElement element)
+    {
+        if (Window.GetWindow(element) is not { } owner) return;
+        var dialog = new Controls.FavoriteLanguagesDialog(DataProvider.LangEnums, Settings.FavoriteLanguages);
+        if (await dialog.ShowAsync(owner) == iNKORE.UI.WPF.Modern.Controls.ContentDialogResult.Primary)
+            Settings.FavoriteLanguages = dialog.SelectedLanguages;
+    }
+
+    [RelayCommand]
     private async Task EditTextPreprocessingAsync(FrameworkElement element)
     {
         if (Window.GetWindow(element) is not { } owner) return;

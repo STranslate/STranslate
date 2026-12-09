@@ -52,6 +52,9 @@
     <sys:String x:Key="General_DisableGlobalHotkeys">غیرفعال‌ کردن کلیدهای میانبر سراسری</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">نادیده گرفتن میانبرها در حالت تمام‌صفحه</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">اولویت کمتری نسبت به "غیرفعال‌سازی کلیدهای میانبر سراسری" دارد و معمولاً برای بازی‌ها استفاده می‌شود.</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">زبان‌های پرکاربرد</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">زبان‌های فهرست ترجمه و OCR را انتخاب کنید. برای نمایش همهٔ زبان‌ها، همهٔ انتخاب‌ها را پاک کنید.</sys:String>
+    <sys:String x:Key="SelectLanguages">انتخاب زبان‌ها</sys:String>
     <sys:String x:Key="General_LanguageDetector">تشخیص‌دهنده زبان</sys:String>
     <sys:String x:Key="General_LocalDetector">نسبت کاراکترهای انگلیسی به چینی در تشخیص محلی</sys:String>
     <sys:String x:Key="General_LocalDetectorDescription">تنها برای "تشخیص محلی" جهت تعیین نسبت کاراکترهای انگلیسی به کل کاراکترها در متون دو زبانه کاربرد دارد.</sys:String>

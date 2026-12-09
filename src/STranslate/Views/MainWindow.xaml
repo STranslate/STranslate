@@ -139,7 +139,7 @@
                     PreparedRequests="{Binding PreparedRequests}"
                     CanSelectIdentifiedLanguage="{Binding CanSelectIdentifiedLanguage}"
                     IdentifiedLanguage="{Binding IdentifiedLanguage}"
-                    IdentifiedLanguageItemsSource="{Binding IdentifiedLanguageOptions}"
+                    IdentifiedLanguageItemsSource="{cnvt:LanguageOptions SelectedIdentifiedLanguage, IncludeAuto=False}"
                     IdentifiedLanguageState="{Binding CurrentIdentifiedLanguageState}"
                     IsIdentify="{Binding IsIdentifyProcessing}"
                     LanguageDetectorItemsSource="{Binding DataProvider.LanguageDetectors}"
@@ -172,7 +172,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         DisplayMemberPath="Display"
-                        ItemsSource="{Binding DataProvider.LangEnums}"
+                        ItemsSource="{cnvt:LanguageOptions Settings.SourceLang}"
                         SelectedValue="{Binding Settings.SourceLang}"
                         SelectedValuePath="Value" />
 
@@ -191,7 +191,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         DisplayMemberPath="Display"
-                        ItemsSource="{Binding DataProvider.LangEnums}"
+                        ItemsSource="{cnvt:LanguageOptions Settings.TargetLang}"
                         SelectedValue="{Binding Settings.TargetLang}"
                         SelectedValuePath="Value" />
 

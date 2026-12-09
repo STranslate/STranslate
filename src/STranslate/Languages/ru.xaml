@@ -52,6 +52,9 @@
     <sys:String x:Key="General_DisableGlobalHotkeys">Отключить глобальные горячие клавиши</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">Игнорировать горячие клавиши в полноэкранном режиме</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">Приоритет ниже, чем у настройки «Отключить глобальные горячие клавиши»; обычно нужно в играх.</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">Избранные языки</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">Выберите языки для списков перевода и OCR. Снимите все отметки, чтобы показать все языки.</sys:String>
+    <sys:String x:Key="SelectLanguages">Выбрать языки</sys:String>
     <sys:String x:Key="General_LanguageDetector">Определение языка</sys:String>
     <sys:String x:Key="General_LocalDetector">Доля английских символов для локального определения</sys:String>
     <sys:String x:Key="General_LocalDetectorDescription">Применяется только к режиму «Локальное определение»: доля английских символов от общего числа символов в китайско-английском тексте.</sys:String>

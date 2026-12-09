@@ -88,10 +88,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         MouseSelectionIconWindow mouseSelectionIconWindow)
     {
         DataProvider = dataProvider;
-        IdentifiedLanguageOptions = DataProvider.LangEnums
-            .Where(x => x.Value != LangEnum.Auto)
-            .Cast<DropdownDataGeneric<LangEnum>>()
-            .ToList();
         _logger = logger;
         _i18n = i18n;
         _audioPlayer = audioPlayer;
@@ -256,8 +252,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SelectIdentifiedLanguageCommand))]
     public partial bool CanSelectIdentifiedLanguage { get; set; } = false;
-
-    public IReadOnlyList<DropdownDataGeneric<LangEnum>> IdentifiedLanguageOptions { get; }
 
     private IdentifiedLanguageState _identifiedLanguageState = IdentifiedLanguageState.Empty;
 

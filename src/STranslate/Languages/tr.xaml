@@ -52,6 +52,9 @@
     <sys:String x:Key="General_DisableGlobalHotkeys">Genel Kısayolları Devre Dışı Bırak</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">Tam Ekran Modunda Kısayolları Yoksay</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">"Genel Kısayolları Devre Dışı Bırak"tan daha düşük önceliğe sahiptir, genellikle oyun senaryolarında kullanılır.</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">Sık kullanılan diller</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">Çeviri ve OCR listelerinde görünecek dilleri seçin. Tüm dilleri görmek için seçimleri temizleyin.</sys:String>
+    <sys:String x:Key="SelectLanguages">Dil seç</sys:String>
     <sys:String x:Key="General_LanguageDetector">Dil Algılayıcı</sys:String>
     <sys:String x:Key="General_LocalDetector">Yerel Algılama Çince-İngilizce Karakter Oranı</sys:String>
     <sys:String x:Key="General_LocalDetectorDescription">Yalnızca Çince-İngilizce metindeki İngilizce karakterlerin toplam karakterlere oranı için "Yerel Algılama" seçeneğine uygulanır.</sys:String>

@@ -52,6 +52,9 @@
     <sys:String x:Key="General_DisableGlobalHotkeys">禁用全局热键</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">全屏模式下忽略热键</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">优先级低于「禁用全局热键」一般用于游戏场景</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">常用语言</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">选择翻译和 OCR 下拉框显示的语种。清空勾选可显示全部语言。</sys:String>
+    <sys:String x:Key="SelectLanguages">选择语种</sys:String>
     <sys:String x:Key="General_LanguageDetector">语言检测器</sys:String>
     <sys:String x:Key="General_LocalDetector">本地识别中英字符比例</sys:String>
     <sys:String x:Key="General_LocalDetectorDescription">仅针对「本地识别」中英文情况下英文字符占总字符数的比例</sys:String>

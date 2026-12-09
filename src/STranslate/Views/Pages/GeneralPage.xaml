@@ -295,6 +295,18 @@
                     </ui:SettingsCard>
                 </control:CardGroup>
 
+                <ui:SettingsCard
+                    Description="{DynamicResource General_FavoriteLanguagesDescription}"
+                    Header="{DynamicResource General_FavoriteLanguages}">
+                    <ui:SettingsCard.HeaderIcon>
+                        <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Globe_20_Regular}" />
+                    </ui:SettingsCard.HeaderIcon>
+                    <Button
+                        Command="{Binding EditFavoriteLanguagesCommand}"
+                        CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
+                        Content="{DynamicResource SelectLanguages}" />
+                </ui:SettingsCard>
+
                 <ui:SettingsExpander Header="{DynamicResource General_LanguageDetector}">
                     <ui:SettingsExpander.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.SlideSearch_20_Regular}" />
@@ -325,7 +337,7 @@
                         <ui:SettingsCard Description="{DynamicResource General_DefaultSourceLanguageDescription}" Header="{DynamicResource General_DefaultSourceLanguage}">
                             <ComboBox
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.SourceLangIfAuto}"
                                 SelectedValue="{Binding Settings.SourceLangIfAuto}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>
@@ -333,7 +345,7 @@
                         <ui:SettingsCard Description="{DynamicResource General_FirstLanguageDescription}" Header="{DynamicResource General_FirstLanguage}">
                             <ComboBox
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.FirstLanguage}"
                                 SelectedValue="{Binding Settings.FirstLanguage}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>
@@ -341,7 +353,7 @@
                         <ui:SettingsCard Description="{DynamicResource General_SecondLanguageDescription}" Header="{DynamicResource General_SecondLanguage}">
                             <ComboBox
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.SecondLanguage}"
                                 SelectedValue="{Binding Settings.SecondLanguage}"
                                 SelectedValuePath="Value" />
                         </ui:SettingsCard>
@@ -394,7 +406,7 @@
                         </ui:SettingsCard.HeaderIcon>
                         <ComboBox
                             DisplayMemberPath="Display"
-                            ItemsSource="{Binding DataProvider.LangEnums}"
+                            ItemsSource="{cnvt:LanguageOptions Settings.ScreenshotOcrLanguage}"
                             SelectedValue="{Binding Settings.ScreenshotOcrLanguage}"
                             SelectedValuePath="Value" />
                     </ui:SettingsCard>

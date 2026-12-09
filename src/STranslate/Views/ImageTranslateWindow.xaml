@@ -444,7 +444,7 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateOcrLanguage}"
                                 SelectedValue="{Binding Settings.ImageTranslateOcrLanguage}"
                                 SelectedValuePath="Value" />
                         </ikw:SimpleStackPanel>
@@ -478,14 +478,14 @@
                             <ComboBox
                                 HorizontalContentAlignment="Center"
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateSourceLang}"
                                 SelectedValue="{Binding Settings.ImageTranslateSourceLang}"
                                 SelectedValuePath="Value" />
                             <TextBlock VerticalAlignment="Center" Text="&gt;&gt;" />
                             <ComboBox
                                 HorizontalContentAlignment="Center"
                                 DisplayMemberPath="Display"
-                                ItemsSource="{Binding DataProvider.LangEnums}"
+                                ItemsSource="{cnvt:LanguageOptions Settings.ImageTranslateTargetLang}"
                                 SelectedValue="{Binding Settings.ImageTranslateTargetLang}"
                                 SelectedValuePath="Value" />
                         </ikw:SimpleStackPanel>

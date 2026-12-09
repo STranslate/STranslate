@@ -52,6 +52,9 @@
     <sys:String x:Key="General_DisableGlobalHotkeys">Disable Global Hotkeys</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">Ignore Hotkeys in Fullscreen Mode</sys:String>
     <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">Lower priority than "Disable Global Hotkeys", usually used in gaming scenarios.</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">Favorite languages</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">Choose the languages shown in translation and OCR lists. Clear the selection to show all languages.</sys:String>
+    <sys:String x:Key="SelectLanguages">Select languages</sys:String>
     <sys:String x:Key="General_LanguageDetector">Language Detector</sys:String>
     <sys:String x:Key="General_LocalDetector">Local Detection Chinese-English Character Ratio</sys:String>
     <sys:String x:Key="General_LocalDetectorDescription">Only applies to "Local Detection" for the proportion of English characters to total characters in Chinese-English text.</sys:String>

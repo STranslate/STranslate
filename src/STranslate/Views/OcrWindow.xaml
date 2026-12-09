@@ -315,7 +315,7 @@
                             VerticalAlignment="Center"
                             HorizontalContentAlignment="Center"
                             DisplayMemberPath="Display"
-                            ItemsSource="{Binding DataProvider.LangEnums}"
+                            ItemsSource="{cnvt:LanguageOptions Settings.OcrWindowOcrLanguage}"
                             SelectedValue="{Binding Settings.OcrWindowOcrLanguage}"
                             SelectedValuePath="Value"
                             ToolBar.OverflowMode="AsNeeded" />
