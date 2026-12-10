@@ -35,6 +35,7 @@
 | 插件SDK开发 | [docs/plugin-sdk-development.md](docs/plugin-sdk-development.md) | SDK接口、插件生命周期、`plugin.json` 规范、官方实现范式 |
 | 社区插件开发 | [docs/community-plugin-development.md](docs/community-plugin-development.md) | 社区插件本地开发、断点调试、`.spkg` 打包导入、日志与排障 |
 | 国际化与语言贡献 | [docs/i18n-internationalization.md](docs/i18n-internationalization.md) | 多语言机制、新增语言 Checklist、资源字典/插件翻译规范 |
+| 内存优化计划 | [docs/memory-optimization-todo.md](docs/memory-optimization-todo.md) | 测量基线、分阶段 TODO、场景复测与验收标准 |
 
 ## 模块检索入口
 
@@ -52,3 +53,4 @@
 | 新增或改造插件 | [docs/plugin-sdk-development.md](docs/plugin-sdk-development.md) |
 | 社区插件本地开发/调试/打包导入 | [docs/community-plugin-development.md](docs/community-plugin-development.md) |
 | 新增界面语言/国际化改造 | [docs/i18n-internationalization.md](docs/i18n-internationalization.md) |
+| 排查常驻内存、操作峰值或推进内存优化 | [docs/memory-optimization-todo.md](docs/memory-optimization-todo.md) |
