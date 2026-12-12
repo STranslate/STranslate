@@ -5,9 +5,11 @@ using STranslate.Plugin;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Net.Http;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 
@@ -20,16 +22,31 @@ internal static class Program
     {
         try
         {
-            if (args is ["--inspect"])
+            if (args is ["--inspect"] or ["--inspect", _])
             {
                 // 旧包的依赖由 Costura 模块初始化器解析，须先于 Inspect 的 JIT 编译执行。
                 RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
-                return Inspect() ? 0 : 1;
+                return Inspect(args.ElementAtOrDefault(1)) ? 0 : 1;
             }
 
-            if (args.Length < 2)
+            if (args is ["--prepare", var directory])
+            {
+                BaselineSamples.Create(directory);
+                Console.WriteLine($"样本 SHA-256 {BaselineSamples.Verify(directory)}");
+                return 0;
+            }
+
+            if (args is ["--compare", var samples, var profile, var original, var previous, var candidate])
+            {
+                using var config = OpenSnapshot(profile);
+                return Compare(config, Path.GetFullPath(samples), original, previous, candidate) ? 0 : 1;
+            }
+
+            if (args.Length < 2 || args[0].StartsWith("--", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine("用法：MemoryBaseline <配置快照.zip 或 .zip.dpapi> <便携包.zip> [其他便携包.zip ...]");
+                Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
+                Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
                 return 2;
             }
 
@@ -60,7 +77,38 @@ internal static class Program
         return new ZipArchive(new MemoryStream(bytes, writable: false), ZipArchiveMode.Read);
     }
 
-    private static bool CheckPackage(ZipArchive snapshot, string package)
+    private static bool Compare(ZipArchive snapshot, string samples, params string[] versions)
+    {
+        var hash = BaselineSamples.Verify(samples);
+        Console.WriteLine($"样本 SHA-256 {hash}");
+        var paths = versions.Select(Path.GetFullPath).ToArray();
+        var packages = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var runs = packages.ToDictionary(p => p, _ => new List<Dictionary<string, double>>(), StringComparer.OrdinalIgnoreCase);
+        // 每轮轮换首个包。初次验收时原版和上次验收版可指向同一文件，共用三轮结果。
+        for (var round = 0; round < 3; round++)
+        {
+            for (var i = 0; i < packages.Length; i++)
+            {
+                var index = (round + i) % packages.Length;
+                var package = packages[index];
+                Console.WriteLine($"第 {round + 1} 轮，便携包 {index + 1}");
+                if (!CheckPackage(snapshot, package, samples, runs[package])) return false;
+            }
+        }
+
+        if (BaselineSamples.Verify(samples) != hash) throw new InvalidDataException();
+        Console.WriteLine("耗时 ms | 原版 | 上次验收 | 候选 | 候选减原版 | 候选减上次验收");
+        foreach (var metric in runs[paths[0]][0].Keys)
+        {
+            var stats = paths.Select(p => TimingSummary.From(runs[p].Select(run => run[metric]))).ToArray();
+            Console.WriteLine($"{metric} | {stats[0]} | {stats[1]} | {stats[2]} | " +
+                $"{stats[2].Median - stats[0].Median:F2} | {stats[2].Median - stats[1].Median:F2}");
+        }
+        return true;
+    }
+
+    private static bool CheckPackage(ZipArchive snapshot, string package,
+        string? samples = null, List<Dictionary<string, double>>? runs = null)
     {
         var root = Directory.CreateTempSubdirectory("STranslate-baseline-");
         try
@@ -87,9 +135,16 @@ internal static class Program
                 },
                 Environment = { ["TEMP"] = root.FullName, ["TMP"] = root.FullName }
             };
+            if (samples != null) start.ArgumentList.Add(samples);
             using var process = Process.Start(start)!;
             process.WaitForExit();
-            return process.ExitCode == 0;
+            if (process.ExitCode != 0) return false;
+            if (runs != null)
+            {
+                var json = File.ReadAllText(Path.Combine(current, "timings.json"));
+                runs.Add(JsonSerializer.Deserialize<Dictionary<string, double>>(json) ?? throw new InvalidDataException());
+            }
+            return true;
         }
         finally
         {
@@ -98,7 +153,7 @@ internal static class Program
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool Inspect()
+    private static bool Inspect(string? samples)
     {
         // 加载服务可能回写配置、清理失效项。禁止直接在漫游目录或现用便携目录中运行。
         var expected = Path.Combine(Path.GetTempPath(), "current", "PortableConfig");
@@ -117,15 +172,20 @@ internal static class Program
             .Concat(config.TtsSvcDatas).Concat(config.VocabularySvcDatas)
             .ToDictionary(s => s.SvcID, s => s.IsEnabled);
 
-        using var provider = new ServiceCollection()
+        var registrations = new ServiceCollection()
             .AddLogging()
             .AddSingleton(settings)
             .AddSingleton(config)
             .AddSingleton<PluginManager>()
             .AddSingleton<Internationalization>()
             .AddSingleton<PromptLibrary>()
-            .AddSingleton<ServiceManager>()
-            .BuildServiceProvider();
+            .AddSingleton<ServiceManager>();
+        if (samples != null)
+        {
+            registrations.AddSingleton<IHttpClientFactory>(new ReplayClientFactory(samples));
+            registrations.AddSingleton<IHttpService, HttpService>();
+        }
+        using var provider = registrations.BuildServiceProvider();
         Ioc.Default.ConfigureServices(provider);
         var plugins = provider.GetRequiredService<PluginManager>();
         plugins.LoadPlugins();
@@ -152,12 +212,18 @@ internal static class Program
         Console.WriteLine($"工具栏 {actions.Count}：{string.Join(", ", actions)}");
 
         // 对应内存优化清单 0.1。操作数相同但顺序或功能变化时，也需重新建立对照。
-        return build == "Release" && loaded.Length == 46 && builtIn == 21 && legacy &&
+        var passed = build == "Release" && loaded.Length == 46 && builtIn == 21 && legacy &&
             configured.Count == 49 && services.Count == 49 && matched == 49 &&
             translation.Length == 35 && enabled == 7 && actions.SequenceEqual([
                 MainHeaderActions.ClipboardMonitor, MainHeaderActions.AutoTranslate, MainHeaderActions.Ocr,
                 MainHeaderActions.ImageTranslate, MainHeaderActions.ScreenshotTranslate,
                 MainHeaderActions.ServiceSwitcher, MainHeaderActions.HistoryNavigation
             ]);
+        if (passed && samples != null)
+        {
+            var timings = SampleRun.Measure(samples, plugins);
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "timings.json"), JsonSerializer.Serialize(timings));
+        }
+        return passed;
     }
 }

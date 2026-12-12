@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\STranslate\STranslate.csproj" />
+    <InternalsVisibleTo Include="STranslate.Tests" />
   </ItemGroup>
 </Project>
