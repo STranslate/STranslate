@@ -45,6 +45,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _isAdjustingWindowPositionForContent;
 
     public TranslateService TranslateService { get; }
+    private readonly TranslationServiceViews _serviceViews;
+    public ReadOnlyObservableCollection<Service> ResultServices => _serviceViews.Results;
+    public ReadOnlyObservableCollection<Service> PinnedServices => _serviceViews.Pinned;
     public OcrService OcrService { get; }
     public TtsService TtsService { get; }
     public VocabularyService VocabularyService { get; }
@@ -95,6 +98,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _snackbar = snackbar;
         _notification = notification;
         TranslateService = translateService;
+        _serviceViews = new(translateService.Services);
         OcrService = ocrService;
         TtsService = ttsService;
         VocabularyService = vocabularyService;
@@ -3052,6 +3056,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             foreach (var service in _preparedRequestServices) service.PropertyChanged -= OnPreparedRequestServiceChanged;
             _preparedRequestServices.Clear();
             TranslateService.Services.CollectionChanged -= OnQuickServiceCollectionChanged;
+            _serviceViews.Dispose();
             OcrService.Services.CollectionChanged -= OnQuickServiceCollectionChanged;
             TtsService.Services.CollectionChanged -= OnQuickServiceCollectionChanged;
             VocabularyService.Services.CollectionChanged -= OnQuickServiceCollectionChanged;

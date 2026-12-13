@@ -22,7 +22,8 @@ internal static class Program
     {
         try
         {
-            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--layout", "portable" or "roaming" or "settings-ui" or "row-animations"] ||
+            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or
+                ["--layout", "portable" or "roaming" or "settings-ui" or "row-animations" or "service-views"] ||
                 args is ["--layout", var rowCase] && RowCase.All.Any(c => c.Name == rowCase))
             {
                 if (args[0] == "--scenario")
@@ -97,6 +98,12 @@ internal static class Program
                 return CheckPackage(config, animationPackage, layout: "row-animations") ? 0 : 1;
             }
 
+            if (args is ["--verify-service-views", var serviceSnapshot, var servicePackage])
+            {
+                using var config = OpenSnapshot(serviceSnapshot);
+                return CheckPackage(config, servicePackage, layout: "service-views") ? 0 : 1;
+            }
+
             if (args is ["--analyze", var report])
                 return TraceAnalysis.Analyze(report) ? 0 : 1;
 
@@ -121,6 +128,7 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings-ui <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-rows <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-row-animations <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-service-views <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
                 Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json>");

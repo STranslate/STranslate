@@ -195,7 +195,7 @@
                         SelectedValue="{Binding Settings.TargetLang}"
                         SelectedValuePath="Value" />
 
-                    <ItemsControl Grid.Column="3" ItemsSource="{Binding TranslateService.Services}">
+                    <ItemsControl Grid.Column="3" ItemsSource="{Binding PinnedServices}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal" />
@@ -209,13 +209,6 @@
                                     Command="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext.TemporaryTranslateCommand}"
                                     CommandParameter="{Binding}"
                                     ToolTip="{Binding DisplayName}">
-                                    <Button.Visibility>
-                                        <MultiBinding Converter="{cnvt:ServicePinnedVisibilityConverter}">
-                                            <Binding Path="IsEnabled" />
-                                            <Binding Path="Options.ExecMode" />
-                                            <Binding Path="Options.TemporaryDisplay" />
-                                        </MultiBinding>
-                                    </Button.Visibility>
                                     <Button.Resources>
                                         <s:BindingProxy x:Key="SvcProxy" Data="{Binding}" />
                                     </Button.Resources>
@@ -257,7 +250,7 @@
                     ExplainCommand="{Binding ExplainCommand}"
                     HasActivedVocabulary="{Binding VocabularyService.HasActivedVocabulary}"
                     InsertCommand="{Binding InsertCommand}"
-                    ItemsSource="{Binding TranslateService.Services}"
+                    ItemsSource="{Binding ResultServices}"
                     NavigateCommand="{Binding NavigateCommand}"
                     PlayAudioCancelCommand="{Binding PlayAudioCancelCommand}"
                     PlayAudioCommand="{Binding PlayAudioCommand}"

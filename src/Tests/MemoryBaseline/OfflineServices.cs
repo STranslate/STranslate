@@ -27,7 +27,12 @@ internal static class OfflineServices
             """{"Url":"https://replay.invalid/","ApiKey":"sample.offline"}""");
         var http = new HttpService(new ReplayClientFactory(samples), NullLogger<HttpService>.Instance, settings);
         stream.Plugin.Init(new ReplayContext(stream.MetaData, id, http));
-        foreach (var service in enabled.Where(s => s != stream))
+        UseLocalPlugins(enabled.Where(s => s != stream));
+    }
+
+    internal static void UseLocalPlugins(IEnumerable<Service> services)
+    {
+        foreach (var service in services)
         {
             service.Plugin = service.Plugin switch
             {

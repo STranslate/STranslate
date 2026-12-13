@@ -89,6 +89,12 @@
 6. `Settings.CopyAfterTranslationNotAutomatic` 为真时，手动执行完成立即复制结果；多个并发服务仍按完成顺序更新剪贴板。
 7. ESC / 关闭窗口 / 清空输入 / 新翻译入口会通过 `CancelAllOperations()` 取消所有已登记的手动单服务任务。
 
+### 主窗口服务分组
+
+[TranslationServiceViews](../STranslate/ViewModels/TranslationServiceViews.cs) 按 `TranslateService.Services` 的顺序维护两个只读集合。禁用服务不进入任一集合。已启用的钉住服务在 `TemporaryDisplay` 为假时进入 `PinnedServices`，其余已启用服务（含手动模式和词典）进入 `ResultServices`。
+
+点击钉住按钮执行临时翻译时，该服务从按钮区移入结果区。下一次整体翻译重置临时显示后，按钮恢复。启停、切换模式和排序只更新受影响的项。翻译调度和服务设置仍使用完整服务集合。
+
 ### 翻译前替换
 作用范围：主窗口自动/手动翻译和词典查询（包括截图、划词、剪贴板等汇入主窗口的取词入口）、替换翻译、图片翻译的各文本块。规则仅处理发送文本，保留输入原文；OCR 识别过程、回译、朗读、生词本保存及历史展示不执行规则。查看历史使用当时快照，从历史重新发起翻译则使用当前规则。设置卡片列出适用功能；规则弹窗顶部只显示一句摘要，完整范围移至开关旁的“适用范围”提示，悬停 100 ms 查看。
 

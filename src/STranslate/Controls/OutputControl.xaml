@@ -92,13 +92,6 @@
             HorizontalAlignment="Stretch"
             control:ExpanderAttach.HasResult="{Binding Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultSuccessErrorBoolConverter}}"
             Style="{StaticResource AnimatedExpanderCardStyle}">
-            <Expander.Visibility>
-                <MultiBinding Converter="{cnvt:ServiceVisibilityConverter}">
-                    <Binding Path="IsEnabled" />
-                    <Binding Path="Options.ExecMode" />
-                    <Binding Path="Options.TemporaryDisplay" />
-                </MultiBinding>
-            </Expander.Visibility>
             <i:Interaction.Triggers>
                 <i:EventTrigger EventName="Expanded">
                     <i:Interaction.Behaviors>
@@ -460,13 +453,6 @@
             HorizontalAlignment="Stretch"
             control:ExpanderAttach.HasResult="{Binding Plugin.TransResult.Text, Converter={cnvt:StringToBoolInverseConverter}}"
             Style="{StaticResource AnimatedExpanderCardStyle}">
-            <Expander.Visibility>
-                <MultiBinding Converter="{cnvt:ServiceVisibilityConverter}">
-                    <Binding Path="IsEnabled" />
-                    <Binding Path="Options.ExecMode" />
-                    <Binding Path="Options.TemporaryDisplay" />
-                </MultiBinding>
-            </Expander.Visibility>
             <i:Interaction.Triggers>
                 <i:EventTrigger EventName="Expanded">
                     <i:Interaction.Behaviors>

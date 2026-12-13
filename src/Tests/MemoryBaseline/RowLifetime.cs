@@ -1,5 +1,6 @@
 using STranslate.Controls;
 using STranslate.Plugin;
+using STranslate.Services;
 using STranslate.Views;
 using System.Diagnostics;
 using System.IO;
@@ -26,9 +27,10 @@ internal sealed partial class ScenarioRun
     private static async Task VerifyRowsAsync(MainWindow main, RowCase test)
     {
         var output = Descendants((DependencyObject)main.Content).OfType<OutputControl>().Single();
-        if (output.Items.Count != 35 || output.IsLoaded || main.IsVisible) throw new InvalidDataException();
-        if (test.Count == 7)
-            output.ItemsSource = output.Items.Cast<Service>().Where(s => s.IsEnabled).ToArray();
+        // 单独构造 2.3 的满负载和启用项对照，不能用主窗口正常筛选后的行数代替 35 行。
+        var services = Get<TranslateService>().Services;
+        if (services.Count != 35 || output.IsLoaded || main.IsVisible) throw new InvalidDataException();
+        output.ItemsSource = test.Count == 7 ? services.Where(s => s.IsEnabled).ToArray() : services;
         if (test.Shown)
         {
             main.Show();
