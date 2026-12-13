@@ -24,7 +24,7 @@ internal static class TraceAnalysis
 
     private static int PrintWindowRoots(ClrHeap heap, string scenario)
     {
-        if (scenario is "A" or "B") return 0;
+        if (scenario is "A" or "B" or "BOnline") return 0;
         var windows = heap.EnumerateObjects().Where(o => o.Type?.Name is "STranslate.Views.SettingsWindow"
             or "STranslate.Views.ImageTranslateCompactWindow" or "STranslate.Views.PinnedImageTranslateWindow")
             .Select(o => o.Address).ToHashSet();

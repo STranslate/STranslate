@@ -7,7 +7,7 @@
 
 ## 关键入口
 - `STranslate/App.xaml.cs`
-  - `Main()`：单实例判定、Velopack 回调、管理员模式启动判定。
+  - `Main(string[] args)` 负责 Velopack 回调、单实例判定与管理员模式启动判定。
   - `App()` 构造函数：读取三类设置并注册 DI。
   - `OnStartup()`：插件/服务/数据库初始化，必要时先显示首次向导，再创建主窗口并执行启动后延迟初始化。
   - `Register*Exception()`、`RegisterExitEvents()`、`Dispose()`：异常与退出收敛。
@@ -36,9 +36,10 @@
 
 ## 核心流程
 ### 从入口到结果：应用启动到主窗口可用
-1. `App.Main()` 先调用 `SingleInstance<App>.InitializeAsFirstInstance()`。
-2. 若是第二实例：通过命名管道通知首实例触发 `OnSecondAppStarted()` 并退出；首实例执行 `MainWindowViewModel.Show()`。
-3. 首实例继续执行 Velopack `OnAfterUpdateFastCallback`，把临时配置目录回迁到便携数据目录。
+1. `App.Main(string[] args)` 先识别 [Velopack 的安装、更新前、更新后及卸载回调](https://docs.velopack.io/integrating/hooks)。回调进程直接运行 Velopack 后退出，不争用单实例互斥量，也不唤起正在使用的窗口。`--veloapp-updated` 通过 `OnAfterUpdateFastCallback` 把临时配置回迁到便携目录。
+   - `RestorePortableConfig()` 只接受不存在或为空的目标目录。若已存在用户数据，原目录和临时配置都会保留。同卷直接移动目录，跨卷复制成功后才删除源目录。
+2. 普通启动先由 `SingleInstance<App>.InitializeAsFirstInstance()` 判定实例。第二实例通过命名管道通知首实例触发 `OnSecondAppStarted()` 并退出，首实例执行 `MainWindowViewModel.Show()`。
+3. 只有首实例继续执行 Velopack 的常规启动流程。
 4. 执行 `NeedAdmin()`：若启动模式要求提权，先清理单实例资源，再交给 `UACHelper` 重启进程后当前实例返回。
    - `UACHelper.Run(mode, waitPid: Environment.ProcessId, waitTimeoutSec: 6)` 会把当前进程 ID 传给 Host。
    - Host 启动前等待旧进程退出；超时后尝试 `taskkill /PID <pid> /T /F`，并输出 `handover ...` 报告。

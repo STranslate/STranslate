@@ -12,6 +12,26 @@ namespace STranslate.Tests;
 public class MemoryBaselineTests
 {
     [Fact]
+    public void OnlineAndReplayTranslationCannotShareMeasurements()
+    {
+        const int mib = 1024 * 1024;
+        Checkpoint[] points =
+        [
+            NaturalPoint("start", 1, 5 * mib),
+            NaturalPoint("show", 2, mib),
+            NaturalPoint("hidden", 3, 2 * mib),
+            NaturalPoint("idle60", 63, 3 * mib),
+            NaturalPoint("secondFrame", 64, 4 * mib)
+        ];
+        var intervals = points.Zip(points.Skip(1), (a, b) => Interval.Between(a, b, [])).ToArray();
+        var online = new ScenarioReport("natural", "BOnline", 1, "sample", "package", 1, 5, 1, points, intervals);
+        var runs = new[] { online, online with { Pid = 2 }, online with { Pid = 3 } };
+        Assert.Equal(2, ScenarioReport.Summarize(runs)["操作峰值 PrivateWS MiB"].Median);
+        runs[2] = runs[2] with { Scenario = "B" };
+        Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize(runs));
+    }
+
+    [Fact]
     public void SummaryRequiresCompleteRunsAndUsesMedianAndRange()
     {
         Assert.Equal(new TimingSummary(2, 3, 97), TimingSummary.From([97, 2, 3]));

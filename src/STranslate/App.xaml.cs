@@ -362,16 +362,21 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
     #region Main
 
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
-        // Start the application as a single instance
-        if (!SingleInstance<App>.InitializeAsFirstInstance())
+        // 安装器回调须在当前版本的进程处理，即使另一个版本已占用单实例互斥量。
+        // 普通启动仍先做单实例判定，避免第二实例尝试自动应用更新。
+        var isHook = IsVelopackHook(args);
+        if (!isHook && !SingleInstance<App>.InitializeAsFirstInstance())
             return;
 
         VelopackApp
             .Build()
             .OnAfterUpdateFastCallback(_ => TryGetPortableConfig())
             .Run();
+
+        if (isHook)
+            return;
 
         if (NeedAdmin())
         {
@@ -388,30 +393,29 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
         application.Run();
     }
 
+    internal static bool IsVelopackHook(string[] args) => args is
+        ["--veloapp-install" or "--veloapp-obsolete" or "--veloapp-updated" or "--veloapp-uninstall", ..];
+
     private static void TryGetPortableConfig()
     {
         try
         {
-            if (!Directory.Exists(DataLocation.TmpConfigDirectory))
-                return;
+            RestorePortableConfig(DataLocation.TmpConfigDirectory, DataLocation.PortableDataPath);
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"便携配置回迁失败，保留临时配置。{e.GetType().Name}");
+        }
+    }
 
-            FilesFolders.CopyAll(DataLocation.TmpConfigDirectory, DataLocation.PortableDataPath);
-        }
-        catch
-        {
-            Debug.WriteLine("Cannot move tmp config directory to portable data directory.");
-        }
-        finally
-        {
-            try
-            {
-                Directory.Delete(DataLocation.TmpConfigDirectory, true);
-            }
-            catch
-            {
-                Debug.WriteLine("Cannot delete tmp config directory.");
-            }
-        }
+    internal static void RestorePortableConfig(string source, string target)
+    {
+        if (!Directory.Exists(source)) return;
+
+        // 仅允许移除空的便携标记目录。已有配置时保留两份数据，不在安装回调中弹窗。
+        if (Directory.Exists(target)) Directory.Delete(target);
+        // 同卷直接重命名，跨卷复制完成后再删除临时目录。
+        Helper.MoveDirectory(source, target);
     }
 
     private static bool NeedAdmin()

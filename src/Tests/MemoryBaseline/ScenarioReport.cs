@@ -15,7 +15,7 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
     public static void CheckArguments(string mode, string scenario)
     {
         if (mode is not ("natural" or "diagnostic" or "trace") ||
-            scenario is not ("A" or "B" or "C" or "D" or "E1080" or "E4K"))
+            scenario is not ("A" or "B" or "BOnline" or "C" or "D" or "E1080" or "E4K"))
             throw new ArgumentException();
     }
 
@@ -52,7 +52,7 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
     private Dictionary<string, double> Metrics()
     {
         var values = new Dictionary<string, double>();
-        var start = Scenario switch { "A" => "start", "B" => "show", _ => "tray" };
+        var start = Scenario switch { "A" => "start", "B" or "BOnline" => "show", _ => "tray" };
         var first = Array.FindIndex(Points, p => p.Name == start);
         var last = Array.FindIndex(Points, p => p.Name == "idle60") - 1;
         if (first < 0 || first >= last) throw new InvalidDataException();

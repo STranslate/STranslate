@@ -68,7 +68,8 @@ try {
 
 # 执行 vpk 打包
 Log "执行 vpk 打包..." "Cyan"
-vpk pack -u STranslate -v $CleanVersion -p $SourcePath -o $OutputPath -i $IconPath
+# 与 STranslate.csproj 的 RuntimeIdentifier 一致，避免安装器使用默认的 x86 引导程序。
+vpk pack -r win-x64 -u STranslate -v $CleanVersion -p $SourcePath -o $OutputPath -i $IconPath
 
 if ($LASTEXITCODE -ne 0) {
     Log "错误: vpk 打包失败" "Red"

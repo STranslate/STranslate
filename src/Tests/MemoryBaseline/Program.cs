@@ -22,18 +22,24 @@ internal static class Program
     {
         try
         {
-            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _])
+            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--layout", "portable" or "roaming"])
             {
                 if (args[0] == "--scenario")
                 {
                     ScenarioReport.CheckArguments(args[1], args[2]);
                     if (args[1] == "trace" && Console.ReadLine() != "start") return 1;
-                    Assembly.SetEntryAssembly(typeof(Constant).Assembly);
                 }
+                if (args[0] != "--inspect") Assembly.SetEntryAssembly(typeof(Constant).Assembly);
                 // 旧包的依赖由 Costura 模块初始化器解析，须先于 Inspect 的 JIT 编译执行。
                 RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
+                if (args[0] == "--layout")
+                    return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], "")) ? 0 : 1;
                 if (args[0] == "--scenario")
-                    return ScenarioRun.Execute(args[1], args[2], args[3]) ? 0 : 1;
+                {
+                    bool Run() => ScenarioRun.Execute(args[1], args[2], args[3]);
+                    var success = args[2] == "BOnline" ? TestDesktop.Run(Run) : Run();
+                    return success ? 0 : 1;
+                }
                 return Inspect(args.ElementAtOrDefault(1)) ? 0 : 1;
             }
 
@@ -68,12 +74,28 @@ internal static class Program
             if (args is ["--analyze", var report])
                 return TraceAnalysis.Analyze(report) ? 0 : 1;
 
+            if (args is ["--verify-layout", var backup, _, ..])
+            {
+                using var config = OpenSnapshot(backup);
+                for (var i = 2; i < args.Length; i++)
+                {
+                    foreach (var layout in new[] { "portable", "roaming" })
+                    {
+                        Console.WriteLine($"发布包 {i - 1} / {layout}");
+                        if (!CheckPackage(config, args[i], layout: layout)) return 1;
+                    }
+                }
+                return 0;
+            }
+
             if (args.Length < 2 || args[0].StartsWith("--", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine("用法：MemoryBaseline <配置快照.zip 或 .zip.dpapi> <便携包.zip> [其他便携包.zip ...]");
+                Console.Error.WriteLine("      MemoryBaseline --verify-layout <配置快照> <便携包.zip> [其他便携包.zip ...]");
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
-                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json>");
+                Console.Error.WriteLine("      BOnline 在独立桌面测试唤起，向内置翻译服务发送固定样本。B 仍为离线回放。");
                 Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、样本和便携包的至少三份报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
                 return 2;
@@ -137,7 +159,8 @@ internal static class Program
     }
 
     private static bool CheckPackage(ZipArchive snapshot, string package,
-        string? samples = null, List<Dictionary<string, double>>? runs = null, ProcessCapture? capture = null)
+        string? samples = null, List<Dictionary<string, double>>? runs = null, ProcessCapture? capture = null,
+        string? layout = null)
     {
         var root = Directory.CreateTempSubdirectory("STranslate-baseline-");
         try
@@ -151,7 +174,11 @@ internal static class Program
                 return false;
             }
 
-            snapshot.ExtractToDirectory(portable);
+            var profile = Path.Combine(root.FullName, "profile");
+            var roaming = Path.Combine(profile, "AppData", "Roaming");
+            if (layout == "roaming")
+                Directory.Delete(portable); // 仅移除刚解压并确认过的空目录。
+            snapshot.ExtractToDirectory(layout == "roaming" ? Path.Combine(roaming, "STranslate") : portable);
             // 只复制检查程序。宿主、依赖清单和运行时配置均取自本轮发布包。
             File.Copy(typeof(Program).Assembly.Location, Path.Combine(current, "MemoryBaseline.dll"));
             var start = new ProcessStartInfo("dotnet")
@@ -165,10 +192,27 @@ internal static class Program
                 Environment = { ["TEMP"] = root.FullName, ["TMP"] = root.FullName }
             };
             if (capture != null) return capture.Run(start, samples!, package);
-            start.ArgumentList.Add("--inspect");
+            if (layout != null)
+            {
+                // Windows 仅返回实际存在的特殊文件夹，应用启动时会检查启动项目录。
+                Directory.CreateDirectory(Path.Combine(roaming, "Microsoft", "Windows", "Start Menu", "Programs", "Startup"));
+                Directory.CreateDirectory(Path.Combine(profile, "Desktop"));
+                start.Environment["USERPROFILE"] = profile;
+                start.Environment["APPDATA"] = roaming;
+                start.Environment["LOCALAPPDATA"] = Directory.CreateDirectory(Path.Combine(profile, "AppData", "Local")).FullName;
+                start.Environment["Logging__Console__LogLevel__Default"] = "None";
+                start.ArgumentList.Add("--layout");
+                start.ArgumentList.Add(layout);
+            }
+            else start.ArgumentList.Add("--inspect");
             if (samples != null) start.ArgumentList.Add(samples);
             using var process = Process.Start(start)!;
-            process.WaitForExit();
+            if (!process.WaitForExit(layout == null ? Timeout.Infinite : 60_000))
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit();
+                throw new TimeoutException();
+            }
             if (process.ExitCode != 0) return false;
             if (runs != null)
             {
@@ -183,11 +227,15 @@ internal static class Program
         }
     }
 
-    internal static void CheckIsolation()
+    internal static void CheckIsolation(bool roaming = false)
     {
-        // 加载服务可能回写配置、清理失效项。禁止直接在漫游目录或现用便携目录中运行。
-        var expected = Path.Combine(Path.GetTempPath(), "current", "PortableConfig");
-        if (!DataLocation.PortableDataLocationInUse() ||
+        // 加载服务可能回写配置、清理失效项。若系统未采用临时用户目录，在读写前终止。
+        var root = Path.GetTempPath();
+        var current = Path.Combine(root, "current");
+        var expected = roaming ? Path.Combine(root, "profile", "AppData", "Roaming", "STranslate")
+            : Path.Combine(current, "PortableConfig");
+        if (!string.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), current, StringComparison.OrdinalIgnoreCase) ||
+            DataLocation.PortableDataLocationInUse() == roaming ||
             !string.Equals(DataLocation.DataDirectory(), expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException();
     }

@@ -39,7 +39,7 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
 
     public static bool Execute(string mode, string scenario, string samples)
     {
-        Program.CheckIsolation();
+        Program.CheckIsolation(mode == "layout" && scenario == "roaming");
         var run = new ScenarioRun(mode, scenario, samples);
         try
         {
@@ -73,8 +73,11 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
             }).Task.Unwrap();
             Dispatcher.PushFrame(frame);
             task.GetAwaiter().GetResult();
-            File.WriteAllText("points.tmp", JsonSerializer.Serialize(run._points));
-            File.Move("points.tmp", "points.json");
+            if (mode != "layout")
+            {
+                File.WriteAllText("points.tmp", JsonSerializer.Serialize(run._points));
+                File.Move("points.tmp", "points.json");
+            }
             var finished = mode != "trace" || Console.ReadLine() == "done";
             ((MainWindow)app.MainWindow).Dispose();
             return finished;
@@ -109,6 +112,7 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
 
     private void Mark(string name)
     {
+        if (mode == "layout") return;
         int? live = _closed.Count == 0 ? null : _closed.Count(w => w.IsAlive);
         if (mode == "natural")
         {
@@ -133,6 +137,15 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         _ = Get<PinnedWindowController>();
         if (scenario == "B")
             OfflineServices.PrepareTranslation(Get<TranslateService>(), settings, samples);
+        if (scenario == "BOnline")
+        {
+            settings.AutoTranslate = false;
+            settings.CopyAfterTranslation = CopyAfterTranslation.NoAction;
+            settings.CopyAfterTranslationNotAutomatic = false;
+            settings.TextPreprocessing = new();
+            settings.SourceLang = LangEnum.English;
+            settings.TargetLang = LangEnum.ChineseSimplified;
+        }
         if (scenario is "E1080" or "E4K")
             OfflineServices.PrepareImageTranslation(Get<TranslateService>(), Get<OcrService>(), settings, Mark);
         var main = new MainWindow { Title = Constant.AppName };
@@ -144,10 +157,16 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         if (main.IsVisible || main.FindName("PART_NotifyIcon") is not FrameworkElement { Visibility: Visibility.Visible })
             throw new InvalidOperationException();
         Mark("tray");
+        if (mode == "layout")
+        {
+            await VerifyLayoutAsync(main, settings);
+            return;
+        }
         switch (scenario)
         {
             case "A": break;
             case "B":
+            case "BOnline":
                 await TranslateAsync(main);
                 break;
             case "C":
@@ -178,9 +197,9 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
             await Task.Delay(1);
         await Idle();
         Mark("idle60");
-        if (scenario == "B")
+        if (scenario is "B" or "BOnline")
         {
-            await ShowAsync(main);
+            await ShowMainAsync(main);
             Mark("secondFrame");
         }
         if (mode != "natural")
@@ -193,6 +212,9 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
     }
 
     private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+    private Task ShowMainAsync(MainWindow main) =>
+        scenario == "BOnline" ? TestDesktop.ToggleAsync(main, Get<HotkeySettings>().OpenWindowHotkey.Key) : ShowAsync(main);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
@@ -228,8 +250,12 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
     private async Task TranslateAsync(MainWindow main)
     {
         var vm = Get<MainWindowViewModel>();
-        var results = vm.TranslateService.Services.Where(s => s.IsEnabled)
-            .Select(s => s.Plugin).OfType<ITranslatePlugin>().Select(p => p.TransResult).ToArray();
+        // 联网验收只临时调用免密钥的内置翻译，保留原有七个启用服务，不触发用户的付费服务。
+        var live = scenario == "BOnline" ? vm.TranslateService.Services.First(s => s.MetaData is
+            { IsPrePlugin: true, AssemblyName: "STranslate.Plugin.Translate.ICibaTranslateBuiltIn" }) : null;
+        TranslateResult[] results = live != null ? [((ITranslatePlugin)live.Plugin).TransResult] :
+            vm.TranslateService.Services.Where(s => s.IsEnabled)
+                .Select(s => s.Plugin).OfType<ITranslatePlugin>().Select(p => p.TransResult).ToArray();
         var first = 0;
         void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
         {
@@ -241,15 +267,23 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         var input = File.ReadAllText(Path.Combine(samples, BaselineSamples.Source));
         if (input != BaselineSamples.Input) throw new InvalidDataException();
         Mark("show");
-        await ShowAsync(main);
+        await ShowMainAsync(main);
         Mark("firstFrame");
         vm.InputText = input;
-        await vm.TranslateCommand.ExecuteAsync(null);
+        if (live == null)
+            await vm.TranslateCommand.ExecuteAsync(null);
+        else
+        {
+            live.Options!.TemporaryDisplay = true;
+            await vm.SingleTranslateCommand.ExecuteAsync(live);
+        }
         await Idle();
         Mark("translated");
         foreach (var result in results) result.PropertyChanged -= OnChanged;
         if (first == 0 || results.Any(t => !t.IsSuccess || t.Text.Length == 0) ||
-            !results.Any(t => t.Text == BaselineSamples.Reply)) throw new InvalidDataException();
+            (live == null ? !results.Any(t => t.Text == BaselineSamples.Reply) :
+                !results[0].Text.Any(c => c is >= '\u4e00' and <= '\u9fff')))
+            throw new InvalidDataException();
         vm.Hide();
         await Idle();
         Mark("hidden");
@@ -290,6 +324,40 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         _closed.Add(new WeakReference(source));
     }
 
+    private static async Task VerifyLayoutAsync(MainWindow main, Settings settings)
+    {
+        main.Show();
+        await Idle();
+        var window = new SettingsWindow();
+        window.Show();
+        await Idle();
+        var legacy = Get<ServiceManager>().AllServices.First(s => s.MetaData is
+            { IsPrePlugin: false, AssemblyName: "STranslate.Plugin.Translate.GoogleWebsite", Version: "1.0.0" });
+        await CheckSettingsPageAsync(window, "TranslatePage", legacy);
+        var original = settings.ColorScheme;
+        foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark, ElementTheme.Light })
+        {
+            settings.ColorScheme = theme;
+            await Idle();
+            if (ThemeManager.GetActualTheme(main) != theme || ThemeManager.GetActualTheme(window) != theme)
+                throw new InvalidDataException();
+        }
+        settings.ColorScheme = original;
+        window.Close();
+        main.Hide();
+        await Idle();
+        Console.WriteLine("旧社区插件设置页及主窗口、设置窗口的浅色和深色主题通过。");
+    }
+
+    private static async Task CheckSettingsPageAsync(SettingsWindow window, string page, Service selected)
+    {
+        window.Navigate(page, selectedService: selected);
+        await Idle();
+        if (Page(window) is not IServiceSelectionViewModel vm || vm.SelectedItem != selected ||
+            vm.GetType().GetProperty("SettingUI")!.GetValue(vm) is not Control)
+            throw new InvalidDataException();
+    }
+
     private async Task SettingsAsync()
     {
         var window = new SettingsWindow();
@@ -300,11 +368,7 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         foreach (var name in new[] { "Ocr.OpenAI", "Ocr.Baidu", "Translate.OpenAI", "Translate.BigModel", "Translate.DeepL" })
         {
             var selected = ordered.First(s => s.MetaData.AssemblyName == $"STranslate.Plugin.{name}");
-            window.Navigate(name.StartsWith("Ocr.") ? "OcrPage" : "TranslatePage", selectedService: selected);
-            await Idle();
-            if (Page(window) is not IServiceSelectionViewModel vm || vm.SelectedItem != selected ||
-                vm.GetType().GetProperty("SettingUI")!.GetValue(vm) is not Control)
-                throw new InvalidDataException();
+            await CheckSettingsPageAsync(window, name.StartsWith("Ocr.") ? "OcrPage" : "TranslatePage", selected);
         }
         window.Close();
         _closed.Add(new WeakReference(window));
