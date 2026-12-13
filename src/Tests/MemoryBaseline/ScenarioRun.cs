@@ -154,7 +154,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         app.MainWindow = main;
         new WindowInteropHelper(main).EnsureHandle();
         settings.LazyInitialize();
-        typeof(MainWindow).GetMethod("PrepareHiddenLayout", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(main, null);
+        PrepareHiddenLayout(main);
         await Idle();
         if (main.IsVisible || main.FindName("PART_NotifyIcon") is not FrameworkElement { Visibility: Visibility.Visible })
             throw new InvalidOperationException();
@@ -162,6 +162,9 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         if (mode == "layout")
         {
             if (scenario == "settings-ui") await VerifySettingsUiAsync();
+            else if (scenario == "row-animations") await VerifyRowAnimationsAsync(main);
+            else if (RowCase.All.FirstOrDefault(c => c.Name == scenario) is { } test)
+                await VerifyRowsAsync(main, test);
             else await VerifyLayoutAsync(main, settings);
             return;
         }
@@ -215,6 +218,9 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     }
 
     private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+    private static void PrepareHiddenLayout(MainWindow main) =>
+        typeof(MainWindow).GetMethod("PrepareHiddenLayout", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(main, null);
 
     private Task ShowMainAsync(MainWindow main) =>
         scenario == "BOnline" ? TestDesktop.ToggleAsync(main, Get<HotkeySettings>().OpenWindowHotkey.Key) : ShowAsync(main);

@@ -7,8 +7,7 @@
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
     xmlns:plugin="clr-namespace:STranslate.Plugin;assembly=STranslate.Plugin"
     xmlns:s="https://github.com/zggsong/2022/xaml"
-    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
-    xmlns:xf="clr-namespace:XamlFlair;assembly=XamlFlair.WPF">
+    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern">
     <Style
         x:Key="QuickSettingsButtonStyle"
         BasedOn="{StaticResource {x:Type Button}}"
@@ -696,10 +695,7 @@
                                 Margin="6,2"
                                 Orientation="Horizontal"
                                 Spacing="4"
-                                xf:Animations.Primary="{xf:Animate BasedOn={StaticResource ScaleVertically},
-                                                                   Event=Visibility,
-                                                                   Duration=300,
-                                                                   TransformOn=Layout}">
+                                control:ResultAnimation.Trigger="Visibility">
                                 <ikw:SimpleStackPanel.Style>
                                     <Style TargetType="ikw:SimpleStackPanel">
                                         <Style.Triggers>
@@ -781,10 +777,7 @@
                         </Grid>
                         <ikw:SimpleStackPanel
                             x:Name="PART_TransBackPanel"
-                            xf:Animations.Primary="{xf:Animate BasedOn={StaticResource ScaleVertically},
-                                                               Event=Visibility,
-                                                               Duration=300,
-                                                               TransformOn=Layout}"
+                            control:ResultAnimation.Trigger="Visibility"
                             Spacing="3"
                             Visibility="{Binding Plugin.TransBackResult.Text, Converter={cnvt:EqualToVisibilityInverseConverter}}">
                             <Separator Background="{StaticResource {x:Static ui:ThemeKeys.ContentDialogSeparatorBorderBrushKey}}" />
@@ -823,10 +816,7 @@
                                     Margin="6,2"
                                     Orientation="Horizontal"
                                     Spacing="4"
-                                    xf:Animations.Primary="{xf:Animate BasedOn={StaticResource ScaleVertically},
-                                                                       Event=Visibility,
-                                                                       Duration=300,
-                                                                       TransformOn=Layout}">
+                                    control:ResultAnimation.Trigger="Visibility">
                                     <ikw:SimpleStackPanel.Style>
                                         <Style TargetType="ikw:SimpleStackPanel">
                                             <Style.Triggers>
