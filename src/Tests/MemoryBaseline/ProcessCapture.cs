@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MemoryBaseline;
 
@@ -39,7 +40,9 @@ internal readonly record struct MemorySample(long Timestamp, long WorkingSet, lo
 }
 
 internal sealed record Checkpoint(string Name, long Timestamp, MemorySample? Memory,
-    long? GcCommitted, long? Allocated, int? LiveWindows);
+    long? GcCommitted, long? Allocated, int? LiveWindows,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    SettingsSnapshot? Settings = null);
 
 internal sealed record Interval(string Name, double Milliseconds, int SampleCount, long? PeakWorkingSet,
     long? PeakPrivateWorkingSet, long? PeakPrivateBytes, long? AllocatedBytes)

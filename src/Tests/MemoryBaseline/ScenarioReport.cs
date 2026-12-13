@@ -14,8 +14,9 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
 
     public static void CheckArguments(string mode, string scenario)
     {
-        if (mode is not ("natural" or "diagnostic" or "trace") ||
-            scenario is not ("A" or "B" or "BOnline" or "C" or "D" or "E1080" or "E4K"))
+        var supported = scenario is "A" or "B" or "BOnline" or "C" or "D" or "E1080" or "E4K" ||
+            mode != "natural" && SettingsLifetime.IsSettings(scenario);
+        if (mode is not ("natural" or "diagnostic" or "trace") || !supported)
             throw new ArgumentException();
     }
 
@@ -33,6 +34,28 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         var boundary = Array.FindIndex(Points, p => p.Name == "idle60");
         if (boundary < 1 || Points[boundary].Timestamp - Points[boundary - 1].Timestamp < 60 * ClockFrequency)
             throw new InvalidDataException();
+
+        // 旧版 C 报告仅有窗口计数，仍可单独汇总，但不能用于新的回收验收。
+        if (Points.Any(p => p.Settings != null) || (Scenario != "C" && SettingsLifetime.IsSettings(Scenario)))
+            ValidateSettings(boundary);
+    }
+
+    private void ValidateSettings(int boundary)
+    {
+        var first = boundary - SettingsLifetime.Rounds;
+        if (Mode == "natural" || !SettingsLifetime.IsSettings(Scenario) || first < 1 ||
+            Points[first - 1].Name != "tray" || Points.Take(first).Any(p => p.Settings != null) ||
+            Points.Length != boundary + 2 || Points[^1].Name != "afterGc")
+            throw new InvalidDataException();
+        for (var i = first; i < Points.Length; i++)
+        {
+            var round = Math.Min(i - first + 1, SettingsLifetime.Rounds);
+            var point = Points[i];
+            if ((i < boundary && point.Name != $"settings{round}") ||
+                point.LiveWindows is null or < 0 || point.LiveWindows > round || point.Settings == null)
+                throw new InvalidDataException();
+            point.Settings.Validate(Scenario, round);
+        }
     }
 
     public static Dictionary<string, TimingSummary> Summarize(ScenarioReport[] runs)
@@ -42,7 +65,8 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         foreach (var run in runs) run.Validate();
         if (runs.Select(r => (r.Pid, r.Points[0].Timestamp)).Distinct().Count() != runs.Length ||
             runs.Select(r => (r.Mode, r.Scenario, r.PackageHash, r.SampleHash)).Distinct().Count() != 1 ||
-            runs.Any(r => !r.Points.Select(p => p.Name).SequenceEqual(runs[0].Points.Select(p => p.Name))))
+            runs.Any(r => !r.Points.Select(p => (p.Name, p.Settings != null))
+                .SequenceEqual(runs[0].Points.Select(p => (p.Name, p.Settings != null)))))
             throw new InvalidDataException();
 
         var values = runs.Select(r => r.Metrics()).ToArray();
@@ -87,6 +111,19 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
                 values[$"{point.Name} 累计分配 MiB"] = point.Allocated!.Value / MiB;
             }
             if (point.LiveWindows is { } live) values[$"{point.Name} 已关闭但仍存活的窗口"] = live;
+            if (point.Settings is { } settings)
+            {
+                values[$"{point.Name} 存活页面"] = settings.LivePages;
+                values[$"{point.Name} 存活作用域"] = settings.LiveScopes;
+                values[$"{point.Name} 存活设置控件"] = settings.LiveControls;
+                if (point.Name == "afterGc")
+                {
+                    values["累计设置页面"] = settings.Pages;
+                    values["累计设置控件"] = settings.Controls;
+                    values["自动化树遍历次数"] = settings.Walks;
+                    values["累计访问自动化节点"] = settings.VisitedPeers;
+                }
+            }
         }
         foreach (var interval in Intervals)
         {

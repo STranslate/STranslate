@@ -12,6 +12,76 @@ namespace STranslate.Tests;
 public class MemoryBaselineTests
 {
     [Fact]
+    public void SettingsAcceptanceChecksEveryObjectKindInEveryRun()
+    {
+        var reports = SettingsReports();
+        Assert.True(SettingsLifetime.Verify(reports, TextWriter.Null));
+        var points = reports[^1].Points;
+        var last = points[^1];
+        var counts = last.Settings!;
+        // 每次仅让三份报告中的最后一份残留一个对象，中位数仍为零。
+        foreach (var retained in new[]
+        {
+            last with { LiveWindows = 1 },
+            last with { Settings = counts with { LivePages = 1 } },
+            last with { Settings = counts with { LiveScopes = 1 } },
+            last with { Settings = counts with { LiveControls = 1 } }
+        })
+        {
+            points[^1] = retained;
+            Assert.False(SettingsLifetime.Verify(reports, TextWriter.Null));
+        }
+    }
+
+    [Fact]
+    public void SettingsAcceptanceRejectsIncompleteOrIncomparableMeasurements()
+    {
+        var reports = SettingsReports();
+        Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", "CPeers"));
+        Assert.Throws<InvalidDataException>(() => SettingsLifetime.Verify(reports[..^1], TextWriter.Null));
+        Assert.Throws<InvalidDataException>(() => SettingsLifetime.Verify([.. reports, reports[0]], TextWriter.Null));
+        var other = reports[^1] with { PackageHash = "other" };
+        Assert.Throws<InvalidDataException>(() => SettingsLifetime.Verify([.. reports[..^1], other], TextWriter.Null));
+        var points = reports[^1].Points;
+        var first = points[2];
+        points[2] = first with { Settings = first.Settings! with { Walks = 0, VisitedPeers = 0 } };
+        Assert.Throws<InvalidDataException>(() => SettingsLifetime.Verify(reports, TextWriter.Null));
+        points[2] = first with { Settings = null };
+        Assert.Throws<InvalidDataException>(() => SettingsLifetime.Verify(reports, TextWriter.Null));
+    }
+
+    private static ScenarioReport[] SettingsReports()
+    {
+        var reports = new List<ScenarioReport>();
+        foreach (var scenario in new[] { "COcr", "COcrPeers", "C", "CPeers" })
+        {
+            var single = scenario.StartsWith("COcr", StringComparison.Ordinal);
+            for (var run = 0; run < 3; run++)
+            {
+                var points = new List<Checkpoint>
+                {
+                    new("start", 1, null, 1, 1, null),
+                    new("tray", 2, null, 1, 2, null)
+                };
+                for (var round = 1; round <= 20; round++)
+                {
+                    var selections = round * (single ? 1 : 5);
+                    var walks = scenario.EndsWith("Peers", StringComparison.Ordinal) ? selections : 0;
+                    var counts = new SettingsSnapshot(round, selections, walks, walks * 3,
+                        round * (single ? 1 : 2), selections, 1, 1, 1);
+                    points.Add(new($"settings{round}", round + 2, null, 1, round + 2, 1, counts));
+                }
+                points.Add(points[^1] with { Name = "idle60", Timestamp = 82 });
+                var collected = points[^1].Settings! with { LivePages = 0, LiveScopes = 0, LiveControls = 0 };
+                points.Add(points[^1] with { Name = "afterGc", Timestamp = 83, LiveWindows = 0, Settings = collected });
+                var intervals = points.Zip(points.Skip(1), (a, b) => Interval.Between(a, b, [])).ToArray();
+                reports.Add(new("diagnostic", scenario, reports.Count + 1, "sample", "package", 1, 0, 1, [.. points], intervals));
+            }
+        }
+        return [.. reports];
+    }
+
+    [Fact]
     public void OnlineAndReplayTranslationCannotShareMeasurements()
     {
         const int mib = 1024 * 1024;

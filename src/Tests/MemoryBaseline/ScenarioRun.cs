@@ -33,6 +33,8 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
 
     private readonly List<Checkpoint> _points = [];
     private readonly List<WeakReference> _closed = [];
+    private readonly SettingsLifetime? _settingsLifetime = mode != "natural" && SettingsLifetime.IsSettings(scenario)
+        ? new SettingsLifetime(scenario) : null;
     private readonly Process _process = Process.GetCurrentProcess();
 
     private static T Get<T>() where T : class => Ioc.Default.GetRequiredService<T>();
@@ -122,7 +124,7 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         else
         {
             _points.Add(new(name, Stopwatch.GetTimestamp(), null, GC.GetGCMemoryInfo().TotalCommittedBytes,
-                GC.GetTotalAllocatedBytes(precise: true), live));
+                GC.GetTotalAllocatedBytes(precise: true), live, _settingsLifetime?.Snapshot()));
         }
     }
 
@@ -169,8 +171,8 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
             case "BOnline":
                 await TranslateAsync(main);
                 break;
-            case "C":
-                for (var round = 1; round <= 20; round++)
+            case var name when SettingsLifetime.IsSettings(name):
+                for (var round = 1; round <= SettingsLifetime.Rounds; round++)
                 {
                     await SettingsAsync();
                     await Idle();
@@ -349,13 +351,16 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         Console.WriteLine("旧社区插件设置页及主窗口、设置窗口的浅色和深色主题通过。");
     }
 
-    private static async Task CheckSettingsPageAsync(SettingsWindow window, string page, Service selected)
+    private static async Task CheckSettingsPageAsync(SettingsWindow window, string page, Service selected,
+        SettingsLifetime? lifetime = null)
     {
         window.Navigate(page, selectedService: selected);
         await Idle();
-        if (Page(window) is not IServiceSelectionViewModel vm || vm.SelectedItem != selected ||
-            vm.GetType().GetProperty("SettingUI")!.GetValue(vm) is not Control)
+        var content = CurrentPage(window);
+        if (content.DataContext is not IServiceSelectionViewModel vm || vm.SelectedItem != selected ||
+            vm.GetType().GetProperty("SettingUI")!.GetValue(vm) is not Control control)
             throw new InvalidDataException();
+        lifetime?.Visit(window, content, control);
     }
 
     private async Task SettingsAsync()
@@ -365,24 +370,25 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         var services = Get<ServiceManager>().AllServices.ToDictionary(s => s.ServiceID);
         var config = Get<ServiceSettings>();
         var ordered = config.OcrSvcDatas.Concat(config.TranSvcDatas).Select(d => services[d.SvcID]);
-        foreach (var name in new[] { "Ocr.OpenAI", "Ocr.Baidu", "Translate.OpenAI", "Translate.BigModel", "Translate.DeepL" })
+        foreach (var name in SettingsLifetime.Services(scenario))
         {
-            var selected = ordered.First(s => s.MetaData.AssemblyName == $"STranslate.Plugin.{name}");
-            await CheckSettingsPageAsync(window, name.StartsWith("Ocr.") ? "OcrPage" : "TranslatePage", selected);
+            var selected = ordered.First(s => s.MetaData.IsPrePlugin && s.MetaData.AssemblyName == $"STranslate.Plugin.{name}");
+            await CheckSettingsPageAsync(window, name.StartsWith("Ocr.") ? "OcrPage" : "TranslatePage", selected, _settingsLifetime);
         }
         window.Close();
+        _settingsLifetime?.Closed(window);
         _closed.Add(new WeakReference(window));
     }
 
-    private static object Page(SettingsWindow window) =>
-        ((FrameworkElement)((ContentControl)window.FindName("RootFrame")).Content).DataContext;
+    private static FrameworkElement CurrentPage(SettingsWindow window) =>
+        (FrameworkElement)((ContentControl)window.FindName("RootFrame")).Content;
 
     private async Task HistoryAsync()
     {
         var window = new SettingsWindow();
         window.Navigate("HistoryPage");
         await ShowAsync(window);
-        var vm = (HistoryViewModel)Page(window);
+        var vm = (HistoryViewModel)CurrentPage(window).DataContext;
         await WaitForRows(vm, 20);
         Mark("firstPage");
         vm.SearchText = BaselineSamples.Query;

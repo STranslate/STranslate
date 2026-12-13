@@ -1,6 +1,6 @@
 # STranslate 内存优化 TODO
 
-**当前进度（2026-12-13）**　0.1–0.3、1.1–1.3 已完成。候选包空闲 60 秒后，托盘启动的专用工作集为 101.5 MiB，单服务联网翻译为 111.4 MiB，均未达标。设置窗口开关 20 轮后仍有 2 个旧窗口存活。下一项 2.1，先补设置窗口与自动化节点的回归用例。
+**当前进度（2026-12-13）**　阶段 0、阶段 1 和 2.1 已完成。场景 C 连续开关设置窗口 20 轮后，诊断回收后仍有 2 个窗口、4 个页面、2 个已释放的 DI 作用域和 5 个设置控件存活。下一项 2.2，切断插件对旧窗口的引用。1.3 实测的托盘启动和单服务联网翻译专用工作集分别为 101.5 MiB 和 111.4 MiB，均未达标。
 
 | 阶段 | 优先级 | 本阶段要回答的问题 | 完成依据 |
 | --- | --- | --- | --- |
@@ -404,11 +404,55 @@ dotnet run --project Tests/MemoryBaseline -c Release --no-build -- --measure nat
 
 ## 阶段 2 · P0 · 释放已关闭窗口和已替换控件
 
-- [ ] **2.1 先补设置窗口回归用例。** 从[窗口生命周期测试](../Tests/STranslate.Tests/ModernWindowLifecycleTests.cs)和[设置导航测试](../Tests/STranslate.Tests/SettingsWindowNavigationTests.cs)扩展。先重复打开同一个内置 OCR 配置页，再跑场景 C。分别覆盖实际创建并遍历 WPF `AutomationPeer`、未主动创建自动化节点两种路径。用弱引用跟踪旧窗口、页面、DI scope 及设置控件，关闭后等 Dispatcher 空闲，再在诊断进程回收并计数。
+- [x] **2.1 先补设置窗口回归用例。** 从[窗口生命周期测试](../Tests/STranslate.Tests/ModernWindowLifecycleTests.cs)和[设置导航测试](../Tests/STranslate.Tests/SettingsWindowNavigationTests.cs)扩展。先重复打开同一个内置 OCR 配置页，再跑场景 C。分别覆盖实际创建并遍历 WPF `AutomationPeer`、未主动创建自动化节点两种路径。用弱引用跟踪旧窗口、页面、DI scope 及设置控件，关闭后等 Dispatcher 空闲，再在诊断进程回收并计数。
 - [ ] **2.2 切断插件对旧窗口的引用。** 内置插件按宿主页面生命周期创建控件，避免长期缓存视觉树。设置页和欢迎向导关闭时清除内容、选中项及跨窗口事件，保留 `IPlugin.GetSettingUI()` 签名。检查 `SettingsView → AutomationPeer → SettingsWindow` 和 `Button → ModifiedValue → SettingsWindow` 两条路径。单独验证仍缓存控件的旧社区插件，覆盖重开、保存、密码、模型选择及读屏导航。[插件示例](../Plugins/STranslate.Plugin.Ocr.OpenAI/Main.cs) · [设置页入口](../STranslate/ViewModels/Pages/ServiceViewModelBase.cs) · [设置窗口](../STranslate/Views/SettingsWindow.xaml.cs) · [欢迎向导](../STranslate/Views/WelcomeSetupWindow.xaml.cs)
 - [ ] **2.3 修复首次显示前的动画订阅。** 分别在隐藏预热后尚未显示、首次显示并隐藏后，对 35 行和 7 行列表各连续重建 6 次。分别测集合视图 `Refresh()` 和更换数据源。跟踪被替换的旧容器，检查 XamlFlair 的 `Visibility` 监听及 `DependencyPropertyDescriptor` 引用。对照[结果行动画](../STranslate/Controls/OutputControl.xaml)与[展开模板动画](../STranslate/Resources/CustomStyles.xaml)，延迟到实际加载后订阅，卸载或替换时解除。验证展开、收起和回译动画仍正常。
 
 **阶段交付**　内置插件场景 20 轮后，已关闭的 `SettingsWindow` 可达数为 0。旧社区插件单列结果及剩余引用链。两种时机下已替换的旧行均能回收，35 行和 7 行全量重建分别验证 0/210、0/42。排序复用的在用容器不计入旧行。
+
+### 2.1 设置窗口回收回归 · 2026-12-13
+
+**结论**　四组测试都能复现旧窗口残留。单页主动遍历自动化树时，比未主动遍历多留 1 个窗口和 1 个作用域。场景 C 两组的存活数相同，仅凭数量无法判断引用链相同。2.1 建立回归用例，实际释放问题由 2.2 处理。
+
+**测量**　沿用 0.1–0.2 的环境、配置和样本。复测 1.3 的 2.0.0 候选包（`32602ca8`，ZIP 指纹 `05FBAE4632F2`）和包含 `70284b28` 启动修复的 2.0.1 隔离测试包（`4D9C874FF42F`）。每包每组 3 个独立 Release 诊断进程，每进程新建并关闭 20 个设置窗口，共 24 个进程、480 次开关。每次启动均核对 46 个插件、49/49 个服务、35 个翻译及词典服务（启用 7 个）和 7 项工具栏操作。部分进程并行，以下只比较对象计数。
+
+- [窗口场景](../Tests/MemoryBaseline/ScenarioRun.cs)先单测内置 OpenAI OCR，再按场景 C 依次选择 OpenAI OCR、百度 OCR、OpenAI 翻译、BigModel 翻译、DeepL 翻译。每次导航核对当前服务、实际加载的页面及设置控件所属窗口。每轮关闭时确认窗口已清空内容和数据上下文、独立作用域已经释放，然后等 Dispatcher 空闲。
+- [弱引用与自动化树](../Tests/MemoryBaseline/SettingsLifetime.cs)只在带 `Peers` 的组从窗口创建并遍历实际的 WPF `AutomationPeer`。同一页面切换插件后，自动化子节点缓存可能仍指向上一控件。遍历前刷新子节点缓存，每次都要求从窗口到达当前设置控件。另两组不主动创建或遍历节点，WPF 和系统仍可能自行创建节点。
+- 只统计本次导航实际访问的 OCR 页和翻译页，页面和设置控件按引用去重。每轮记录四类弱引用，末轮关闭后再空闲至少 60 秒，随后在诊断进程执行两次回收，中间等待终结器。表中为回收后存活数 / 跟踪的不同对象数。自动化节点按每次遍历去重后累加。
+
+| 组别 | 自动化遍历次数 / 访问节点次数 | 设置窗口 | 页面 | DI 作用域 | 设置控件 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `COcr` | 0 / 0 | 1/20 | 2/20 | 1/20 | 1/1 |
+| `COcrPeers` | 20 / 5,060 | 2/20 | 2/20 | 2/20 | 1/1 |
+| `C` | 0 / 0 | 2/20 | 4/40 | 2/20 | 5/5 |
+| `CPeers` | 100 / 47,480 | 2/20 | 4/40 | 2/20 | 5/5 |
+
+**判定**　两版各组 3 次的回收后计数均与表中一致，中位数、最小值和最大值相同。例如，未主动遍历的场景 C 在空闲 60 秒后各有 11 个窗口存活，强制回收后均剩 2 个。5 个插件各自复用 1 个设置控件，100 次访问共观察到 5 个不同控件。作用域均已执行 `Dispose`，存活数表示对象仍被引用。诊断进程的对象计数不能换算为自然运行的驻留降幅。
+
+**回归**　[窗口生命周期测试](../Tests/STranslate.Tests/ModernWindowLifecycleTests.cs)验证控件切换后的自动化树、对象去重和作用域释放。[导航测试](../Tests/STranslate.Tests/SettingsWindowNavigationTests.cs)覆盖访问顺序及同页切换，[报告测试](../Tests/STranslate.Tests/MemoryBaselineTests.cs)覆盖全部回收、单轮任一类对象残留、漏测和混用报告。Debug、Release 构建通过，串行全量测试各通过 698/698 项。
+
+#### 复测与验收
+
+在隔离源码的 `src` 下构建 Release，使用 0.1 的配置快照和 0.2 的样本。每个包使用新的输出目录。以下命令只在诊断子进程强制回收。
+
+```powershell
+$probe = '.\.artifacts\bin\MemoryBaseline\release\MemoryBaseline.dll'
+$dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("settings-" + [guid]::NewGuid()))
+foreach ($case in 'COcr', 'COcrPeers', 'C', 'CPeers') {
+    foreach ($round in 1..3) {
+        $out = Join-Path $dir.FullName "$case-$round.json"
+        dotnet $probe --measure diagnostic $case $samples $snapshot $candidateZip $out
+        if ($LASTEXITCODE) { throw "采集失败 $case-$round" }
+    }
+    $group = (Get-ChildItem -LiteralPath $dir.FullName -Filter "$case-*.json").FullName
+    dotnet $probe --summary @group
+    if ($LASTEXITCODE) { throw "汇总失败 $case" }
+}
+$reports = (Get-ChildItem -LiteralPath $dir.FullName -Filter '*.json').FullName
+dotnet $probe --verify-settings @reports
+```
+
+`--verify-settings` 对同包、同样本的四组报告逐份检查。四类对象全部回收返回 0，任何一轮有残留返回 1，数据不完整或不可比返回 2。两包实测均返回 1，去掉一份报告后均返回 2。旧版场景 C 仍可使用 `--summary` 单独汇总。2.2 修复后重跑同一检查，保留修复前后的逐轮报告。
 
 ## 阶段 3 · P0 · 只创建需要的主界面和位图
 

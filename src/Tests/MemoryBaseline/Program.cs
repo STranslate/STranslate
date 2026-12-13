@@ -71,6 +71,9 @@ internal static class Program
                 return 0;
             }
 
+            if (args is ["--verify-settings", .. var results])
+                return SettingsLifetime.Verify(results.Select(ScenarioReport.Read).ToArray(), Console.Out) ? 0 : 1;
+
             if (args is ["--analyze", var report])
                 return TraceAnalysis.Analyze(report) ? 0 : 1;
 
@@ -96,6 +99,8 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
                 Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json>");
                 Console.Error.WriteLine("      BOnline 在独立桌面测试唤起，向内置翻译服务发送固定样本。B 仍为离线回放。");
+                Console.Error.WriteLine("      diagnostic 和 trace 另支持 COcr、COcrPeers、CPeers，Peers 表示遍历自动化树。");
+                Console.Error.WriteLine("      MemoryBaseline --verify-settings <COcr、COcrPeers、C、CPeers 各至少三份 diagnostic 报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、样本和便携包的至少三份报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
                 return 2;
