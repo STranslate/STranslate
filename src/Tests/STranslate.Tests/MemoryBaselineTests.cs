@@ -1,6 +1,7 @@
 using MemoryBaseline;
 using Microsoft.Data.Sqlite;
 using STranslate.Plugin.Translate.OpenAI;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Windows.Media.Imaging;
@@ -18,6 +19,82 @@ public class MemoryBaselineTests
         Assert.Throws<InvalidDataException>(() => TimingSummary.From([1, 2]));
         Assert.Throws<InvalidDataException>(() => TimingSummary.From([1, 2, double.NaN]));
     }
+
+    [Fact]
+    public void OperationPeaksExcludeOtherIntervalsAndLifetimePeaks()
+    {
+        var start = NaturalPoint("start", 10, 10);
+        var end = NaturalPoint("tray", 20, 12);
+        var interval = Interval.Between(start, end,
+        [
+            new(9, 1000, 800, 950, 5000, 6000, 1),
+            new(14, 40, 20, 25, 5000, 6000, 1),
+            new(18, 35, 30, 50, 5000, 6000, 1),
+            new(21, 1500, 900, 1600, 5000, 6000, 1)
+        ]);
+        Assert.Equal(4, interval.SampleCount);
+        Assert.Equal(40, interval.PeakWorkingSet);
+        Assert.Equal(30, interval.PeakPrivateWorkingSet);
+        Assert.Equal(50, interval.PeakPrivateBytes);
+        Assert.Null(interval.AllocatedBytes);
+        Assert.Equal(12, Interval.Between(start, end, []).PeakPrivateWorkingSet);
+        Assert.Throws<InvalidDataException>(() => Interval.Between(end, start, []));
+        Assert.Throws<InvalidDataException>(() => Interval.Between(start, NaturalPoint("tray", 20, 0), []));
+    }
+
+    [Fact]
+    public void DiagnosticsUseAllocationDeltasAndDoNotPublishWorkingSet()
+    {
+        var start = new Checkpoint("tray", 10, null, 100, 400, null);
+        var end = new Checkpoint("closed", 20, null, 50, 800, 1);
+        var interval = Interval.Between(start, end, []);
+        Assert.Equal(400, interval.AllocatedBytes);
+        Assert.Null(interval.PeakPrivateWorkingSet);
+        Assert.Null(interval.PeakWorkingSet);
+        Assert.Null(interval.PeakPrivateBytes);
+        Assert.Throws<InvalidDataException>(() => Interval.Between(start, end with { Allocated = 300 }, []));
+        Assert.Throws<InvalidDataException>(() => Interval.Between(start, NaturalPoint("tray", 20, 10), []));
+    }
+
+    [Fact]
+    public void ScenarioSummaryRequiresThreeIndependentEquivalentRunsAndSixtySecondsIdle()
+    {
+        const int mib = 1024 * 1024;
+        Checkpoint[] points =
+        [
+            NaturalPoint("start", 10, mib),
+            NaturalPoint("tray", 20, 2 * mib),
+            NaturalPoint("idle60", 80, 9 * mib)
+        ];
+        var intervals = points.Zip(points.Skip(1), (a, b) => Interval.Between(a, b, [])).ToArray();
+        var one = new ScenarioReport("natural", "A", 1, "sample", "package", 1, 5, 1, points, intervals);
+        var two = one with { Pid = 2 };
+        var three = one with { Pid = 3 };
+        var summary = ScenarioReport.Summarize([one, two, three]);
+        Assert.Equal(2, summary["操作峰值 PrivateWS MiB"].Median);
+        Assert.Equal(9, summary["idle60 PrivateWS MiB"].Median);
+        Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, one]));
+        Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, three with { SampleHash = "changed" }]));
+        Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, three with { PackageHash = "other" }]));
+        Assert.Throws<InvalidDataException>(() => (one with { Mode = "diagnostic" }).Validate());
+        Assert.Throws<InvalidDataException>(() => (one with { ClockFrequency = 2 }).Validate());
+        Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", "E"));
+    }
+
+    [Fact]
+    public void ProcessCountersReadTheRequestedProcess()
+    {
+        using var process = Process.GetCurrentProcess();
+        var sample = MemorySample.Read(process.SafeHandle);
+        Assert.InRange(sample.PrivateWorkingSet, 1, sample.WorkingSet);
+        Assert.True(sample.WorkingSet <= sample.ProcessPeakWorkingSet);
+        Assert.True(sample.PrivateBytes > 0);
+        Assert.True(sample.Handles > 0);
+    }
+
+    private static Checkpoint NaturalPoint(string name, long timestamp, long bytes) =>
+        new(name, timestamp, new MemorySample(timestamp, bytes * 2, bytes, bytes, bytes * 3, bytes * 3, 1),
+            null, null, null);
 
     [Fact]
     public void SampleSetIsRepeatableAndRejectsChanges()

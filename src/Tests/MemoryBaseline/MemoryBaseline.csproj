@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\STranslate\STranslate.csproj" />
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" PrivateAssets="all" />
     <InternalsVisibleTo Include="STranslate.Tests" />
   </ItemGroup>
 </Project>

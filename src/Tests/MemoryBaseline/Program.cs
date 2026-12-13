@@ -22,10 +22,18 @@ internal static class Program
     {
         try
         {
-            if (args is ["--inspect"] or ["--inspect", _])
+            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _])
             {
+                if (args[0] == "--scenario")
+                {
+                    ScenarioReport.CheckArguments(args[1], args[2]);
+                    if (args[1] == "trace" && Console.ReadLine() != "start") return 1;
+                    Assembly.SetEntryAssembly(typeof(Constant).Assembly);
+                }
                 // 旧包的依赖由 Costura 模块初始化器解析，须先于 Inspect 的 JIT 编译执行。
                 RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
+                if (args[0] == "--scenario")
+                    return ScenarioRun.Execute(args[1], args[2], args[3]) ? 0 : 1;
                 return Inspect(args.ElementAtOrDefault(1)) ? 0 : 1;
             }
 
@@ -42,11 +50,32 @@ internal static class Program
                 return Compare(config, Path.GetFullPath(samples), original, previous, candidate) ? 0 : 1;
             }
 
+            if (args is ["--measure", var mode, var scenario, var inputs, var settings, var package, var output])
+            {
+                using var config = OpenSnapshot(settings);
+                var capture = new ProcessCapture(mode, scenario, Path.GetFullPath(output));
+                return CheckPackage(config, package, Path.GetFullPath(inputs), capture: capture) ? 0 : 1;
+            }
+
+            if (args is ["--summary", .. var files])
+            {
+                var reports = files.Select(ScenarioReport.Read).ToArray();
+                foreach (var (name, value) in ScenarioReport.Summarize(reports))
+                    Console.WriteLine($"{name} | {value}");
+                return 0;
+            }
+
+            if (args is ["--analyze", var report])
+                return TraceAnalysis.Analyze(report) ? 0 : 1;
+
             if (args.Length < 2 || args[0].StartsWith("--", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine("用法：MemoryBaseline <配置快照.zip 或 .zip.dpapi> <便携包.zip> [其他便携包.zip ...]");
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
+                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、样本和便携包的至少三份报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
                 return 2;
             }
 
@@ -108,7 +137,7 @@ internal static class Program
     }
 
     private static bool CheckPackage(ZipArchive snapshot, string package,
-        string? samples = null, List<Dictionary<string, double>>? runs = null)
+        string? samples = null, List<Dictionary<string, double>>? runs = null, ProcessCapture? capture = null)
     {
         var root = Directory.CreateTempSubdirectory("STranslate-baseline-");
         try
@@ -131,10 +160,12 @@ internal static class Program
                 ArgumentList =
                 {
                     "exec", "--runtimeconfig", "STranslate.runtimeconfig.json", "--depsfile", "STranslate.deps.json",
-                    "MemoryBaseline.dll", "--inspect"
+                    "MemoryBaseline.dll"
                 },
                 Environment = { ["TEMP"] = root.FullName, ["TMP"] = root.FullName }
             };
+            if (capture != null) return capture.Run(start, samples!, package);
+            start.ArgumentList.Add("--inspect");
             if (samples != null) start.ArgumentList.Add(samples);
             using var process = Process.Start(start)!;
             process.WaitForExit();
@@ -152,15 +183,19 @@ internal static class Program
         }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool Inspect(string? samples)
+    internal static void CheckIsolation()
     {
         // 加载服务可能回写配置、清理失效项。禁止直接在漫游目录或现用便携目录中运行。
         var expected = Path.Combine(Path.GetTempPath(), "current", "PortableConfig");
         if (!DataLocation.PortableDataLocationInUse() ||
             !string.Equals(DataLocation.DataDirectory(), expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException();
+    }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool Inspect(string? samples)
+    {
+        CheckIsolation();
         // MainWindowWidth 在反序列化时读取 Application.Current，不能启动带系统集成的 App。
         _ = new Application();
         var settings = new AppStorage<Settings>().Load();
@@ -168,10 +203,6 @@ internal static class Program
         var storage = new AppStorage<ServiceSettings>();
         var config = storage.Load();
         config.SetStorage(storage);
-        var configured = config.TranSvcDatas.Concat(config.OcrSvcDatas)
-            .Concat(config.TtsSvcDatas).Concat(config.VocabularySvcDatas)
-            .ToDictionary(s => s.SvcID, s => s.IsEnabled);
-
         var registrations = new ServiceCollection()
             .AddLogging()
             .AddSingleton(settings)
@@ -188,8 +219,22 @@ internal static class Program
         using var provider = registrations.BuildServiceProvider();
         Ioc.Default.ConfigureServices(provider);
         var plugins = provider.GetRequiredService<PluginManager>();
-        plugins.LoadPlugins();
         var manager = provider.GetRequiredService<ServiceManager>();
+        var passed = LoadAndCheck(settings, config, plugins, manager);
+        if (passed && samples != null)
+        {
+            var timings = SampleRun.Measure(samples, plugins);
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "timings.json"), JsonSerializer.Serialize(timings));
+        }
+        return passed;
+    }
+
+    internal static bool LoadAndCheck(Settings settings, ServiceSettings config, PluginManager plugins, ServiceManager manager)
+    {
+        var configured = config.TranSvcDatas.Concat(config.OcrSvcDatas)
+            .Concat(config.TtsSvcDatas).Concat(config.VocabularySvcDatas)
+            .ToDictionary(s => s.SvcID, s => s.IsEnabled);
+        plugins.LoadPlugins();
         manager.LoadServices();
 
         var assembly = typeof(Constant).Assembly;
@@ -212,18 +257,12 @@ internal static class Program
         Console.WriteLine($"工具栏 {actions.Count}：{string.Join(", ", actions)}");
 
         // 对应内存优化清单 0.1。操作数相同但顺序或功能变化时，也需重新建立对照。
-        var passed = build == "Release" && loaded.Length == 46 && builtIn == 21 && legacy &&
+        return build == "Release" && loaded.Length == 46 && builtIn == 21 && legacy &&
             configured.Count == 49 && services.Count == 49 && matched == 49 &&
             translation.Length == 35 && enabled == 7 && actions.SequenceEqual([
                 MainHeaderActions.ClipboardMonitor, MainHeaderActions.AutoTranslate, MainHeaderActions.Ocr,
                 MainHeaderActions.ImageTranslate, MainHeaderActions.ScreenshotTranslate,
                 MainHeaderActions.ServiceSwitcher, MainHeaderActions.HistoryNavigation
             ]);
-        if (passed && samples != null)
-        {
-            var timings = SampleRun.Measure(samples, plugins);
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "timings.json"), JsonSerializer.Serialize(timings));
-        }
-        return passed;
     }
 }
