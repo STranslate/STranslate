@@ -38,12 +38,14 @@ internal sealed class SettingsLifetime(string scenario)
     private int _walks;
     private int _visitedPeers;
 
-    internal static bool IsSettings(string name) => name is "COcr" or "COcrPeers" or "C" or "CPeers";
-    internal static bool WalksPeers(string name) => name is "COcrPeers" or "CPeers";
+    internal static bool IsLegacy(string name) => name is "CLegacy" or "CLegacyPeers";
+    internal static bool IsSettings(string name) => name is "COcr" or "COcrPeers" or "C" or "CPeers" || IsLegacy(name);
+    internal static bool WalksPeers(string name) => name is "COcrPeers" or "CPeers" or "CLegacyPeers";
 
     internal static string[] Services(string name) => name switch
     {
         "COcr" or "COcrPeers" => ["Ocr.OpenAI"],
+        "CLegacy" or "CLegacyPeers" => ["Translate.GoogleWebsite"],
         "C" or "CPeers" => ["Ocr.OpenAI", "Ocr.Baidu", "Translate.OpenAI", "Translate.BigModel", "Translate.DeepL"],
         _ => throw new ArgumentException(nameof(name))
     };
@@ -69,7 +71,7 @@ internal sealed class SettingsLifetime(string scenario)
     }
 
     // 从真实窗口节点进入，确认遍历到当前插件的设置控件。局部集合不能跨导航持有节点。
-    private static int WalkAutomationTree(Window window, Control control)
+    internal static int WalkAutomationTree(Window window, Control control)
     {
         var root = UIElementAutomationPeer.CreatePeerForElement(window) ?? throw new InvalidDataException();
         var visited = new HashSet<AutomationPeer>(ReferenceEqualityComparer.Instance);
@@ -116,7 +118,7 @@ internal sealed class SettingsLifetime(string scenario)
     // 单独验收全部四组，保留未通过时的诊断报告，不能用中位数掩盖单轮残留。
     internal static bool Verify(ScenarioReport[] reports, TextWriter output)
     {
-        if (reports.Any(r => r.Mode != "diagnostic" || !IsSettings(r.Scenario) || r.Points.Length == 0) ||
+        if (reports.Any(r => r.Mode != "diagnostic" || !IsSettings(r.Scenario) || IsLegacy(r.Scenario) || r.Points.Length == 0) ||
             reports.Select(r => (r.Pid, r.Points[0].Timestamp)).Distinct().Count() != reports.Length ||
             reports.Select(r => (r.PackageHash, r.SampleHash)).Distinct().Count() != 1)
             throw new InvalidDataException();

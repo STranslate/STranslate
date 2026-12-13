@@ -15,7 +15,6 @@ public class Main : ObservableObject, IOcrPlugin
     private const string Version = "2018-11-19";
     private const string Region = "ap-shanghai";
 
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -65,8 +64,7 @@ public class Main : ObservableObject, IOcrPlugin
     public Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel(Context, Settings);
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public void Init(IPluginContext context)

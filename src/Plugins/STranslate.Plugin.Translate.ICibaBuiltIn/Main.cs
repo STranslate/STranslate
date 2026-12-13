@@ -12,7 +12,6 @@ public class Main : DictionaryPluginBase
     private const string NextDataStartTag = "<script id=\"__NEXT_DATA__\" type=\"application/json\">";
     private const string ScriptEndTag = "</script>";
 
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -20,8 +19,7 @@ public class Main : DictionaryPluginBase
     public override Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel();
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public override void Init(IPluginContext context)

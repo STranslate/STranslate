@@ -34,6 +34,21 @@ public class MemoryBaselineTests
     }
 
     [Fact]
+    public void LegacyReportsAreSeparateFromBuiltInSettingsAcceptance()
+    {
+        var reports = SettingsReports();
+        foreach (var scenario in new[] { "CLegacy", "CLegacyPeers" })
+        {
+            ScenarioReport.CheckArguments("diagnostic", scenario);
+            Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", scenario));
+            Assert.Equal(["Translate.GoogleWebsite"], SettingsLifetime.Services(scenario));
+            Assert.Equal(scenario == "CLegacyPeers", SettingsLifetime.WalksPeers(scenario));
+            var legacy = reports[0] with { Scenario = scenario, Pid = 100 };
+            Assert.Throws<InvalidDataException>(() => SettingsLifetime.Verify([.. reports, legacy], TextWriter.Null));
+        }
+    }
+
+    [Fact]
     public void SettingsAcceptanceRejectsIncompleteOrIncomparableMeasurements()
     {
         var reports = SettingsReports();

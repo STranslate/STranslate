@@ -8,7 +8,6 @@ namespace STranslate.Plugin.Translate.TransmartBuiltIn;
 public class Main : TranslatePluginBase
 {
     private const string URL = "https://transmart.qq.com/api/imt";
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -16,8 +15,7 @@ public class Main : TranslatePluginBase
     public override Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel();
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public override string? GetSourceLanguage(LangEnum langEnum) => langEnum switch

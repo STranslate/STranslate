@@ -23,7 +23,7 @@ using System.Windows.Threading;
 
 namespace MemoryBaseline;
 
-internal sealed class ScenarioRun(string mode, string scenario, string samples)
+internal sealed partial class ScenarioRun(string mode, string scenario, string samples)
 {
     // 不进入单实例、通知安装、全局热键、后台更新和远程备份流程。
     private sealed class IsolatedApp : App
@@ -161,7 +161,8 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         Mark("tray");
         if (mode == "layout")
         {
-            await VerifyLayoutAsync(main, settings);
+            if (scenario == "settings-ui") await VerifySettingsUiAsync();
+            else await VerifyLayoutAsync(main, settings);
             return;
         }
         switch (scenario)
@@ -372,7 +373,8 @@ internal sealed class ScenarioRun(string mode, string scenario, string samples)
         var ordered = config.OcrSvcDatas.Concat(config.TranSvcDatas).Select(d => services[d.SvcID]);
         foreach (var name in SettingsLifetime.Services(scenario))
         {
-            var selected = ordered.First(s => s.MetaData.IsPrePlugin && s.MetaData.AssemblyName == $"STranslate.Plugin.{name}");
+            var selected = ordered.First(s => s.MetaData.AssemblyName == $"STranslate.Plugin.{name}" &&
+                (SettingsLifetime.IsLegacy(scenario) ? !s.MetaData.IsPrePlugin && s.MetaData.Version == "1.0.0" : s.MetaData.IsPrePlugin));
             await CheckSettingsPageAsync(window, name.StartsWith("Ocr.") ? "OcrPage" : "TranslatePage", selected, _settingsLifetime);
         }
         window.Close();

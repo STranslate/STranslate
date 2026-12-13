@@ -9,7 +9,6 @@ public class Main : TranslatePluginBase
 {
     private const string GoogleTranslateUrl = "https://translate.google.com/translate_a/single";
 
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -17,8 +16,7 @@ public class Main : TranslatePluginBase
     public override Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel(Context, Settings, this);
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public override string? GetSourceLanguage(LangEnum langEnum) => langEnum switch

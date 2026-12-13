@@ -30,7 +30,7 @@
 2. `PluginManager` 读取 `plugin.json`，加载程序集并定位实现 `IPlugin` 的类型。
 3. `ServiceManager` 基于 `PluginMetaData` 创建 `Service`：绑定 `Plugin` 实例与 `PluginContext`。
 4. `Service.Initialize()` 调用 `Plugin.Init(Context)`，插件读取自身配置并准备可执行状态。
-5. UI 层在设置页请求 `GetSettingUI()`，插件返回自身配置面板控件。
+5. 设置页和欢迎向导都能请求 `GetSettingUI()`。每次调用都应创建新的设置控件，配置数据和设置 ViewModel 可由同一服务复用。两个窗口可能同时打开，插件长期缓存控件还会通过 WPF 自动化节点等引用留住已关闭的窗口。可参考 [OpenAI OCR](../Plugins/STranslate.Plugin.Ocr.OpenAI/Main.cs)。
 
 ### 从入口到结果：插件配置读写
 1. 插件 `Init` 内调用 `context.LoadSettingStorage<T>()` 读取配置。

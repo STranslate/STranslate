@@ -8,7 +8,6 @@ namespace STranslate.Plugin.Ocr.WeChatBuiltIn;
 
 public class Main : IOcrPlugin
 {
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -26,8 +25,7 @@ public class Main : IOcrPlugin
     public Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel(Context, Settings);
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public void Init(IPluginContext context)

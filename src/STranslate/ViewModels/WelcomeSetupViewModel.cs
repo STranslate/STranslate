@@ -257,6 +257,10 @@ public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
         {
             TranslateService.Services.CollectionChanged -= _translateServicesChangedHandler;
             OcrService.Services.CollectionChanged -= _ocrServicesChangedHandler;
+            SelectedTranslateService = null;
+            SelectedOcrService = null;
+            SelectedTranslatePlugin = null;
+            SelectedOcrPlugin = null;
         }
 
         _disposed = true;

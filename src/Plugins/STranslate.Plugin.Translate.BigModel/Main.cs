@@ -8,7 +8,6 @@ namespace STranslate.Plugin.Translate.BigModel;
 
 public partial class Main : TranslatePluginBase, ISharedPromptPlugin
 {
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -22,8 +21,7 @@ public partial class Main : TranslatePluginBase, ISharedPromptPlugin
     public override Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel(Context, Settings, this);
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public override string? GetSourceLanguage(LangEnum langEnum) => langEnum switch

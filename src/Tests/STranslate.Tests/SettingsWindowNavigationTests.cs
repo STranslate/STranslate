@@ -1,7 +1,9 @@
 using MemoryBaseline;
+using Microsoft.Extensions.DependencyInjection;
 using STranslate.Plugin;
 using STranslate.ViewModels.Pages;
 using STranslate.Views;
+using System.Reflection;
 using System.Windows.Controls;
 
 namespace STranslate.Tests;
@@ -25,6 +27,48 @@ public class SettingsWindowNavigationTests
         Assert.Equal(expected, SettingsLifetime.Services(withPeers));
         Assert.False(SettingsLifetime.WalksPeers(standard));
         Assert.True(SettingsLifetime.WalksPeers(withPeers));
+    }
+
+    [Fact]
+    public void BuiltInOcrSharesSettingsButCreatesAnIndependentViewForEachHost()
+    {
+        WpfUiCollection.Run(() =>
+        {
+            var context = DispatchProxy.Create<IPluginContext, OpenAIModelDiscoveryTests.ServiceProxy>();
+            ((OpenAIModelDiscoveryTests.ServiceProxy)(object)context).Handler = (method, _) =>
+                method.Name == nameof(IPluginContext.LoadSettingStorage) ? new Plugin.Ocr.OcrSpace.Settings() : null;
+            using var plugin = new Plugin.Ocr.OcrSpace.Main();
+            plugin.Init(context);
+            var first = plugin.GetSettingUI();
+            var second = plugin.GetSettingUI();
+            Assert.NotSame(first, second);
+            Assert.NotNull(first.DataContext);
+            Assert.Same(first.DataContext, second.DataContext);
+        });
+    }
+
+    [Fact]
+    public void DisposingPageScopeReleasesSelectionWithoutDestroyingLegacyView()
+    {
+        WpfUiCollection.Run(() =>
+        {
+            using var root = new ServiceCollection().AddScoped(_ => new OcrViewModel(null!)).BuildServiceProvider();
+            var service = new Service { Plugin = new SettingsPlugin() };
+            var cached = service.Plugin.GetSettingUI();
+            OcrViewModel page;
+            using (var scope = root.CreateScope())
+            {
+                page = scope.ServiceProvider.GetRequiredService<OcrViewModel>();
+                page.SelectedItem = service;
+                Assert.Same(cached, page.SettingUI);
+            }
+            Assert.Null(page.SelectedItem);
+            Assert.Null(page.SettingUI);
+            using var reopened = root.CreateScope();
+            var next = reopened.ServiceProvider.GetRequiredService<OcrViewModel>();
+            next.SelectedItem = service;
+            Assert.Same(cached, next.SettingUI);
+        });
     }
 
     [Fact]
