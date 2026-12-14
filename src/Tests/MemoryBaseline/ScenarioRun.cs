@@ -23,7 +23,7 @@ using System.Windows.Threading;
 
 namespace MemoryBaseline;
 
-internal sealed partial class ScenarioRun(string mode, string scenario, string samples)
+internal sealed partial class ScenarioRun(string mode, string scenario, string samples, string? warmup = null)
 {
     // 不进入单实例、通知安装、全局热键、后台更新和远程备份流程。
     private sealed class IsolatedApp : App
@@ -39,10 +39,10 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
 
     private static T Get<T>() where T : class => Ioc.Default.GetRequiredService<T>();
 
-    public static bool Execute(string mode, string scenario, string samples)
+    public static bool Execute(string mode, string scenario, string samples, string? warmup = null)
     {
         Program.CheckIsolation(mode == "layout" && scenario == "roaming");
-        var run = new ScenarioRun(mode, scenario, samples);
+        var run = new ScenarioRun(mode, scenario, samples, warmup);
         try
         {
             Prepare(scenario, samples);
@@ -156,7 +156,8 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         app.MainWindow = main;
         new WindowInteropHelper(main).EnsureHandle();
         settings.LazyInitialize();
-        PrepareHiddenLayout(main);
+        if (warmup == null) PrepareHiddenLayout(main);
+        else MeasureWarmup(main, warmup);
         await Idle();
         if (main.IsVisible || main.FindName("PART_NotifyIcon") is not FrameworkElement { Visibility: Visibility.Visible })
             throw new InvalidOperationException();
@@ -168,6 +169,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             else if (scenario == "service-views") await VerifyServiceViewsAsync(main);
             else if (scenario == "header-actions") await VerifyHeaderActionsAsync(main, settings);
             else if (scenario == "icons") VerifyIcons(main);
+            else if (scenario == "warmup") await VerifyWarmupAsync(main, settings, warmup);
             else if (RowCase.All.FirstOrDefault(c => c.Name == scenario) is { } test)
                 await VerifyRowsAsync(main, test);
             else await VerifyLayoutAsync(main, settings);

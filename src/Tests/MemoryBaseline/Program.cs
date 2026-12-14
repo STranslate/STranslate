@@ -22,23 +22,24 @@ internal static class Program
     {
         try
         {
-            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or
-                ["--layout", "portable" or "roaming" or "settings-ui" or "row-animations" or "service-views" or "header-actions" or "icons"] ||
+            if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
+                ["--layout", "portable" or "roaming" or "settings-ui" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
+                ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
                 args is ["--layout", var rowCase] && RowCase.All.Any(c => c.Name == rowCase))
             {
                 if (args[0] == "--scenario")
                 {
-                    ScenarioReport.CheckArguments(args[1], args[2]);
+                    ScenarioReport.CheckArguments(args[1], args[2], args.ElementAtOrDefault(4));
                     if (args[1] == "trace" && Console.ReadLine() != "start") return 1;
                 }
                 if (args[0] != "--inspect") Assembly.SetEntryAssembly(typeof(Constant).Assembly);
                 // 旧包的依赖由 Costura 模块初始化器解析，须先于 Inspect 的 JIT 编译执行。
                 RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
                 if (args[0] == "--layout")
-                    return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], "")) ? 0 : 1;
+                    return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], "", args.ElementAtOrDefault(2))) ? 0 : 1;
                 if (args[0] == "--scenario")
                 {
-                    bool Run() => ScenarioRun.Execute(args[1], args[2], args[3]);
+                    bool Run() => ScenarioRun.Execute(args[1], args[2], args[3], args.ElementAtOrDefault(4));
                     var success = args[2] == "BOnline" ? TestDesktop.Run(Run) : Run();
                     return success ? 0 : 1;
                 }
@@ -58,10 +59,10 @@ internal static class Program
                 return Compare(config, Path.GetFullPath(samples), original, previous, candidate) ? 0 : 1;
             }
 
-            if (args is ["--measure", var mode, var scenario, var inputs, var settings, var package, var output])
+            if (args is ["--measure", var mode, var scenario, var inputs, var settings, var package, var output, ..] && args.Length <= 8)
             {
                 using var config = OpenSnapshot(settings);
-                var capture = new ProcessCapture(mode, scenario, Path.GetFullPath(output));
+                var capture = new ProcessCapture(mode, scenario, Path.GetFullPath(output), args.ElementAtOrDefault(7));
                 return CheckPackage(config, package, Path.GetFullPath(inputs), capture: capture) ? 0 : 1;
             }
 
@@ -116,6 +117,14 @@ internal static class Program
                 return CheckPackage(config, iconPackage, layout: "icons") ? 0 : 1;
             }
 
+            if (args is ["--verify-warmup", var warmSnapshot, var warmPackage])
+            {
+                using var config = OpenSnapshot(warmSnapshot);
+                foreach (var strategy in new string?[] { null, "full", "minimal", "deferred" })
+                    if (!CheckPackage(config, warmPackage, layout: "warmup", warmup: strategy)) return 1;
+                return 0;
+            }
+
             if (args is ["--analyze", var report])
                 return TraceAnalysis.Analyze(report) ? 0 : 1;
 
@@ -143,13 +152,14 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-service-views <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-header-actions <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-icons <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-warmup <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
-                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json> [full|minimal|deferred 仅 A/B]");
                 Console.Error.WriteLine("      BOnline 在独立桌面测试唤起，向内置翻译服务发送固定样本。B 仍为离线回放。");
                 Console.Error.WriteLine("      diagnostic 和 trace 另支持 COcr、COcrPeers、CPeers、CLegacy、CLegacyPeers，Peers 表示遍历自动化树。");
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings <COcr、COcrPeers、C、CPeers 各至少三份 diagnostic 报告.json>");
-                Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、样本和便携包的至少三份报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、预热策略、样本和便携包的至少三份报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
                 return 2;
             }
@@ -213,7 +223,7 @@ internal static class Program
 
     private static bool CheckPackage(ZipArchive snapshot, string package,
         string? samples = null, List<Dictionary<string, double>>? runs = null, ProcessCapture? capture = null,
-        string? layout = null)
+        string? layout = null, string? warmup = null)
     {
         var root = Directory.CreateTempSubdirectory("STranslate-baseline-");
         try
@@ -256,6 +266,7 @@ internal static class Program
                 start.Environment["Logging__Console__LogLevel__Default"] = "None";
                 start.ArgumentList.Add("--layout");
                 start.ArgumentList.Add(layout);
+                if (warmup != null) start.ArgumentList.Add(warmup);
             }
             else start.ArgumentList.Add("--inspect");
             if (samples != null) start.ArgumentList.Add(samples);

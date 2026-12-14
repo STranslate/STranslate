@@ -69,7 +69,7 @@ internal sealed record Interval(string Name, double Milliseconds, int SampleCoun
     }
 }
 
-internal sealed class ProcessCapture(string mode, string scenario, string output)
+internal sealed class ProcessCapture(string mode, string scenario, string output, string? warmup = null)
 {
     private const int PollMilliseconds = 5;
 
@@ -77,7 +77,7 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
     {
         if (!output.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || File.Exists(output))
             throw new ArgumentException();
-        ScenarioReport.CheckArguments(mode, scenario);
+        ScenarioReport.CheckArguments(mode, scenario, warmup);
         var hash = BaselineSamples.Verify(samples);
         using var zip = File.OpenRead(package);
         var packageHash = Convert.ToHexString(SHA256.HashData(zip));
@@ -87,6 +87,7 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         start.ArgumentList.Add(mode);
         start.ArgumentList.Add(scenario);
         start.ArgumentList.Add(samples);
+        if (warmup != null) start.ArgumentList.Add(warmup);
         start.RedirectStandardInput = mode == "trace";
         start.Environment["Logging__Console__LogLevel__Default"] = "None";
         var readings = new List<MemorySample>();
@@ -121,7 +122,7 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         var report = new ScenarioReport(mode, scenario, child.Id, hash, packageHash, Stopwatch.Frequency,
             mode == "natural" ? PollMilliseconds : 0,
             Stopwatch.GetElapsedTime(begin, points.Single(p => p.Name == "tray").Timestamp).TotalMilliseconds,
-            points, intervals);
+            points, intervals, warmup);
         report.Validate();
         using var file = new FileStream(output, FileMode.CreateNew);
         JsonSerializer.Serialize(file, report, new JsonSerializerOptions { WriteIndented = true });

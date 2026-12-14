@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace MemoryBaseline;
 
 internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, string SampleHash, string PackageHash,
-    long ClockFrequency, int PollMilliseconds, double LaunchToTrayMs, Checkpoint[] Points, Interval[] Intervals)
+    long ClockFrequency, int PollMilliseconds, double LaunchToTrayMs, Checkpoint[] Points, Interval[] Intervals,
+    string? Warmup = null)
 {
     private const double MiB = 1024 * 1024;
 
@@ -12,8 +13,10 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         JsonSerializer.Deserialize<ScenarioReport>(File.ReadAllText(path), JsonSerializerOptions.Web)
         ?? throw new InvalidDataException();
 
-    public static void CheckArguments(string mode, string scenario)
+    public static void CheckArguments(string mode, string scenario, string? warmup = null)
     {
+        if (warmup != null && (scenario is not ("A" or "B") || warmup is not ("full" or "minimal" or "deferred")))
+            throw new ArgumentException();
         var supported = scenario is "A" or "B" or "BOnline" or "C" or "D" or "E1080" or "E4K" ||
             mode != "natural" && SettingsLifetime.IsSettings(scenario);
         if (mode is not ("natural" or "diagnostic" or "trace") || !supported)
@@ -22,7 +25,7 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
 
     public void Validate()
     {
-        CheckArguments(Mode, Scenario);
+        CheckArguments(Mode, Scenario, Warmup);
         var natural = Mode == "natural";
         if (Points.Length < 2 || Points[0].Name != "start" || ClockFrequency <= 0 ||
             !Points.Skip(1).Select(p => p.Name).SequenceEqual(Intervals.Select(i => i.Name)) ||
@@ -64,7 +67,7 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         if (runs.Length < 3) throw new InvalidDataException();
         foreach (var run in runs) run.Validate();
         if (runs.Select(r => (r.Pid, r.Points[0].Timestamp)).Distinct().Count() != runs.Length ||
-            runs.Select(r => (r.Mode, r.Scenario, r.PackageHash, r.SampleHash)).Distinct().Count() != 1 ||
+            runs.Select(r => (r.Mode, r.Scenario, r.PackageHash, r.SampleHash, r.Warmup)).Distinct().Count() != 1 ||
             runs.Any(r => !r.Points.Select(p => (p.Name, p.Settings != null))
                 .SequenceEqual(runs[0].Points.Select(p => (p.Name, p.Settings != null)))))
             throw new InvalidDataException();

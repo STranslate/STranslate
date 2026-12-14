@@ -181,6 +181,9 @@ public class MemoryBaselineTests
         Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, one]));
         Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, three with { SampleHash = "changed" }]));
         Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, three with { PackageHash = "other" }]));
+        Assert.Throws<InvalidDataException>(() => ScenarioReport.Summarize([one, two, three with { Warmup = "minimal" }]));
+        Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", "A", "unknown"));
+        Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", "C", "full"));
         Assert.Throws<InvalidDataException>(() => (one with { Mode = "diagnostic" }).Validate());
         Assert.Throws<InvalidDataException>(() => (one with { ClockFrequency = 2 }).Validate());
         Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", "E"));
