@@ -367,6 +367,13 @@ internal class UACHelper
         };
     }
 
+    // 任务计划程序默认给每个任务 72 小时的运行上限，到点会直接结束进程；
+    // 跳过 UAC 启动的 STranslate 是要一直开着的，0 表示不限时长。
+    private static string FormatExecutionTimeLimit(TimeSpan limit)
+    {
+        return limit > TimeSpan.Zero ? $"PT{limit.TotalHours:F0}H" : "PT0S";
+    }
+
     private static string CreateTaskXml(TaskConfiguration config)
     {
         string userSid = GetCurrentUserSid();
@@ -402,7 +409,7 @@ internal class UACHelper
         xml.AppendLine($"    <Hidden>{config.Hidden.ToString().ToLower()}</Hidden>");
         xml.AppendLine("    <RunOnlyIfIdle>false</RunOnlyIfIdle>");
         xml.AppendLine("    <WakeToRun>false</WakeToRun>");
-        xml.AppendLine($"    <ExecutionTimeLimit>PT{config.ExecutionTimeLimit.TotalHours:F0}H</ExecutionTimeLimit>");
+        xml.AppendLine($"    <ExecutionTimeLimit>{FormatExecutionTimeLimit(config.ExecutionTimeLimit)}</ExecutionTimeLimit>");
         xml.AppendLine($"    <Priority>{(int)config.Priority}</Priority>");
         xml.AppendLine("  </Settings>");
         xml.AppendLine("  <Actions Context=\"Author\">");
@@ -447,7 +454,7 @@ internal class UACHelper
         public string? Author { get; set; }
         public string? WorkingDirectory { get; set; }
         public TaskPriority Priority { get; set; } = TaskPriority.Normal;
-        public TimeSpan ExecutionTimeLimit { get; set; } = TimeSpan.FromHours(72);
+        public TimeSpan ExecutionTimeLimit { get; set; } = TimeSpan.Zero;
         public bool AllowStartOnDemand { get; set; } = true;
         public bool DisallowStartIfOnBatteries { get; set; } = false;
         public bool StopIfGoingOnBatteries { get; set; } = false;
