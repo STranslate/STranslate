@@ -166,6 +166,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             if (scenario == "settings-ui") await VerifySettingsUiAsync();
             else if (scenario == "row-animations") await VerifyRowAnimationsAsync(main);
             else if (scenario == "service-views") await VerifyServiceViewsAsync(main);
+            else if (scenario == "header-actions") await VerifyHeaderActionsAsync(main, settings);
             else if (RowCase.All.FirstOrDefault(c => c.Name == scenario) is { } test)
                 await VerifyRowsAsync(main, test);
             else await VerifyLayoutAsync(main, settings);

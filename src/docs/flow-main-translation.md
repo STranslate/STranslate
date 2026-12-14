@@ -95,6 +95,12 @@
 
 点击钉住按钮执行临时翻译时，该服务从按钮区移入结果区。下一次整体翻译重置临时显示后，按钮恢复。启停、切换模式和排序只更新受影响的项。翻译调度和服务设置仍使用完整服务集合。
 
+### 标题栏操作与快速切换服务
+
+[标题栏](../STranslate/Controls/HeaderControl.xaml)按 `Settings.MainHeaderVisibleActions` 的顺序显示操作。[模板选择器](../STranslate/Controls/HeaderActionTemplateSelector.cs)以 [MainHeaderActions](../STranslate/Core/MainHeaderActions.cs) 的标识查找模板。历史导航占一个排序位置，包含后退和前进两个按钮。
+
+[HeaderControl](../STranslate/Controls/HeaderControl.cs) 共用一个服务切换弹层。打开时定位到当前按钮的容器，配置改变时关闭并解除定位。弹层通过 `QuickServiceItems` 列出翻译、OCR、朗读和生词本服务，保留已禁用项，方便重新启用。切换翻译服务会同步更新上面的结果区和钉住按钮。
+
 ### 翻译前替换
 作用范围：主窗口自动/手动翻译和词典查询（包括截图、划词、剪贴板等汇入主窗口的取词入口）、替换翻译、图片翻译的各文本块。规则仅处理发送文本，保留输入原文；OCR 识别过程、回译、朗读、生词本保存及历史展示不执行规则。查看历史使用当时快照，从历史重新发起翻译则使用当前规则。设置卡片列出适用功能；规则弹窗顶部只显示一句摘要，完整范围移至开关旁的“适用范围”提示，悬停 100 ms 查看。
 
