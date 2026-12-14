@@ -143,6 +143,7 @@ public class PluginManager : IDisposable
             // 将新插件移动到目标位置
             var targetPath = oldPlugin.PluginDirectory + Constant.NeedUpgrade;
             Helper.MoveDirectory(extractPath, targetPath);
+            PluginIconCache.Shared.Invalidate(oldPlugin.IconPath);
 
             return true;
         }
@@ -162,6 +163,7 @@ public class PluginManager : IDisposable
         MarkDirectoryForDeletion(Path.Combine(DataLocation.PluginSettingsDirectory, combineName));
         MarkDirectoryForDeletion(Path.Combine(DataLocation.PluginCacheDirectory, combineName));
 
+        PluginIconCache.Shared.Invalidate(metaData.IconPath);
         _pluginMetaDatas.Remove(metaData);
 
         return true;
@@ -372,6 +374,7 @@ public class PluginManager : IDisposable
 
             if (result.IsSuccess)
             {
+                PluginIconCache.Shared.Invalidate(metaData.IconPath);
                 _logger.LogInformation($"插件加载成功: {result.PluginMetaData?.Name}");
             }
             else

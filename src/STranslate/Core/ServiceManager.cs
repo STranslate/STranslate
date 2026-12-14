@@ -230,6 +230,7 @@ public class ServiceManager
             service.IconPath != service.MetaData.IconPath)
         {
             Helper.TryDeleteFile(service.IconPath);
+            PluginIconCache.Shared.Invalidate(service.IconPath);
         }
 
         service.Dispose();

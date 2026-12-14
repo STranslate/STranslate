@@ -114,10 +114,10 @@
                         DockPanel.Dock="Left"
                         Orientation="Horizontal"
                         Spacing="10">
-                        <Image
+                        <control:PluginIcon
                             Width="{DynamicResource STControlFontSize18}"
                             Height="{DynamicResource STControlFontSize18}"
-                            Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                            File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                         <TextBlock
                             VerticalAlignment="Center"
                             FontSize="{DynamicResource STControlFontSize12}"
@@ -475,10 +475,10 @@
                         DockPanel.Dock="Left"
                         Orientation="Horizontal"
                         Spacing="10">
-                        <Image
+                        <control:PluginIcon
                             Width="{DynamicResource STControlFontSize18}"
                             Height="{DynamicResource STControlFontSize18}"
-                            Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                            File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                         <TextBlock
                             VerticalAlignment="Center"
                             FontSize="{DynamicResource STControlFontSize12}"

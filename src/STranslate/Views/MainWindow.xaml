@@ -228,10 +228,10 @@
                                                 IsChecked="{Binding Source={StaticResource SvcProxy}, Path=Data.Options.ExecMode, Converter={cnvt:ExecutionModeBoolConverter}, ConverterParameter=Pinned}" />
                                         </ContextMenu>
                                     </Button.ContextMenu>
-                                    <Image
+                                    <control:PluginIcon
                                         Height="{DynamicResource STControlFontSize18}"
                                         Margin="6"
-                                        Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                                        File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                                 </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

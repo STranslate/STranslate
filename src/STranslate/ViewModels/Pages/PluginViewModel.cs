@@ -634,6 +634,7 @@ public partial class PluginViewModel : ObservableObject
                 // 执行升级
                 if (_pluginService.UpgradePlugin(result.ExistingPlugin, spkgPath))
                 {
+                    PluginIconCache.Shared.Invalidate(plugin.IconUrl);
                     _snackbar.ShowSuccess(_i18n.GetTranslation("PluginInstallSuccess"));
                     // 刷新所有插件的安装状态
                     UpdatePluginStatus();

@@ -106,7 +106,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Image Height="{DynamicResource STControlFontSize18}" Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                <control:PluginIcon Height="{DynamicResource STControlFontSize18}" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                 <control:EditableTextBlock
                     x:Name="NameEditor"
                     Grid.Column="1"
@@ -239,7 +239,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Image Height="{DynamicResource STControlFontSize18}" Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                <control:PluginIcon Height="{DynamicResource STControlFontSize18}" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                 <control:EditableTextBlock
                     x:Name="NameEditor"
                     Grid.Column="1"
@@ -406,7 +406,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Image Height="{DynamicResource STControlFontSize18}" Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                <control:PluginIcon Height="{DynamicResource STControlFontSize18}" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                 <control:EditableTextBlock
                     x:Name="NameEditor"
                     Grid.Column="1"

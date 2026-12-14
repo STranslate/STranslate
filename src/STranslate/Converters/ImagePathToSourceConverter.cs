@@ -1,33 +1,23 @@
+using STranslate.Core;
 using System.Globalization;
 using System.IO;
 using System.Windows.Data;
 using System.Windows.Markup;
-using System.Windows.Media.Imaging;
 
 namespace STranslate.Converters;
 
 /// <summary>
-/// 将图片文件路径转为 <see cref="BitmapImage"/>，使用 <see cref="BitmapCacheOption.OnLoad"/>
-/// 立即关闭文件流，避免 WPF 默认行为锁定文件导致后续删除/覆盖失败。
+/// 图标控件按自身 DPI 选择规格。直接绑定 Image.Source 时可用参数指定解码像素数。
 /// </summary>
 public class ImagePathToSourceConverter : MarkupExtension, IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is not string path || string.IsNullOrWhiteSpace(path))
-            return null;
-
-        if (!File.Exists(path))
-            return null;
-
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-        image.UriSource = new Uri(path, UriKind.RelativeOrAbsolute);
-        image.EndInit();
-        image.Freeze();
-        return image;
+        var file = PluginIconCache.FileAt(value as string);
+        // 同路径覆盖也会触发 Service.IconPath 通知。独立的文件描述让依赖属性收到这次更新。
+        if (targetType == typeof(FileInfo)) return file;
+        var pixels = int.TryParse(parameter?.ToString(), out var size) && size > 0 ? size : 32;
+        return PluginIconCache.Shared.Load(file, pixels);
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

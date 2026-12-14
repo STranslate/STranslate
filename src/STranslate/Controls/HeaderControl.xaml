@@ -213,11 +213,11 @@
                                                                             Foreground="{DynamicResource {x:Static ui:ThemeKeys.AccentTextFillColorPrimaryBrushKey}}"
                                                                             Icon="{x:Static ui:FluentSystemIcons.Checkmark_20_Regular}"
                                                                             Visibility="{Binding Service.IsEnabled, Converter={cnvt:BoolToVisibilityConverter}}" />
-                                                                        <Image
+                                                                        <control:PluginIcon
                                                                             Grid.Column="1"
                                                                             Width="20"
                                                                             Height="20"
-                                                                            Source="{Binding Service.IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                                                                            File="{Binding Service.IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                                                                         <TextBlock
                                                                             Grid.Column="2"
                                                                             MaxWidth="180"

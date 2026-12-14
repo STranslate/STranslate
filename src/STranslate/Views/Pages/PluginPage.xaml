@@ -115,12 +115,12 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Image
+                    <control:PluginIcon
                         Grid.Column="0"
                         Width="32"
                         Height="32"
                         VerticalAlignment="Center"
-                        Source="{Binding IconPath}"
+                        File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}"
                         Stretch="Uniform" />
 
                     <Grid Grid.Column="2">
@@ -215,12 +215,12 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Image
+                    <control:PluginIcon
                         Grid.Column="0"
                         Width="32"
                         Height="32"
                         VerticalAlignment="Center"
-                        Source="{Binding IconUrl}"
+                        Url="{Binding IconUrl}"
                         Stretch="Uniform" />
 
                     <Grid Grid.Column="2">

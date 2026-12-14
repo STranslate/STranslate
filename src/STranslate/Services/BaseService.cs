@@ -135,20 +135,28 @@ public abstract partial class BaseService : ObservableObject, IDisposable
         if (dialog.ShowDialog() != true)
             return false;
 
-        var sourcePath = dialog.FileName;
+        SetIcon(service, dialog.FileName);
+        return true;
+    }
+
+    internal static void SetIcon(Service service, string sourcePath)
+    {
         var iconsDir = Path.Combine(service.MetaData.PluginSettingsDirectoryPath, "icons");
         Directory.CreateDirectory(iconsDir);
 
         var destName = $"{service.ServiceID}{Path.GetExtension(sourcePath)}";
         var destPath = Path.Combine(iconsDir, destName);
 
-        // 若已有旧图标文件（不同扩展名），先删除
+        // 先拷贝新图再清理其他扩展名，避免选中当前图标时先删除源文件。
+        if (!string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(destPath), StringComparison.OrdinalIgnoreCase))
+            File.Copy(sourcePath, destPath, overwrite: true);
         foreach (var f in Directory.EnumerateFiles(iconsDir, $"{service.ServiceID}.*"))
-            Helper.TryDeleteFile(f);
+        {
+            PluginIconCache.Shared.Invalidate(f);
+            if (!string.Equals(f, destPath, StringComparison.OrdinalIgnoreCase)) Helper.TryDeleteFile(f);
+        }
 
-        File.Copy(sourcePath, destPath, overwrite: true);
         service.IconPath = destPath;  // setter 始终触发通知，UI 重新加载；同时落盘相对路径
-        return true;
     }
 
     /// <summary>
@@ -162,6 +170,7 @@ public abstract partial class BaseService : ObservableObject, IDisposable
         {
             var iconsDir = Path.GetDirectoryName(service.IconPath);
             Helper.TryDeleteFile(service.IconPath);
+            PluginIconCache.Shared.Invalidate(service.IconPath);
 
             // 图标文件删除后若 icons 目录为空，一并清理
             if (!string.IsNullOrEmpty(iconsDir) &&
@@ -171,6 +180,7 @@ public abstract partial class BaseService : ObservableObject, IDisposable
                 Helper.TryDeleteDirectory(iconsDir);
             }
         }
+        PluginIconCache.Shared.Invalidate(service.MetaData.IconPath);
         service.IconPath = string.Empty;  // getter 回退 MetaData.IconPath，触发落盘 null
     }
 
