@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 
 namespace MemoryBaseline;
 
-// 只由父进程在本轮诊断子进程的同步点调用。地址区间仅供本机与分配栈求交，公开结果只用汇总。
+// 原生跟踪由父进程扫描子进程，渲染对照只扫描自身的写合并区。地址区间仅供本机与分配栈求交。
 internal static class ResidentPages
 {
     private const uint MemCommit = 0x1000, MemPrivate = 0x20000, MemMapped = 0x40000, MemImage = 0x1000000;
@@ -60,7 +60,11 @@ internal static class ResidentPages
             [.. SplitGc(ranges, segments)], segments.Length != 0);
     }
 
-    private static List<Range> Scan(Process child)
+    // 渲染对照只查询写合并区。软件渲染可能完全没有这类页，不附加 CLR 或读取 GC 段。
+    internal static long WriteCombineBytes(Process process) =>
+        Scan(process, writeCombineOnly: true).Sum(r => checked((long)(r.End - r.Start)));
+
+    private static List<Range> Scan(Process child, bool writeCombineOnly = false)
     {
         var handle = child.SafeHandle;
         var ranges = new List<Range>();
@@ -75,13 +79,13 @@ internal static class ResidentPages
             {
                 var error = Marshal.GetLastWin32Error();
                 // 到达可访问地址上界后 VirtualQueryEx 返回 ERROR_INVALID_PARAMETER。
-                if (error == 87 && ranges.Count > 0 && !child.HasExited) return ranges;
+                if (error == 87 && cursor > 0 && (writeCombineOnly || ranges.Count > 0) && !child.HasExited) return ranges;
                 throw new Win32Exception(error);
             }
             var end = checked((ulong)region.BaseAddress + region.RegionSize);
             if (size != regionSize || end <= cursor || end % PageSize != 0)
                 throw new InvalidDataException();
-            if (region.State == MemCommit)
+            if (region.State == MemCommit && (!writeCombineOnly || (region.Protect & PageWriteCombine) != 0))
             {
                 while (cursor < end)
                 {

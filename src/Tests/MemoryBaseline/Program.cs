@@ -22,6 +22,32 @@ internal static class Program
     {
         try
         {
+            if (args is ["--render", var renderer, var scene, var renderInputs, var snapshotFile, var renderZip, var reportFile])
+            {
+                using var config = OpenSnapshot(snapshotFile);
+                return CheckPackage(config, renderZip, Path.GetFullPath(renderInputs),
+                    render: new RenderCapture(renderer, scene, Path.GetFullPath(reportFile))) ? 0 : 1;
+            }
+            if (args is ["--render-child", var childRenderer, var childScene, var childInputs])
+            {
+                RenderCapture.CheckArguments(childRenderer, childScene);
+                Assembly.SetEntryAssembly(typeof(Constant).Assembly);
+                RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
+                bool RunRendering()
+                {
+                    if (childRenderer == "software")
+                        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+                    return ScenarioRun.Execute("render", childScene, childInputs, renderer: childRenderer);
+                }
+                // 本机 OCR 在独立桌面上会异常退出，图片场景沿用离线基线的窗口遮蔽流程。
+                var success = childScene is "C20" or "C50" ? TestDesktop.Run(RunRendering) : RunRendering();
+                return success ? 0 : 1;
+            }
+            if (args is ["--render-summary", .. var renderFiles])
+            {
+                RenderReport.Summarize(renderFiles.Select(RenderReport.Read).ToArray(), Console.Out);
+                return 0;
+            }
             if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
                 ["--layout", "portable" or "roaming" or "settings-ui" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
                 ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
@@ -169,6 +195,8 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、预热策略、样本和便携包的至少三份报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze-native <native 或 va 模式的报告.json> [同轮 WPR 虚拟分配.etl，va 必填]");
+                Console.Error.WriteLine("      MemoryBaseline --render <default|software> <C20|C50|E1080|E4K> <样本目录> <配置快照> <便携包.zip> <新报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --render-summary <同包、同渲染模式、同场景的至少三份报告.json>");
                 return 2;
             }
 
@@ -231,7 +259,7 @@ internal static class Program
 
     private static bool CheckPackage(ZipArchive snapshot, string package,
         string? samples = null, List<Dictionary<string, double>>? runs = null, ProcessCapture? capture = null,
-        string? layout = null, string? warmup = null)
+        string? layout = null, string? warmup = null, RenderCapture? render = null)
     {
         var root = Directory.CreateTempSubdirectory("STranslate-baseline-");
         try
@@ -263,6 +291,7 @@ internal static class Program
                 Environment = { ["TEMP"] = root.FullName, ["TMP"] = root.FullName }
             };
             if (capture != null) return capture.Run(start, samples!, package);
+            if (render != null) return render.Run(start, samples!, package);
             if (layout != null)
             {
                 // Windows 仅返回实际存在的特殊文件夹，应用启动时会检查启动项目录。

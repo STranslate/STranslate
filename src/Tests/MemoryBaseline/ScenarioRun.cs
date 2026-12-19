@@ -23,7 +23,7 @@ using System.Windows.Threading;
 
 namespace MemoryBaseline;
 
-internal sealed partial class ScenarioRun(string mode, string scenario, string samples, string? warmup = null)
+internal sealed partial class ScenarioRun(string mode, string scenario, string samples, string? warmup = null, string? renderer = null)
 {
     // 不进入单实例、通知安装、全局热键、后台更新和远程备份流程。
     private sealed class IsolatedApp : App
@@ -40,10 +40,10 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
 
     private static T Get<T>() where T : class => Ioc.Default.GetRequiredService<T>();
 
-    public static bool Execute(string mode, string scenario, string samples, string? warmup = null)
+    public static bool Execute(string mode, string scenario, string samples, string? warmup = null, string? renderer = null)
     {
         Program.CheckIsolation(mode == "layout" && scenario == "roaming");
-        var run = new ScenarioRun(mode, scenario, samples, warmup);
+        var run = new ScenarioRun(mode, scenario, samples, warmup, renderer);
         try
         {
             Prepare(scenario, samples);
@@ -76,7 +76,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             }).Task.Unwrap();
             Dispatcher.PushFrame(frame);
             task.GetAwaiter().GetResult();
-            if (mode != "layout")
+            if (mode is not ("layout" or "render"))
             {
                 File.WriteAllText("points.tmp", JsonSerializer.Serialize(run._points));
                 File.Move("points.tmp", "points.json");
@@ -116,6 +116,12 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     private void Mark(string name)
     {
         if (mode == "layout") return;
+        if (mode == "render")
+        {
+            if (name is "tray" or "imageReady" or "ocr" or "imageTranslated" or "retryOcr" or "retried" or "pinOnly")
+                MarkRender(name);
+            return;
+        }
         int? live = _closed.Count == 0 ? null : _closed.Count(w => w.IsAlive);
         if (mode == "natural")
         {
@@ -177,6 +183,11 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         if (main.IsVisible || main.FindName("PART_NotifyIcon") is not FrameworkElement { Visibility: Visibility.Visible })
             throw new InvalidOperationException();
         Mark("tray");
+        if (mode == "render")
+        {
+            await RunRenderAsync();
+            return;
+        }
         if (mode == "layout")
         {
             if (scenario == "settings-ui") await VerifySettingsUiAsync();
@@ -200,7 +211,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             case var name when SettingsLifetime.IsSettings(name):
                 for (var round = 1; round <= SettingsLifetime.Rounds; round++)
                 {
-                    await SettingsAsync();
+                    await SettingsAsync(scenario);
                     await Idle();
                     Mark($"settings{round}");
                 }
@@ -218,12 +229,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
                 break;
             default: throw new ArgumentException();
         }
-        // Windows 计时器可能略早唤醒，按采样使用的同一时钟确认已等满 60 秒。
-        var idle = TimeSpan.FromSeconds(60);
-        await Task.Delay(idle);
-        while (Stopwatch.GetElapsedTime(_points[^1].Timestamp) < idle)
-            await Task.Delay(1);
-        await Idle();
+        await WaitIdleMinuteAsync(_points[^1].Timestamp);
         Mark("idle60");
         if (scenario is "B" or "BOnline")
         {
@@ -232,11 +238,26 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         }
         if (mode != "natural")
         {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+            CollectForDiagnostics();
             Mark("afterGc");
         }
+    }
+
+    private static async Task WaitIdleMinuteAsync(long start)
+    {
+        // Windows 计时器可能略早唤醒，按采样使用的同一时钟确认已等满 60 秒。
+        var idle = TimeSpan.FromSeconds(60);
+        await Task.Delay(idle);
+        while (Stopwatch.GetElapsedTime(start) < idle)
+            await Task.Delay(1);
+        await Idle();
+    }
+
+    private static void CollectForDiagnostics()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 
     private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -250,9 +271,9 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
 
-    // 保留 HWND 和 WPF 布局流程，但不在用户桌面上弹窗或抢焦点。
     private static async Task ShowAsync(Window window, bool waitForFrame = false)
     {
+        // 保留 HWND 和 WPF 布局流程，但不在用户桌面上弹窗或抢焦点。
         window.ShowActivated = false;
         window.ShowInTaskbar = false;
         var hwnd = new WindowInteropHelper(window).EnsureHandle();
@@ -393,22 +414,25 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         lifetime?.Visit(window, content, control);
     }
 
-    private async Task SettingsAsync()
+    private async Task SettingsAsync(string settingsScenario)
     {
         var window = new SettingsWindow();
         var first = CollectPages && _closed.Count == 0;
         if (first) Mark("settingsCreated");
-        await ShowAsync(window, waitForFrame: first);
+        if (mode == "render") await ShowSettingsAsync(window);
+        else await ShowAsync(window, waitForFrame: first);
         if (first) Mark("settingsFrame");
         var services = Get<ServiceManager>().AllServices.ToDictionary(s => s.ServiceID);
         var config = Get<ServiceSettings>();
         var ordered = config.OcrSvcDatas.Concat(config.TranSvcDatas).Select(d => services[d.SvcID]);
-        foreach (var name in SettingsLifetime.Services(scenario))
+        foreach (var name in SettingsLifetime.Services(settingsScenario))
         {
             var selected = ordered.First(s => s.MetaData.AssemblyName == $"STranslate.Plugin.{name}" &&
-                (SettingsLifetime.IsLegacy(scenario) ? !s.MetaData.IsPrePlugin && s.MetaData.Version == "1.0.0" : s.MetaData.IsPrePlugin));
+                (SettingsLifetime.IsLegacy(settingsScenario) ? !s.MetaData.IsPrePlugin && s.MetaData.Version == "1.0.0" : s.MetaData.IsPrePlugin));
             await CheckSettingsPageAsync(window, name.StartsWith("Ocr.") ? "OcrPage" : "TranslatePage", selected, _settingsLifetime);
         }
+        if (mode == "render" && _closed.Count == 0)
+            _interaction = await RenderInteraction.MeasureAsync(window);
         window.Close();
         _settingsLifetime?.Closed(window);
         _closed.Add(new WeakReference(window));
