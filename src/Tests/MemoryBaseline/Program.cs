@@ -30,7 +30,7 @@ internal static class Program
                 if (args[0] == "--scenario")
                 {
                     ScenarioReport.CheckArguments(args[1], args[2], args.ElementAtOrDefault(4));
-                    if (args[1] == "trace" && Console.ReadLine() != "start") return 1;
+                    if (args[1] is "trace" or "native" && Console.ReadLine() != "start") return 1;
                 }
                 if (args[0] != "--inspect") Assembly.SetEntryAssembly(typeof(Constant).Assembly);
                 // 旧包的依赖由 Costura 模块初始化器解析，须先于 Inspect 的 JIT 编译执行。
@@ -128,6 +128,12 @@ internal static class Program
             if (args is ["--analyze", var report])
                 return TraceAnalysis.Analyze(report) ? 0 : 1;
 
+            if (args is ["--analyze-native", var nativeReport, ..] && args.Length <= 3)
+            {
+                NativeAnalysis.Analyze(nativeReport, Console.Out, args.ElementAtOrDefault(2));
+                return 0;
+            }
+
             if (args is ["--verify-layout", var backup, _, ..])
             {
                 using var config = OpenSnapshot(backup);
@@ -155,12 +161,14 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-warmup <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
-                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json> [full|minimal|deferred 仅 A/B]");
+                Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace|native|va> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json> [full|minimal|deferred 仅 A/B]");
+                Console.Error.WriteLine("      native 与 va 仅测默认预热的 A、B、C、E1080、E4K。native 生成堆 ETL 和转储，va 记录时点和驻留页，需另外录制 WPR。原始文件仅限本机。");
                 Console.Error.WriteLine("      BOnline 在独立桌面测试唤起，向内置翻译服务发送固定样本。B 仍为离线回放。");
                 Console.Error.WriteLine("      diagnostic 和 trace 另支持 COcr、COcrPeers、CPeers、CLegacy、CLegacyPeers，Peers 表示遍历自动化树。");
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings <COcr、COcrPeers、C、CPeers 各至少三份 diagnostic 报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、预热策略、样本和便携包的至少三份报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --analyze-native <native 或 va 模式的报告.json> [同轮 WPR 虚拟分配.etl，va 必填]");
                 return 2;
             }
 

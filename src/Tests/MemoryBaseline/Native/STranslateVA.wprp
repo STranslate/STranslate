@@ -1,0 +1,25 @@
+<WindowsPerformanceRecorder Version="1.0">
+  <Profiles>
+    <SystemCollector Id="Collector" Name="STranslate Virtual Memory">
+      <BufferSize Value="256"/>
+      <Buffers Value="512"/>
+    </SystemCollector>
+    <SystemProvider Id="VirtualMemory">
+      <Keywords>
+        <Keyword Value="ProcessThread"/>
+        <Keyword Value="Loader"/>
+        <Keyword Value="VirtualAllocation"/>
+      </Keywords>
+      <Stacks>
+        <Stack Value="VirtualAllocation"/>
+      </Stacks>
+    </SystemProvider>
+    <Profile Id="STranslateVA.Verbose.File" Name="STranslateVA" Description="STranslate virtual allocation stacks" LoggingMode="File" DetailLevel="Verbose">
+      <Collectors>
+        <SystemCollectorId Value="Collector">
+          <SystemProviderId Value="VirtualMemory"/>
+        </SystemCollectorId>
+      </Collectors>
+    </Profile>
+  </Profiles>
+</WindowsPerformanceRecorder>

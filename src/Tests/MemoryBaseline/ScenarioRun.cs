@@ -32,6 +32,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     }
 
     private readonly List<Checkpoint> _points = [];
+    private bool CollectPages => mode is "native" or "va";
     private readonly List<WeakReference> _closed = [];
     private readonly SettingsLifetime? _settingsLifetime = mode != "natural" && SettingsLifetime.IsSettings(scenario)
         ? new SettingsLifetime(scenario) : null;
@@ -80,7 +81,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
                 File.WriteAllText("points.tmp", JsonSerializer.Serialize(run._points));
                 File.Move("points.tmp", "points.json");
             }
-            var finished = mode != "trace" || Console.ReadLine() == "done";
+            var finished = mode is not ("trace" or "native") || Console.ReadLine() == "done";
             ((MainWindow)app.MainWindow).Dispose();
             return finished;
         }
@@ -125,8 +126,21 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         {
             _points.Add(new(name, Stopwatch.GetTimestamp(), null, GC.GetGCMemoryInfo().TotalCommittedBytes,
                 GC.GetTotalAllocatedBytes(precise: true), live, _settingsLifetime?.Snapshot()));
+            if (CollectPages && NeedsPageScan(name))
+            {
+                // 由父进程查询，不把扫描缓冲区计入被测进程。完成后再进入下一个操作。
+                File.WriteAllText("scan.tmp", name);
+                File.Move("scan.tmp", "scan.ready");
+                if (Console.ReadLine() != "continue") throw new InvalidOperationException();
+            }
         }
     }
+
+    internal static bool NeedsPageScan(string name) => name is
+        "start" or "resources" or "services" or "mainCreated" or "tray" or "firstFrame" or "translated" or
+        "hidden" or "settingsCreated" or "settingsFrame" or "settings1" or "settings5" or "settings10" or
+        "settings20" or "captureSample" or "imageReady" or "imageTranslated" or "pinOnly" or "closed" or
+        "idle60" or "afterGc";
 
     private async Task RunAsync(IsolatedApp app)
     {
@@ -155,6 +169,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         var main = new MainWindow { Title = Constant.AppName };
         app.MainWindow = main;
         new WindowInteropHelper(main).EnsureHandle();
+        if (CollectPages) Mark("mainCreated");
         settings.LazyInitialize();
         if (warmup == null) PrepareHiddenLayout(main);
         else MeasureWarmup(main, warmup);
@@ -236,13 +251,13 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     private static extern int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
 
     // 保留 HWND 和 WPF 布局流程，但不在用户桌面上弹窗或抢焦点。
-    private static async Task ShowAsync(Window window)
+    private static async Task ShowAsync(Window window, bool waitForFrame = false)
     {
         window.ShowActivated = false;
         window.ShowInTaskbar = false;
         var hwnd = new WindowInteropHelper(window).EnsureHandle();
         Marshal.ThrowExceptionForHR(DwmSetWindowAttribute(hwnd, 13, 1, sizeof(int))); // DWMWA_CLOAK
-        if (window is not MainWindow)
+        if (window is not MainWindow && !waitForFrame)
         {
             window.Show();
             await Idle();
@@ -323,9 +338,10 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     {
         var file = scenario == "E1080" ? BaselineSamples.FullHd : BaselineSamples.UltraHd;
         using var image = new System.Drawing.Bitmap(Path.Combine(samples, file));
+        if (CollectPages) Mark("captureSample");
         var source = new ImageTranslateCompactWindow();
         source.PlaceForCapture(null, image.Size);
-        await ShowAsync(source);
+        await ShowAsync(source, waitForFrame: CollectPages);
         var vm = (ImageTranslateWindowViewModel)source.DataContext;
         Mark("imageReady");
         await vm.ExecuteCommand.ExecuteAsync(image);
@@ -380,7 +396,10 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     private async Task SettingsAsync()
     {
         var window = new SettingsWindow();
-        await ShowAsync(window);
+        var first = CollectPages && _closed.Count == 0;
+        if (first) Mark("settingsCreated");
+        await ShowAsync(window, waitForFrame: first);
+        if (first) Mark("settingsFrame");
         var services = Get<ServiceManager>().AllServices.ToDictionary(s => s.ServiceID);
         var config = Get<ServiceSettings>();
         var ordered = config.OcrSvcDatas.Concat(config.TranSvcDatas).Select(d => services[d.SvcID]);

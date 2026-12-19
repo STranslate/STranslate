@@ -72,6 +72,7 @@ internal sealed record Interval(string Name, double Milliseconds, int SampleCoun
 internal sealed class ProcessCapture(string mode, string scenario, string output, string? warmup = null)
 {
     private const int PollMilliseconds = 5;
+    internal static readonly TimeSpan CaptureTimeout = TimeSpan.FromMinutes(5);
 
     public bool Run(ProcessStartInfo start, string samples, string package)
     {
@@ -83,23 +84,27 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         var packageHash = Convert.ToHexString(SHA256.HashData(zip));
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         var pointsFile = Path.Combine(start.WorkingDirectory, "points.json");
+        if (mode is "native" or "va" && File.Exists(Path.ChangeExtension(output, ".pages.json")))
+            throw new IOException();
         start.ArgumentList.Add("--scenario");
         start.ArgumentList.Add(mode);
         start.ArgumentList.Add(scenario);
         start.ArgumentList.Add(samples);
         if (warmup != null) start.ArgumentList.Add(warmup);
-        start.RedirectStandardInput = mode == "trace";
+        start.RedirectStandardInput = mode is "trace" or "native" or "va";
         start.Environment["Logging__Console__LogLevel__Default"] = "None";
         var readings = new List<MemorySample>();
         var begin = Stopwatch.GetTimestamp();
         using var child = Process.Start(start)!;
         try
         {
-            if (mode == "trace")
+            if (mode is "trace" or "native")
                 Trace(child, pointsFile);
+            else if (mode == "va")
+                WriteScans(WaitForPoints(child, pointsFile));
             while (!child.WaitForExit(mode == "natural" ? PollMilliseconds : 100))
             {
-                if (Stopwatch.GetElapsedTime(begin) > TimeSpan.FromMinutes(5)) throw new TimeoutException();
+                if (Stopwatch.GetElapsedTime(begin) > CaptureTimeout) throw new TimeoutException();
                 if (mode != "natural") continue;
                 try { readings.Add(MemorySample.Read(child.SafeHandle)); }
                 catch (Win32Exception) when (child.HasExited) { break; }
@@ -129,11 +134,39 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         return true;
     }
 
-    // 仅显式 trace 模式生成可能包含私密配置的文件。会话只跟踪本轮子进程，绝不停止其他录制。
+    // 只对本轮进程查询驻留页。父进程完成本次扫描并删除信号后，场景才能继续。
+    private List<ResidentPages.Snapshot> WaitForPoints(Process target, string pointsFile)
+    {
+        var ready = Path.Combine(Path.GetDirectoryName(pointsFile)!, "scan.ready");
+        var scans = new List<ResidentPages.Snapshot>();
+        var wait = Stopwatch.StartNew();
+        while (!File.Exists(pointsFile))
+        {
+            if (target.WaitForExit(mode == "trace" ? 50 : 10) && !File.Exists(pointsFile))
+                throw new InvalidOperationException();
+            if (wait.Elapsed > CaptureTimeout) throw new TimeoutException();
+            if (mode == "trace" || !File.Exists(ready)) continue;
+            var name = File.ReadAllText(ready);
+            if (!ScenarioRun.NeedsPageScan(name)) throw new InvalidDataException();
+            scans.Add(ResidentPages.Capture(target, name));
+            File.Delete(ready);
+            target.StandardInput.WriteLine("continue");
+        }
+        return scans;
+    }
+
+    private void WriteScans(List<ResidentPages.Snapshot> scans)
+    {
+        using var stream = new FileStream(Path.ChangeExtension(output, ".pages.json"), FileMode.CreateNew);
+        JsonSerializer.Serialize(stream, scans);
+    }
+
+    // 只有显式 trace / native 模式生成完整转储。会话只跟踪本轮子进程。
     private void Trace(Process child, string pointsFile)
     {
         var trace = Path.ChangeExtension(output, ".etl");
         var dump = Path.ChangeExtension(output, ".dmp");
+        List<ResidentPages.Snapshot> scans;
         if (File.Exists(trace) || File.Exists(dump)) throw new IOException();
         var session = $"STranslate-{Guid.NewGuid():N}";
         RunTool("xperf", "-start", session, "-heap", "-Pids", child.Id.ToString(),
@@ -141,12 +174,7 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         try
         {
             child.StandardInput.WriteLine("start");
-            var wait = Stopwatch.StartNew();
-            while (!File.Exists(pointsFile))
-            {
-                if (child.WaitForExit(50)) throw new InvalidOperationException();
-                if (wait.Elapsed > TimeSpan.FromMinutes(5)) throw new TimeoutException();
-            }
+            scans = WaitForPoints(child, pointsFile);
         }
         finally
         {
@@ -155,6 +183,7 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         // 子进程结束后会移除隔离目录。完整转储保留映射的程序集，便于离线解析引用链和模块地址。
         RunTool("dotnet-dump", "collect", "--type", "Full", "--process-id", child.Id.ToString(), "--output", dump);
         child.StandardInput.WriteLine("done");
+        if (mode == "native") WriteScans(scans);
     }
 
     private static void RunTool(string command, params string[] args)
