@@ -15,7 +15,6 @@ using STranslate.ViewModels;
 using STranslate.Views;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Text;
 using System.Windows;
 using System.Windows.Interop;
@@ -150,9 +149,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
                     services.AddTransient<OcrWindowViewModel>();
                     services.AddTransient<ImageTranslateWindowViewModel>();
 
-                    // 自动注册页面
-                    services.AddScopedFromNamespace("STranslate.ViewModels.Pages", Assembly.GetExecutingAssembly());
-                    services.AddScopedFromNamespace("STranslate.Views.Pages", Assembly.GetExecutingAssembly());
+                    services.AddSettingsPages();
 
                     services.AddSingleton<UpdaterService>();
                     services.AddSingleton<AutoUpdateCheckerService>();

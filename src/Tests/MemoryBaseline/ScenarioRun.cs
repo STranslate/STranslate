@@ -115,7 +115,12 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
 
     private void Mark(string name)
     {
-        if (mode == "layout") return;
+        if (mode == "layout")
+        {
+            if (scenario is "pages" or "pages-scan")
+                CheckAssemblies(name, scenario == "pages-scan" && name != "start");
+            return;
+        }
         if (mode == "render")
         {
             if (name is "tray" or "imageReady" or "ocr" or "imageTranslated" or "retryOcr" or "retried" or "pinOnly")
@@ -191,6 +196,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         if (mode == "layout")
         {
             if (scenario == "settings-ui") await VerifySettingsUiAsync();
+            else if (scenario is "pages" or "pages-scan") await VerifyPagesAsync(scenario == "pages-scan");
             else if (scenario == "row-animations") await VerifyRowAnimationsAsync(main);
             else if (scenario == "service-views") await VerifyServiceViewsAsync(main);
             else if (scenario == "header-actions") await VerifyHeaderActionsAsync(main, settings);

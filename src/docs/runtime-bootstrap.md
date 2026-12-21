@@ -99,6 +99,7 @@
   - 前台激活与失焦隐藏是两条独立链路；`HideWhenDeactivated` 决定是否隐藏，置顶窗口不会触发隐藏。
   - 除 `Ctrl+C+C` 和 HTTP 外部调用外的入口只使用普通 `SetForegroundWindow()`，即使受 Windows 前台锁限制而置前失败，也不会挂接前台线程强抢焦点；这两个强制显示入口通过独立上下文保证其派生窗口能够强制置前。
 - `SettingsWindow`：
+  - 新增设置页时，在 [AddSettingsPages](../STranslate/Core/Extensions.cs) 中显式注册页面及其 ViewModel，并同步更新导航菜单和 `SettingsWindow.Navigate`。[注册测试](../Tests/STranslate.Tests/SettingsPageRegistrationTests.cs) 在测试阶段检查遗漏，启动时无需扫描整个程序集。
   - `Navigate(tag)` 根据页面类型从 DI 取页实例并注入到 `RootFrame.Content`；页面及页面 VM 为 `Scoped` 注册，统一从窗口独有的 `IServiceScope` 解析。
   - 页面切换、`OnClosing` 模板拆除和 `OnClosed` 视觉树释放统一通过导航保护执行，确保 WPF 清空 `PasswordBox` 时不会把框架行为误判为用户清空密码；保护状态支持嵌套，并在异常路径恢复。
   - `Ctrl+F` 由 `OnKeyDown` 路由到当前页面的搜索框。

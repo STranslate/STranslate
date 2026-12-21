@@ -49,7 +49,7 @@ internal static class Program
                 return 0;
             }
             if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
-                ["--layout", "portable" or "roaming" or "settings-ui" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
+                ["--layout", "portable" or "roaming" or "settings-ui" or "pages" or "pages-scan" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
                 ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
                 args is ["--layout", var rowCase] && RowCase.All.Any(c => c.Name == rowCase))
             {
@@ -102,6 +102,12 @@ internal static class Program
 
             if (args is ["--verify-settings", .. var results])
                 return SettingsLifetime.Verify(results.Select(ScenarioReport.Read).ToArray(), Console.Out) ? 0 : 1;
+
+            if (args is ["--verify-pages", "explicit" or "scan", var pageSnapshot, var pagePackage])
+            {
+                using var config = OpenSnapshot(pageSnapshot);
+                return CheckPackage(config, pagePackage, layout: args[1] == "scan" ? "pages-scan" : "pages") ? 0 : 1;
+            }
 
             if (args is ["--verify-settings-ui", var snapshotPath, var release])
             {
@@ -179,6 +185,7 @@ internal static class Program
                 Console.Error.WriteLine("用法：MemoryBaseline <配置快照.zip 或 .zip.dpapi> <便携包.zip> [其他便携包.zip ...]");
                 Console.Error.WriteLine("      MemoryBaseline --verify-layout <配置快照> <便携包.zip> [其他便携包.zip ...]");
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings-ui <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-pages <explicit|scan> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-rows <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-row-animations <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-service-views <配置快照> <便携包.zip>");
@@ -300,6 +307,12 @@ internal static class Program
                 start.Environment["USERPROFILE"] = profile;
                 start.Environment["APPDATA"] = roaming;
                 start.Environment["LOCALAPPDATA"] = Directory.CreateDirectory(Path.Combine(profile, "AppData", "Local")).FullName;
+                if (layout is "pages" or "pages-scan")
+                {
+                    start.Environment["AWS_EC2_METADATA_DISABLED"] = "true";
+                    start.Environment["AWS_CONFIG_FILE"] = Path.Combine(profile, "aws-config");
+                    start.Environment["AWS_SHARED_CREDENTIALS_FILE"] = Path.Combine(profile, "aws-credentials");
+                }
                 start.Environment["Logging__Console__LogLevel__Default"] = "None";
                 start.ArgumentList.Add("--layout");
                 start.ArgumentList.Add(layout);
