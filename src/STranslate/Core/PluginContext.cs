@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.DependencyInjection;
 using iNKORE.UI.WPF.Modern;
 using Microsoft.Extensions.Logging;
+using STranslate.Helpers;
 using STranslate.Plugin;
 using STranslate.Views;
 using System.Collections.ObjectModel;
@@ -31,6 +32,9 @@ public class PluginContext(PluginMetaData metaData, string serviceId) : IPluginC
     public INotification Notification => Ioc.Default.GetRequiredService<INotification>();
 
     public ImageQuality ImageQuality => Ioc.Default.GetRequiredService<Settings>().ImageQuality;
+
+    public Task<LangEnum> DetectLanguageAsync(string text, CancellationToken cancellationToken = default) =>
+        LanguageDetector.DetectSourceLanguageAsync(text, cancellationToken);
 
     public Window GetPromptEditWindow(ObservableCollection<Prompt> prompts, List<string>? roles = default)
     {
