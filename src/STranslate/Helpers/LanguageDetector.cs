@@ -78,12 +78,7 @@ public class LanguageDetector
         LangDetectOptions? options = null)
     {
         // null 表示使用全局 Settings 配置（文本翻译路径，行为不变）
-        options ??= new LangDetectOptions(
-            _settings.LanguageDetector,
-            _settings.LocalDetectorRate,
-            _settings.SourceLangIfAuto,
-            _settings.FirstLanguage,
-            _settings.SecondLanguage);
+        options ??= GetDefaultOptions();
 
         bool isSuccess = true;
         var source = configuredSource;
@@ -104,6 +99,33 @@ public class LanguageDetector
             }
         }
         return (isSuccess, source, GetTargetLanguage(source, configuredTarget, options));
+    }
+
+    internal static async Task<LangEnum> DetectSourceLanguageAsync(
+        string text,
+        CancellationToken cancellationToken = default,
+        LangDetectOptions? options = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(text))
+            return LangEnum.Auto;
+
+        var detected = await DetectAsync(text, options ?? GetDefaultOptions(), cancellationToken).ConfigureAwait(false);
+
+        // 在线检测器可能将请求取消视为识别失败，插件仍应收到调用方的取消信号。
+        cancellationToken.ThrowIfCancellationRequested();
+        return detected;
+    }
+
+    private static LangDetectOptions GetDefaultOptions()
+    {
+        var settings = _settings;
+        return new LangDetectOptions(
+            settings.LanguageDetector,
+            settings.LocalDetectorRate,
+            settings.SourceLangIfAuto,
+            settings.FirstLanguage,
+            settings.SecondLanguage);
     }
 
     /// <summary>
