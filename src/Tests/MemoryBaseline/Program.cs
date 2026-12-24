@@ -51,7 +51,7 @@ internal static class Program
             if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
                 ["--layout", "portable" or "roaming" or "settings-ui" or "pages" or "pages-scan" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
                 ["--layout", "services-eager" or "services-lazy" or "services-upgraded"] or
-                ["--layout", "plugins-eager" or "plugins-deferred", _] or
+                ["--layout", "plugins-eager" or "plugins-deferred" or "history-json", _] or
                 ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
                 args is ["--layout", var rowCase] && RowCase.All.Any(c => c.Name == rowCase))
             {
@@ -65,6 +65,12 @@ internal static class Program
                 RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
                 if (args[0] == "--layout")
                 {
+                    if (args[1] == "history-json")
+                    {
+                        CheckIsolation();
+                        HistoryJsonCheck.Run(args[2]);
+                        return 0;
+                    }
                     if (args[1] is "plugins-eager" or "plugins-deferred")
                         return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], args[2])) ? 0 : 1;
                     return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], "", args.ElementAtOrDefault(2))) ? 0 : 1;
@@ -108,6 +114,12 @@ internal static class Program
 
             if (args is ["--verify-settings", .. var results])
                 return SettingsLifetime.Verify(results.Select(ScenarioReport.Read).ToArray(), Console.Out) ? 0 : 1;
+
+            if (args is ["--verify-history-json", var historySamples, var historySnapshot, var historyZip])
+            {
+                using var config = OpenSnapshot(historySnapshot);
+                return CheckPackage(config, historyZip, Path.GetFullPath(historySamples), layout: "history-json") ? 0 : 1;
+            }
 
             if (args is ["--verify-plugins", "eager" or "deferred", var replay, var pluginSnapshot, var pluginZip])
             {
@@ -207,6 +219,7 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-pages <explicit|scan> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-services <eager|lazy> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-plugins <eager|deferred> <样本目录> <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-history-json <样本目录> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-rows <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-row-animations <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-service-views <配置快照> <便携包.zip>");

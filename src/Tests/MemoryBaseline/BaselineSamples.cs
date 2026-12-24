@@ -74,6 +74,13 @@ internal static class BaselineSamples
         return hashes.ToString();
     }
 
+    internal static JsonSerializerOptions CreateHistoryJsonOptions() => new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
     private static void CreateHistory(string path)
     {
         // 从空库生成，绝不复制个人数据库的页面、服务标识或正文。固定旧版表结构以便跨版本复测。
@@ -91,12 +98,7 @@ internal static class BaselineSamples
         int[] frequencies = [6, 9, 316, 404, 639, 567, 211, 127, 52, 9, 8, 6];
         var widths = frequencies.SelectMany((count, i) => Enumerable.Repeat(i + 1, count)).ToArray();
         if (widths.Length != Rows || widths.Sum() != Results) throw new InvalidDataException();
-        var json = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
-        };
+        var json = CreateHistoryJsonOptions();
         for (var id = 1; id <= Rows; id++)
         {
             // 37 与行数互质，打散宽度。每 32 条共用时间戳，跨越 20 条的分页边界。

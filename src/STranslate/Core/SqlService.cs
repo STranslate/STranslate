@@ -661,7 +661,7 @@ public class HistoryModel
     private static bool IsActualLanguage(string? language) =>
         Enum.TryParse<LangEnum>(language, out var parsed) && Enum.IsDefined(parsed) && parsed != LangEnum.Auto;
 
-    internal static JsonSerializerOptions JsonOption =>
+    internal static JsonSerializerOptions JsonOption { get; } =
         new()
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

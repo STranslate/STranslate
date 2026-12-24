@@ -33,9 +33,13 @@
 2. `SetStorage()` 后，`Settings.PropertyChanged` 会自动触发：
    - 行为应用（语言、主题、字体、开机启动、外部调用、日志级别等）。
    - 配置落盘（部分高频字段使用 500ms 防抖保存）。
-3. `StorageBase.Save()` 采用临时文件 + 原子替换，降低写入中断导致损坏的风险。
+3. `StorageBase<T>.Save()` 和 `SaveAsync()` 均从头覆盖临时文件，写完并关闭文件后再原子替换主文件，避免旧内容残留和文件占用。
 4. `StorageBase.Load()` 遇到 JSON 异常时回退 `.bak`，再失败则使用默认对象。
 5. 首次欢迎向导不使用额外完成标记：`App` 在 `Load()` 前检查 `Settings.json`、`HotkeySettings.json`、`ServiceSettings.json` 是否都不存在；都不存在才在主窗口创建前自动打开向导。向导跳过、关闭或完成时保存三类配置，生成文件后后续启动不再自动弹出。首页语言选择直接绑定 `Settings.Language`，沿用现有语言切换和保存行为。
+
+### 配置与历史的 JSON 格式
+
+`StorageBase<T>` 为每种配置类型复用一份静态 `JsonSerializerOptions`，主文件和 `.bak` 的同步、异步读取共用同一份选项，保存时保留缩进。`HistoryModel.RawData` 单独复用一份选项，写入紧凑 JSON。两者均沿用 `JavaScriptEncoder.UnsafeRelaxedJsonEscaping` 和 `JsonStringEnumConverter(JsonNamingPolicy.CamelCase)`，可读取旧版数字枚举。调用方不得修改共享选项。
 
 ### 共享提示词配置
 

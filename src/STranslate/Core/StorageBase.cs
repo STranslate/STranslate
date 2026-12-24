@@ -230,8 +230,11 @@ public class StorageBase<T> : ISavable where T : new()
     {
         EnsureDirectoryExists();
 
-        await using var tempOutput = File.OpenWrite(TempFilePath);
-        await JsonSerializer.SerializeAsync(tempOutput, Data, JsonOption);
+        await using (var tempOutput = File.Create(TempFilePath))
+        {
+            await JsonSerializer.SerializeAsync(tempOutput, Data, JsonOption);
+        }
+
         AtomicWriteSetting();
     }
 
@@ -256,7 +259,7 @@ public class StorageBase<T> : ISavable where T : new()
         }
     }
 
-    private static JsonSerializerOptions JsonOption =>
+    private static JsonSerializerOptions JsonOption { get; } =
         new()
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
