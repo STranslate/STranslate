@@ -19,7 +19,7 @@
 - `STranslate/Core/PluginContext.cs`
   - 插件上下文能力注入与插件配置读写。
 - `STranslate.Plugin/Service.cs`
-  - `Initialize()` 调用 `Plugin.Init(Context)`，`Dispose()` 释放上下文与插件。
+  - `Supports<T>()` 检查类型，`InitializedPlugin` 只读已创建实例。`TryInitialize()` 处理首次使用，`Dispose()` 释放服务。
 
 ## 核心流程
 ### 从入口到结果：启动时插件发现到可实例化元数据
@@ -41,15 +41,21 @@
    - 克隆 `PluginMetaData`
    - 绑定 `ServiceID`、`DisplayName`、`IsEnabled`
    - 翻译/词典服务恢复 `TranslationOptions`（执行模式、自动回译）
-   - 创建 `PluginContext(metaDataClone, serviceID)`
-   - 通过 `CreatePluginService()` 反射实例化插件
-4. `service.Initialize()` 调用插件 `Init(context)`，进入可用状态。
+   - 保存用于首次访问的实例工厂，保留图标路径和用户排序
+4. 各类服务列表用 `Supports<T>()` 按插件类型筛选。恢复图片翻译、专用 OCR 及替换翻译的服务 ID 时不检查主列表启用状态。
 5. 缺失服务（配置有但文件不存在）会从 `ServiceSettings` 自动移除并落盘；失效的 `ReplaceSvcID` / `ImageTranslateSvcID` / `ImageTranslateOcrSvcID` 也会自动重置。
+
+### 服务首次使用
+
+- `Service.Plugin` 和 `Service.Context` 会触发初始化。列表、命令可用性及模板选择只读元数据，结果绑定使用 `InitializedPlugin`。首次执行、选中配置、展开提示词或实际查询 OCR 坐标能力时才创建插件。自动翻译仅在预处理成功后初始化启用且自动执行的服务。
+- 并发首次访问共享一次尝试。WPF 宿主先切换到界面线程，再进入初始化逻辑。`CreateRuntime` 构造插件和上下文，接入共享提示词，完成 `Init` 后发布结果并通知绑定。插件初始化失败时释放临时实例、保留服务记录，下一次请求可重试。配置页提供重试按钮。
+- 查询提示词使用者时优先读取已持久化的选择。缺少显式选择时，才需要通过共享提示词插件确定类别及默认模板。复制尚未迁移旧提示词的服务时先加载源配置及备份，避免重复导入。
+- 新建服务立即初始化以写入默认配置，复制服务在复制配置后初始化副本以校验。显式删除从未使用的服务直接删除对应文件，不创建插件。
 
 ### 从入口到结果：插件服务配置写入
 1. 插件在 `Init` 中调用 `context.LoadSettingStorage<T>()`。
 2. `PluginStorage<T>` 使用 `PluginSettingsDirectoryPath/{serviceId}.json` 作为存储位置。
-3. 插件调用 `context.SaveSettingStorage<T>()` 写盘；服务销毁时 `PluginContext.Dispose()` 会删除当前服务配置并尝试清理空目录。
+3. 插件通过 `context.SaveSettingStorage<T>()` 保存。初始化期间的保存请求和从备份恢复主文件的操作都推迟到初始化成功后执行。失败只释放临时上下文。显式删除服务时清理主配置、备份、临时文件和空目录。
 
 ### 从入口到结果：服务顺序与启用项整理
 1. 服务启用状态、显示名、执行模式与顺序由 `ServiceSettings` 持久化。

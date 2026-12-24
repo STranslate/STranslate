@@ -44,28 +44,24 @@ public partial class TranslateService : BaseService
         ImageTranslateService = Services.FirstOrDefault(s => s.ServiceID == _serviceSettings.ImageTranslateSvcID);
     }
 
+    internal ITranslatePlugin? GetReplacePlugin() => ResolvePlugin<ITranslatePlugin>(ReplaceService);
+
+    internal ITranslatePlugin? GetImageTranslatePlugin() => ResolvePlugin<ITranslatePlugin>(ImageTranslateService);
+
     public override async Task<bool> DeleteAsync(Service service)
     {
         var result = await base.DeleteAsync(service);
         if (result && service == ReplaceService)
-        {
-            ReplaceService = null;
-            _serviceSettings.ReplaceSvcID = string.Empty;
-            _serviceSettings.Save();
-        }
-        else if (result && service == ImageTranslateService)
-        {
-            ImageTranslateService = null;
-            _serviceSettings.ImageTranslateSvcID = string.Empty;
-            _serviceSettings.Save();
-        }
+            DeactiveReplace();
+        if (result && service == ImageTranslateService)
+            DeactiveImTran();
 
         return result;
     }
 
     internal void ActiveImTran(Service svc)
     {
-        if (svc.Plugin is IDictionaryPlugin)
+        if (svc.Supports<IDictionaryPlugin>())
         {
             AppMessageBox.Show(_i18n.GetTranslation("DictionaryServiceNotSupportReplace"), Constant.AppName, MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -87,7 +83,7 @@ public partial class TranslateService : BaseService
 
     internal void ActiveReplace(Service svc)
     {
-        if (svc.Plugin is IDictionaryPlugin)
+        if (svc.Supports<IDictionaryPlugin>())
         {
             AppMessageBox.Show(_i18n.GetTranslation("DictionaryServiceNotSupportReplace"), Constant.AppName, MessageBoxButton.OK,
                 MessageBoxImage.Warning);

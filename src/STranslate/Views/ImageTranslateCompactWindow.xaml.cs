@@ -374,6 +374,12 @@ public partial class ImageTranslateCompactWindow
             Activate();
     }
 
+    private void OnOcrOptionsOpened(object sender, EventArgs e)
+    {
+        _isToolbarDropDownOpen = true;
+        _viewModel.RefreshOcrEngines(queryCapabilities: true);
+    }
+
     private void OnToolbarComboBoxDropDownOpened(object sender, EventArgs e) => _isToolbarDropDownOpen = true;
 
     private void OnToolbarComboBoxDropDownClosed(object sender, EventArgs e)

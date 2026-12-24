@@ -1,5 +1,6 @@
 using GongSolutions.Wpf.DragDrop;
 using STranslate.Plugin;
+using STranslate.Services;
 using STranslate.ViewModels.Pages;
 using System.Windows;
 
@@ -85,7 +86,7 @@ public class ImTranOcrServiceDropHandler : IDropTarget
 {
     public void DragOver(IDropInfo dropInfo)
     {
-        if (dropInfo.Data is Service { Plugin: IOcrPlugin plugin } && plugin.SupportBoxPoints())
+        if (dropInfo.Data is Service service && OcrService.SupportsBoxPoints(service))
         {
             dropInfo.Effects = DragDropEffects.Copy;
             dropInfo.DropTargetAdorner = DropTargetAdorners.Highlight;
@@ -98,8 +99,7 @@ public class ImTranOcrServiceDropHandler : IDropTarget
 
     public void Drop(IDropInfo dropInfo)
     {
-        if (dropInfo.Data is Service { Plugin: IOcrPlugin plugin } service &&
-            plugin.SupportBoxPoints())
+        if (dropInfo.Data is Service service && OcrService.SupportsBoxPoints(service))
         {
             var target = dropInfo.VisualTarget as FrameworkElement;
             while (target != null)

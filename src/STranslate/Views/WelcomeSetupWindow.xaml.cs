@@ -29,6 +29,9 @@ public partial class WelcomeSetupWindow
         }
     }
 
+    private void OnOcrOptionsOpened(object sender, EventArgs e) =>
+        _viewModel.RefreshOcrServiceOptions(queryCapabilities: true);
+
     protected override void OnClosing(CancelEventArgs e)
     {
         _viewModel.SaveAll();

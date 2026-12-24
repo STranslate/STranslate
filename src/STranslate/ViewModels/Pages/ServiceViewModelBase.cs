@@ -38,7 +38,9 @@ public abstract partial class ServiceViewModelBase<T>(T service) : ObservableObj
     /// 选择插件时显示配置UI
     /// </summary>
     /// <param name="value"></param>
-    partial void OnSelectedItemChanged(Service? value) => SettingUI = value?.Plugin.GetSettingUI();
+    partial void OnSelectedItemChanged(Service? value) => LoadSettingUI();
+
+    private void LoadSettingUI() => SettingUI = ServiceSettingUI.Create(SelectedItem, LoadSettingUI);
 
     // 窗口作用域也会释放已导航离开的页面。插件和配置由服务持有，不随页面销毁。
     public void Dispose()

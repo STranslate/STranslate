@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
 using STranslate.Core;
 using STranslate.Plugin;
 
@@ -28,9 +29,7 @@ public partial class OcrService : BaseService
     }
 
     private void InitialOtherService()
-        => ImageTranslateOcrService = Services.FirstOrDefault(s =>
-            s.ServiceID == _serviceSettings.ImageTranslateOcrSvcID &&
-            IsImageTranslateOcrService(s));
+        => ImageTranslateOcrService = Services.FirstOrDefault(s => s.ServiceID == _serviceSettings.ImageTranslateOcrSvcID);
 
     public override async Task<bool> DeleteAsync(Service service)
     {
@@ -47,7 +46,7 @@ public partial class OcrService : BaseService
 
     internal void ActiveImTranOcr(Service svc)
     {
-        if (!IsImageTranslateOcrService(svc))
+        if (!SupportsBoxPoints(svc))
             return;
 
         ImageTranslateOcrService = svc;
@@ -63,16 +62,42 @@ public partial class OcrService : BaseService
     }
 
     internal Service? GetImageTranslateOcrServiceOrDefault()
-        => IsImageTranslateOcrService(ImageTranslateOcrService)
+        => SupportsBoxPoints(ImageTranslateOcrService)
             ? ImageTranslateOcrService
-            : Services.FirstOrDefault(s => s.IsEnabled && IsImageTranslateOcrService(s));
+            : Services.FirstOrDefault(s => s.IsEnabled && s != ImageTranslateOcrService && SupportsBoxPoints(s));
 
     internal IOcrPlugin? GetImageTranslateOcrSvcOrDefault()
-        => GetImageTranslateOcrServiceOrDefault()?.Plugin as IOcrPlugin;
+        => GetImageTranslateOcrServiceOrDefault()?.InitializedPlugin as IOcrPlugin;
 
-    internal bool IsImageTranslateOcrService(Service? service) =>
-        service?.Plugin is IOcrPlugin plugin && plugin.SupportBoxPoints();
+    internal static bool SupportsBoxPoints(Service? service)
+    {
+        if (service == null || ResolvePlugin<IOcrPlugin>(service) is not { } plugin)
+            return false;
 
-    internal IEnumerable<Service> GetImageTranslateOcrServices() =>
-        Services.Where(IsImageTranslateOcrService);
+        try
+        {
+            return plugin.SupportBoxPoints();
+        }
+        catch (Exception ex)
+        {
+            service.Logger?.LogError(ex, "查询 OCR 服务 {ServiceId} 坐标能力失败", service.ServiceID);
+            return false;
+        }
+    }
+
+    internal (Service? Selected, List<Service> Candidates) GetImageTranslateOcrServices(bool queryCapabilities)
+    {
+        // 展开列表时每个引擎只查一次。选择和实际执行共用同一份能力查询结果。
+        if (queryCapabilities)
+        {
+            var candidates = Services.Where(SupportsBoxPoints).ToList();
+            var selected = candidates.FirstOrDefault(s => s == ImageTranslateOcrService)
+                ?? candidates.FirstOrDefault(s => s.IsEnabled);
+            return (selected, candidates);
+        }
+
+        var current = GetImageTranslateOcrServiceOrDefault();
+        return (current, Services.Where(s => s == current ||
+            (s != ImageTranslateOcrService && s.InitializedPlugin != null && SupportsBoxPoints(s))).ToList());
+    }
 }

@@ -47,7 +47,7 @@
 6. 在 `App()` 内配置 DI：注册核心服务（插件/服务管理、翻译链、HTTP、窗口 VM、更新、外部调用、数据库等）。
 7. `OnStartup()` 中顺序初始化：
    - `PluginManager.LoadPlugins()`
-   - `ServiceManager.LoadServices()`
+   - `ServiceManager.LoadServices()` 恢复服务描述和专用服务 ID。预热结果模板只读取元数据和已有实例，[首次使用时再创建插件](runtime-plugin-service.md#服务首次使用)。
    - `SqlService.InitializeDB()`
    - 注册全局异常处理
 8. 若 `App` 构造阶段记录到三类配置文件启动前都不存在，则在主窗口创建前打开欢迎向导；打开前只初始化语言资源，保证向导首页可切换语言。

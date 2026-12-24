@@ -30,15 +30,15 @@
     <!--#region Prompt ComboBox Selector-->
 
     <DataTemplate x:Key="ComboBoxTemplate" DataType="plugin:Service">
-        <ComboBox
+        <control:PromptComboBox
             MinWidth="120"
             VerticalAlignment="Center"
             DisplayMemberPath="Name"
-            ItemsSource="{Binding Plugin.Prompts}"
-            SelectedItem="{Binding Plugin.SelectedPrompt, Mode=TwoWay}"
+            ItemsSource="{Binding InitializedPlugin.Prompts}"
+            SelectedItem="{Binding InitializedPlugin.SelectedPrompt, Mode=TwoWay}"
             Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowPrompt, Converter={cnvt:BoolToVisibilityConverter}}">
             <i:Interaction.Triggers>
-                <i:EventTrigger EventName="SelectionChanged">
+                <i:EventTrigger EventName="PromptChanged">
                     <i:Interaction.Behaviors>
                         <i:ConditionBehavior>
                             <i:ConditionalExpression>
@@ -52,19 +52,19 @@
                     <i:InvokeCommandAction Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=RetryCommand}" CommandParameter="{Binding}" />
                 </i:EventTrigger>
             </i:Interaction.Triggers>
-        </ComboBox>
+        </control:PromptComboBox>
     </DataTemplate>
 
     <DataTemplate x:Key="SharedPromptTemplate" DataType="plugin:Service">
-        <ComboBox
+        <control:PromptComboBox
             MinWidth="120"
             VerticalAlignment="Center"
             DisplayMemberPath="Name"
             IsSynchronizedWithCurrentItem="False"
-            ItemsSource="{Binding Plugin.PromptSelection.Options}"
-            Text="{Binding Plugin.PromptSelection.SelectedPrompt.Name, Mode=OneWay}"
+            ItemsSource="{Binding InitializedPlugin.PromptSelection.Options}"
+            Text="{Binding InitializedPlugin.PromptSelection.SelectedPrompt.Name, Mode=OneWay}"
             SelectedValuePath="Id"
-            SelectedValue="{Binding Plugin.PromptSelection.SelectedPromptId, Mode=TwoWay}"
+            SelectedValue="{Binding InitializedPlugin.PromptSelection.SelectedPromptId, Mode=TwoWay}"
             Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowPrompt, Converter={cnvt:BoolToVisibilityConverter}}" />
     </DataTemplate>
 
@@ -90,7 +90,7 @@
             Margin="0,0,0,5"
             Padding="0"
             HorizontalAlignment="Stretch"
-            control:ExpanderAttach.HasResult="{Binding Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultSuccessErrorBoolConverter}}"
+            control:ExpanderAttach.HasResult="{Binding InitializedPlugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultSuccessErrorBoolConverter}, FallbackValue=False}"
             Style="{StaticResource AnimatedExpanderCardStyle}">
             <i:Interaction.Triggers>
                 <i:EventTrigger EventName="Expanded">
@@ -128,22 +128,22 @@
                             FontFamily="{DynamicResource {x:Static ui:ThemeKeys.FluentSystemIconsKey}}"
                             Foreground="{DynamicResource {x:Static ui:ThemeKeys.SystemControlErrorTextForegroundBrushKey}}"
                             Text="&#xF618;"
-                            Visibility="{Binding Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=NoResult}" />
+                            Visibility="{Binding InitializedPlugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=NoResult, FallbackValue=Collapsed}" />
                         <ui:ProgressRing
                             Width="{DynamicResource STControlFontSize16}"
                             Height="{DynamicResource STControlFontSize16}"
-                            IsActive="{Binding Plugin.DictionaryResult.IsProcessing}"
-                            Visibility="{Binding Plugin.DictionaryResult.IsProcessing, Converter={cnvt:BoolToVisibilityConverter}}" />
+                            IsActive="{Binding InitializedPlugin.DictionaryResult.IsProcessing}"
+                            Visibility="{Binding InitializedPlugin.DictionaryResult.IsProcessing, Converter={cnvt:BoolToVisibilityConverter}, FallbackValue=Collapsed}" />
                         <ikw:SimpleStackPanel
                             Orientation="Horizontal"
                             Spacing="5"
-                            Visibility="{Binding Plugin.DictionaryResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}}">
+                            Visibility="{Binding InitializedPlugin.DictionaryResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}, FallbackValue=Collapsed}">
                             <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Timer_24_Regular}" Opacity="0.6" />
                             <TextBlock
                                 VerticalAlignment="Center"
                                 FontSize="{DynamicResource STControlFontSize10}"
                                 Opacity="0.7"
-                                Text="{Binding Plugin.DictionaryResult.Duration, StringFormat='\{0:ss\\.ff}'}" />
+                                Text="{Binding InitializedPlugin.DictionaryResult.Duration, StringFormat='\{0:ss\\.ff}'}" />
                         </ikw:SimpleStackPanel>
                     </ikw:SimpleStackPanel>
                     <ikw:SimpleStackPanel
@@ -153,13 +153,14 @@
                         Orientation="Horizontal"
                         Spacing="10">
                         <control:IconButton
+                            x:Name="RetryButton"
                             Padding="6"
                             Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=RetryCommand}"
                             CommandParameter="{Binding}"
                             Icon="{x:Static ui:FluentSystemIcons.ArrowSync_20_Regular}"
                             IconSize="{DynamicResource STControlFontSize12}"
                             ToolTip="{DynamicResource Retry}"
-                            Visibility="{Binding Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=Error}" />
+                            Visibility="{Binding InitializedPlugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=Error, FallbackValue=Collapsed}" />
 
                         <Button
                             Padding="5,4"
@@ -176,7 +177,7 @@
                                         Command="{Binding Source={StaticResource MainVmProxy}, Path=Data.SingleTranslateCommand}"
                                         CommandParameter="{Binding Source={StaticResource SvcProxy}, Path=Data}"
                                         Header="{DynamicResource ExecuteTranslation}"
-                                        IsEnabled="{Binding Source={StaticResource SvcProxy}, Path=Data.Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultNoResultInverseBoolConverter}}">
+                                        IsEnabled="{Binding Source={StaticResource SvcProxy}, Path=Data.InitializedPlugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultNoResultInverseBoolConverter}}">
                                         <MenuItem.Icon>
                                             <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Translate_24_Regular}" />
                                         </MenuItem.Icon>
@@ -239,17 +240,17 @@
                             BorderThickness="0"
                             Foreground="{DynamicResource {x:Static ui:ThemeKeys.SystemControlErrorTextForegroundBrushKey}}"
                             IsReadOnly="True"
-                            Text="{Binding Plugin.DictionaryResult.Text}"
+                            Text="{Binding InitializedPlugin.DictionaryResult.Text}"
                             TextWrapping="Wrap"
-                            Visibility="{Binding Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=Error}">
+                            Visibility="{Binding InitializedPlugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=Error, FallbackValue=Collapsed}">
                             <TextBox.FlowDirection>
                                 <MultiBinding Converter="{cnvt:TextAndLanguageToFlowDirectionConverter}">
-                                    <Binding Path="Plugin.DictionaryResult.Text" />
+                                    <Binding Path="InitializedPlugin.DictionaryResult.Text" />
                                     <Binding RelativeSource="{RelativeSource AncestorType=control:OutputControl}" Path="TargetLanguage" />
                                 </MultiBinding>
                             </TextBox.FlowDirection>
                         </TextBox>
-                        <StackPanel Margin="8,8,8,4" Visibility="{Binding Plugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=Success}">
+                        <StackPanel Margin="8,8,8,4" Visibility="{Binding InitializedPlugin.DictionaryResult.ResultType, Converter={cnvt:DictionaryResultTypeVisibilityConverter}, ConverterParameter=Success, FallbackValue=Collapsed}">
                             <!--  单词显示  -->
                             <TextBox
                                 Margin="0,0,0,12"
@@ -258,11 +259,11 @@
                                 Foreground="{DynamicResource {x:Static ui:ThemeKeys.TextControlForegroundKey}}"
                                 IsReadOnly="True"
                                 Style="{DynamicResource TextBlockSimilarStyle}"
-                                Text="{Binding Plugin.DictionaryResult.Text}"
+                                Text="{Binding InitializedPlugin.DictionaryResult.Text}"
                                 TextWrapping="Wrap">
                                 <TextBox.FlowDirection>
                                     <MultiBinding Converter="{cnvt:TextAndLanguageToFlowDirectionConverter}">
-                                        <Binding Path="Plugin.DictionaryResult.Text" />
+                                        <Binding Path="InitializedPlugin.DictionaryResult.Text" />
                                         <Binding RelativeSource="{RelativeSource AncestorType=control:OutputControl}" Path="TargetLanguage" />
                                     </MultiBinding>
                                 </TextBox.FlowDirection>
@@ -271,8 +272,8 @@
                             <!--  音标显示  -->
                             <ItemsControl
                                 Margin="0,0,0,4"
-                                ItemsSource="{Binding Plugin.DictionaryResult.Symbols}"
-                                Visibility="{Binding Plugin.DictionaryResult.Symbols.Count, Converter={cnvt:CountToVisibilityConverter}}">
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.Symbols}"
+                                Visibility="{Binding InitializedPlugin.DictionaryResult.Symbols.Count, Converter={cnvt:CountToVisibilityConverter}, FallbackValue=Collapsed}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="15" />
@@ -318,8 +319,8 @@
                             <!--  词性和释义  -->
                             <ItemsControl
                                 Margin="0,0,0,8"
-                                ItemsSource="{Binding Plugin.DictionaryResult.DictMeans}"
-                                Visibility="{Binding Plugin.DictionaryResult.DictMeans.Count, Converter={cnvt:CountToVisibilityConverter}}">
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.DictMeans}"
+                                Visibility="{Binding InitializedPlugin.DictionaryResult.DictMeans.Count, Converter={cnvt:CountToVisibilityConverter}, FallbackValue=Collapsed}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="0,4">
@@ -361,57 +362,57 @@
                             <control:WordExchange
                                 Title="{DynamicResource Plural}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.Plurals}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.Plurals}" />
 
                             <!--  过去式  -->
                             <control:WordExchange
                                 Title="{DynamicResource PastTense}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.PastTense}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.PastTense}" />
 
                             <!--  过去分词  -->
                             <control:WordExchange
                                 Title="{DynamicResource PastParticiple}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.PastParticiple}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.PastParticiple}" />
 
                             <!--  现在分词  -->
                             <control:WordExchange
                                 Title="{DynamicResource PresentParticiple}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.PresentParticiple}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.PresentParticiple}" />
 
                             <!--  第三人称单数  -->
                             <control:WordExchange
                                 Title="{DynamicResource ThirdPersonSingular}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.ThirdPersonSingular}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.ThirdPersonSingular}" />
 
                             <!--  比较级  -->
                             <control:WordExchange
                                 Title="{DynamicResource Comparative}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.Comparative}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.Comparative}" />
 
                             <!--  最高级  -->
                             <control:WordExchange
                                 Title="{DynamicResource Superlative}"
                                 ExecuteCommand="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ExplainCommand}"
-                                ItemsSource="{Binding Plugin.DictionaryResult.Superlative}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.Superlative}" />
 
                             <!--  标签  -->
                             <control:WordExchange
                                 Title="{DynamicResource Tag}"
                                 IsEnabled="False"
-                                ItemsSource="{Binding Plugin.DictionaryResult.Tags}" />
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.Tags}" />
 
                             <!--#endregion-->
 
                             <!--  例句显示  -->
                             <ItemsControl
                                 Margin="0,8,0,0"
-                                ItemsSource="{Binding Plugin.DictionaryResult.Sentences}"
-                                Visibility="{Binding Plugin.DictionaryResult.Sentences.Count, Converter={cnvt:CountToVisibilityConverter}}">
+                                ItemsSource="{Binding InitializedPlugin.DictionaryResult.Sentences}"
+                                Visibility="{Binding InitializedPlugin.DictionaryResult.Sentences.Count, Converter={cnvt:CountToVisibilityConverter}, FallbackValue=Collapsed}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border
@@ -439,6 +440,11 @@
                 </Border>
             </Expander.Content>
         </Expander>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding InitializationFailed}" Value="True">
+                <Setter TargetName="RetryButton" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <DataTemplate x:Key="TransaltePluginTemplate" DataType="plugin:Service">
@@ -451,7 +457,7 @@
             Margin="0,0,0,5"
             Padding="0"
             HorizontalAlignment="Stretch"
-            control:ExpanderAttach.HasResult="{Binding Plugin.TransResult.Text, Converter={cnvt:StringToBoolInverseConverter}}"
+            control:ExpanderAttach.HasResult="{Binding InitializedPlugin.TransResult.Text, Converter={cnvt:StringToBoolInverseConverter}, FallbackValue=False}"
             Style="{StaticResource AnimatedExpanderCardStyle}">
             <i:Interaction.Triggers>
                 <i:EventTrigger EventName="Expanded">
@@ -497,7 +503,7 @@
                                     <Style.Triggers>
                                         <MultiDataTrigger>
                                             <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding Plugin.TransResult.IsProcessing}" Value="True" />
+                                                <Condition Binding="{Binding InitializedPlugin.TransResult.IsProcessing}" Value="True" />
                                             </MultiDataTrigger.Conditions>
                                             <MultiDataTrigger.Setters>
                                                 <Setter Property="IsActive" Value="True" />
@@ -506,7 +512,7 @@
                                         </MultiDataTrigger>
                                         <MultiDataTrigger>
                                             <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding Plugin.TransBackResult.IsProcessing}" Value="True" />
+                                                <Condition Binding="{Binding InitializedPlugin.TransBackResult.IsProcessing}" Value="True" />
                                             </MultiDataTrigger.Conditions>
                                             <MultiDataTrigger.Setters>
                                                 <Setter Property="IsActive" Value="True" />
@@ -517,7 +523,7 @@
                                 </Style>
                             </ui:ProgressRing.Style>
                         </ui:ProgressRing>
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding Plugin.TransResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding InitializedPlugin.TransResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}, FallbackValue=Collapsed}">
                             <StackPanel.Resources>
                                 <Style BasedOn="{StaticResource {x:Type TextBlock}}" TargetType="TextBlock">
                                     <Setter Property="VerticalAlignment" Value="Center" />
@@ -527,9 +533,9 @@
                                 </Style>
                             </StackPanel.Resources>
                             <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Timer_24_Regular}" Opacity="0.6" />
-                            <TextBlock Text="{Binding Plugin.TransResult.Duration, StringFormat='\{0:ss\\.ff}'}" />
-                            <TextBlock Text="/" Visibility="{Binding Plugin.TransBackResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}}" />
-                            <TextBlock Text="{Binding Plugin.TransBackResult.Duration, StringFormat='\{0:ss\\.ff}'}" Visibility="{Binding Plugin.TransBackResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding InitializedPlugin.TransResult.Duration, StringFormat='\{0:ss\\.ff}'}" />
+                            <TextBlock Text="/" Visibility="{Binding InitializedPlugin.TransBackResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}, FallbackValue=Collapsed}" />
+                            <TextBlock Text="{Binding InitializedPlugin.TransBackResult.Duration, StringFormat='\{0:ss\\.ff}'}" Visibility="{Binding InitializedPlugin.TransBackResult.Duration, Converter={cnvt:TimeSpanToVisibilityConverter}, FallbackValue=Collapsed}" />
                         </StackPanel>
                     </ikw:SimpleStackPanel>
                     <ikw:SimpleStackPanel
@@ -539,13 +545,14 @@
                         Orientation="Horizontal"
                         Spacing="10">
                         <control:IconButton
+                            x:Name="RetryButton"
                             Padding="6"
                             Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=RetryCommand}"
                             CommandParameter="{Binding}"
                             Icon="{x:Static ui:FluentSystemIcons.ArrowSync_20_Regular}"
                             IconSize="{DynamicResource STControlFontSize12}"
                             ToolTip="{DynamicResource Retry}"
-                            Visibility="{Binding Plugin.TransResult.IsSuccess, Converter={cnvt:BoolToVisibilityInverseConverter}}" />
+                            Visibility="{Binding InitializedPlugin.TransResult.IsSuccess, Converter={cnvt:BoolToVisibilityInverseConverter}, FallbackValue=Collapsed}" />
 
                         <Button
                             Padding="5,4"
@@ -657,11 +664,11 @@
                                 BorderThickness="0"
                                 IsReadOnly="True"
                                 SnapsToDevicePixels="True"
-                                Text="{Binding Plugin.TransResult.Text}"
+                                Text="{Binding InitializedPlugin.TransResult.Text}"
                                 TextWrapping="Wrap">
                                 <TextBox.FlowDirection>
                                     <MultiBinding Converter="{cnvt:TextAndLanguageToFlowDirectionConverter}">
-                                        <Binding Path="Plugin.TransResult.Text" />
+                                        <Binding Path="InitializedPlugin.TransResult.Text" />
                                         <Binding RelativeSource="{RelativeSource AncestorType=control:OutputControl}" Path="TargetLanguage" />
                                     </MultiBinding>
                                 </TextBox.FlowDirection>
@@ -669,7 +676,7 @@
                                     <Style BasedOn="{StaticResource {x:Type TextBox}}" TargetType="TextBox">
                                         <Setter Property="Foreground" Value="{DynamicResource TextControlForeground}" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Plugin.TransResult.IsSuccess}" Value="False">
+                                            <DataTrigger Binding="{Binding InitializedPlugin.TransResult.IsSuccess}" Value="False">
                                                 <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -685,13 +692,13 @@
                                 <ikw:SimpleStackPanel.Style>
                                     <Style TargetType="ikw:SimpleStackPanel">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Plugin.TransResult.IsSuccess}" Value="False">
+                                            <DataTrigger Binding="{Binding InitializedPlugin.TransResult.IsSuccess}" Value="False">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Plugin.TransResult.Text}" Value="">
+                                            <DataTrigger Binding="{Binding InitializedPlugin.TransResult.Text, FallbackValue=''}" Value="">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Plugin.TransResult.IsProcessing}" Value="True">
+                                            <DataTrigger Binding="{Binding InitializedPlugin.TransResult.IsProcessing}" Value="True">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -700,7 +707,7 @@
                                 <Grid>
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=PlayAudioCommand}"
-                                        CommandParameter="{Binding Plugin.TransResult.Text}"
+                                        CommandParameter="{Binding InitializedPlugin.TransResult.Text}"
                                         Icon="{x:Static ui:FluentSystemIcons.Speaker2_20_Regular}"
                                         ToolTip="{DynamicResource Tts}"
                                         Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=PlayAudioCommand.IsRunning, Converter={cnvt:BoolToVisibilityInverseConverter}}" />
@@ -712,30 +719,30 @@
                                 </Grid>
                                 <control:IconButton
                                     Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopyCommand}"
-                                    CommandParameter="{Binding Plugin.TransResult.Text}"
+                                    CommandParameter="{Binding InitializedPlugin.TransResult.Text}"
                                     Icon="{x:Static ui:FluentSystemIcons.Copy_20_Regular}"
                                     ToolTip="{DynamicResource Copy}" />
                                 <control:IconButton
                                     Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopyPascalCaseCommand}"
-                                    CommandParameter="{Binding Plugin.TransResult.Text}"
+                                    CommandParameter="{Binding InitializedPlugin.TransResult.Text}"
                                     Icon="{x:Static ui:FluentSystemIcons.TextCaseTitle_20_Regular}"
                                     ToolTip="{DynamicResource CopyAsPascalCase}"
                                     Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowPascalCase, Converter={cnvt:BoolToVisibilityConverter}}" />
                                 <control:IconButton
                                     Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopyCamelCaseCommand}"
-                                    CommandParameter="{Binding Plugin.TransResult.Text}"
+                                    CommandParameter="{Binding InitializedPlugin.TransResult.Text}"
                                     Icon="{x:Static ui:FluentSystemIcons.TextChangeCase_20_Regular}"
                                     ToolTip="{DynamicResource CopyAsCamelCase}"
                                     Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowCamelCase, Converter={cnvt:BoolToVisibilityConverter}}" />
                                 <control:IconButton
                                     Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopySnakeCaseCommand}"
-                                    CommandParameter="{Binding Plugin.TransResult.Text}"
+                                    CommandParameter="{Binding InitializedPlugin.TransResult.Text}"
                                     Icon="{x:Static ui:FluentSystemIcons.TextCaseLowercase_20_Regular}"
                                     ToolTip="{DynamicResource CopyAsSnakeCase}"
                                     Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowSnakeCase, Converter={cnvt:BoolToVisibilityConverter}}" />
                                 <control:IconButton
                                     Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=InsertCommand}"
-                                    CommandParameter="{Binding Plugin.TransResult.Text}"
+                                    CommandParameter="{Binding InitializedPlugin.TransResult.Text}"
                                     Icon="{x:Static ui:FluentSystemIcons.TextHanging_20_Regular}"
                                     ToolTip="{DynamicResource InsertText}"
                                     Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowInsert, Converter={cnvt:BoolToVisibilityConverter}}" />
@@ -765,7 +772,7 @@
                             x:Name="PART_TransBackPanel"
                             control:ResultAnimation.Trigger="Visibility"
                             Spacing="3"
-                            Visibility="{Binding Plugin.TransBackResult.Text, Converter={cnvt:EqualToVisibilityInverseConverter}}">
+                            Visibility="{Binding InitializedPlugin.TransBackResult.Text, Converter={cnvt:EqualToVisibilityInverseConverter}, FallbackValue=Collapsed}">
                             <Separator Background="{StaticResource {x:Static ui:ThemeKeys.ContentDialogSeparatorBorderBrushKey}}" />
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -777,11 +784,11 @@
                                     BorderBrush="{x:Null}"
                                     BorderThickness="0"
                                     IsReadOnly="True"
-                                    Text="{Binding Plugin.TransBackResult.Text}"
+                                    Text="{Binding InitializedPlugin.TransBackResult.Text}"
                                     TextWrapping="Wrap">
                                     <TextBox.FlowDirection>
                                         <MultiBinding Converter="{cnvt:TextAndLanguageToFlowDirectionConverter}">
-                                            <Binding Path="Plugin.TransBackResult.Text" />
+                                            <Binding Path="InitializedPlugin.TransBackResult.Text" />
                                             <Binding RelativeSource="{RelativeSource AncestorType=control:OutputControl}" Path="SourceLanguage" />
                                             <Binding RelativeSource="{RelativeSource AncestorType=control:OutputControl}" Path="DetectedSourceLanguage" />
                                         </MultiBinding>
@@ -790,7 +797,7 @@
                                         <Style BasedOn="{StaticResource {x:Type TextBox}}" TargetType="TextBox">
                                             <Setter Property="Foreground" Value="{DynamicResource TextControlForeground}" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Plugin.TransBackResult.IsSuccess}" Value="False">
+                                                <DataTrigger Binding="{Binding InitializedPlugin.TransBackResult.IsSuccess}" Value="False">
                                                     <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -806,13 +813,13 @@
                                     <ikw:SimpleStackPanel.Style>
                                         <Style TargetType="ikw:SimpleStackPanel">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Plugin.TransBackResult.IsSuccess}" Value="False">
+                                                <DataTrigger Binding="{Binding InitializedPlugin.TransBackResult.IsSuccess}" Value="False">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding Plugin.TransBackResult.Text}" Value="">
+                                                <DataTrigger Binding="{Binding InitializedPlugin.TransBackResult.Text}" Value="">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding Plugin.TransBackResult.IsProcessing}" Value="True">
+                                                <DataTrigger Binding="{Binding InitializedPlugin.TransBackResult.IsProcessing}" Value="True">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -821,7 +828,7 @@
                                     <Grid>
                                         <control:IconButton
                                             Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=PlayAudioCommand}"
-                                            CommandParameter="{Binding Plugin.TransBackResult.Text}"
+                                            CommandParameter="{Binding InitializedPlugin.TransBackResult.Text}"
                                             Icon="{x:Static ui:FluentSystemIcons.Speaker2_20_Regular}"
                                             ToolTip="{DynamicResource Tts}"
                                             Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=PlayAudioCommand.IsRunning, Converter={cnvt:BoolToVisibilityInverseConverter}}" />
@@ -833,34 +840,34 @@
                                     </Grid>
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopyCommand}"
-                                        CommandParameter="{Binding Plugin.TransBackResult.Text}"
+                                        CommandParameter="{Binding InitializedPlugin.TransBackResult.Text}"
                                         Icon="{x:Static ui:FluentSystemIcons.Copy_20_Regular}" />
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopyPascalCaseCommand}"
-                                        CommandParameter="{Binding Plugin.TransBackResult.Text}"
+                                        CommandParameter="{Binding InitializedPlugin.TransBackResult.Text}"
                                         Icon="{x:Static ui:FluentSystemIcons.TextCaseTitle_20_Regular}"
                                         ToolTip="{DynamicResource CopyAsPascalCase}"
                                         Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowPascalCase, Converter={cnvt:BoolToVisibilityConverter}}" />
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopyCamelCaseCommand}"
-                                        CommandParameter="{Binding Plugin.TransBackResult.Text}"
+                                        CommandParameter="{Binding InitializedPlugin.TransBackResult.Text}"
                                         Icon="{x:Static ui:FluentSystemIcons.TextChangeCase_20_Regular}"
                                         ToolTip="{DynamicResource CopyAsCamelCase}"
                                         Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowCamelCase, Converter={cnvt:BoolToVisibilityConverter}}" />
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CopySnakeCaseCommand}"
-                                        CommandParameter="{Binding Plugin.TransBackResult.Text}"
+                                        CommandParameter="{Binding InitializedPlugin.TransBackResult.Text}"
                                         Icon="{x:Static ui:FluentSystemIcons.TextCaseLowercase_20_Regular}"
                                         ToolTip="{DynamicResource CopyAsSnakeCase}"
                                         Visibility="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=ShowSnakeCase, Converter={cnvt:BoolToVisibilityConverter}}" />
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=InsertCommand}"
-                                        CommandParameter="{Binding Plugin.TransBackResult.Text}"
+                                        CommandParameter="{Binding InitializedPlugin.TransBackResult.Text}"
                                         Icon="{x:Static ui:FluentSystemIcons.TextHanging_20_Regular}"
                                         ToolTip="{DynamicResource InsertText}" />
                                     <control:IconButton
                                         Command="{Binding RelativeSource={RelativeSource AncestorType=control:OutputControl}, Path=CleanTransBackCommand}"
-                                        CommandParameter="{Binding Plugin}"
+                                        CommandParameter="{Binding InitializedPlugin}"
                                         Icon="{x:Static ui:FluentSystemIcons.DeleteLines_20_Regular}"
                                         ToolTip="{DynamicResource CloseTransBack}" />
                                 </ikw:SimpleStackPanel>
@@ -870,6 +877,11 @@
                 </Border>
             </Expander.Content>
         </Expander>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding InitializationFailed}" Value="True">
+                <Setter TargetName="RetryButton" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <control:OutputPluginSelector

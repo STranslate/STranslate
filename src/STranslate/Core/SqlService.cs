@@ -629,7 +629,7 @@ public class HistoryModel
     {
         var data = GetData(svc);
         return data?.HasSuccessfulMainResult(svc) == true &&
-            (svc.Plugin is not ITranslatePlugin || !(svc.Options?.AutoBackTranslation ?? false) || data.HasSuccessfulBackResult);
+            (!svc.Supports<ITranslatePlugin>() || !(svc.Options?.AutoBackTranslation ?? false) || data.HasSuccessfulBackResult);
     }
 
     internal HistoryData? GetData(Service svc)
@@ -654,7 +654,7 @@ public class HistoryModel
     }
 
     internal bool CanCompleteFromStoredContexts(IEnumerable<Service> services) => services.All(service =>
-        service.Plugin is ITranslatePlugin && GetData(service) is { } data && data.HasSuccessfulMainResult(service) &&
+        service.Supports<ITranslatePlugin>() && GetData(service) is { } data && data.HasSuccessfulMainResult(service) &&
         IsActualLanguage(data.EffectiveSourceLang ?? EffectiveSourceLang) &&
         IsActualLanguage(data.EffectiveTargetLang ?? EffectiveTargetLang));
 
@@ -712,7 +712,7 @@ public class HistoryData
         EffectiveTargetLang = target?.ToString();
     }
 
-    internal bool HasSuccessfulMainResult(Service service) => service.Plugin is ITranslatePlugin
+    internal bool HasSuccessfulMainResult(Service service) => service.Supports<ITranslatePlugin>()
         ? TransResult is { IsSuccess: true } result && !string.IsNullOrWhiteSpace(result.Text)
         : DictResult is { ResultType: not (DictionaryResultType.None or DictionaryResultType.Error) };
 

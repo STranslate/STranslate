@@ -360,8 +360,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             if (!operation.IsLatestAutomatic)
                 return;
             operation.EnsureNonEmptyInput();
-            if (TranslateService.Services.Any(service => service.IsEnabled && service.Options?.ExecMode == ExecutionMode.Automatic))
-                PublishPreparedRequest(operation);
         }
         catch (TextPreprocessingException ex)
         {
@@ -388,7 +386,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             var service = Settings.CopyAfterTranslation == CopyAfterTranslation.Last ?
                 serviceList.LastOrDefault() :
                 serviceList.ElementAtOrDefault((int)Settings.CopyAfterTranslation - 1);
-            if (service == null)
+            if (service?.InitializedPlugin == null)
             {
                 _snackbar.ShowWarning(string.Format(_i18n.GetTranslation("CopyServiceNotFound"), Settings.CopyAfterTranslation));
             }
@@ -427,7 +425,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             foreach (var data in updates.Data)
             {
                 var service = services.FirstOrDefault(svc => svc.ServiceID == data.ServiceID && svc.MetaData.PluginID == data.PluginID);
-                if (data.TransResult is not null && service?.Plugin is ITranslatePlugin plugin && !operation.IsCurrent(plugin.TransBackResult))
+                if (data.TransResult is not null && service?.InitializedPlugin is ITranslatePlugin plugin && !operation.IsCurrent(plugin.TransBackResult))
                 {
                     data.TransBackResult = null;
                     data.BackTranslationSourceText = null;
@@ -437,7 +435,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 if (!operation.IsLatestAutomatic) return false;
                 var service = services.FirstOrDefault(svc => svc.ServiceID == data.ServiceID && svc.MetaData.PluginID == data.PluginID);
-                return service?.Plugin switch
+                return service?.InitializedPlugin switch
                 {
                     ITranslatePlugin plugin => operation.IsCurrent(data.TransResult is null ? plugin.TransBackResult : plugin.TransResult),
                     IDictionaryPlugin plugin => operation.IsCurrent(plugin.DictionaryResult),
@@ -513,11 +511,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Service service,
         TranslationOperation operation)
     {
-        if (string.IsNullOrWhiteSpace(operation.Text))
+        if (string.IsNullOrWhiteSpace(operation.Text) || !service.TryInitialize())
             return;
 
         object channel;
-        switch (service.Plugin)
+        switch (service.InitializedPlugin)
         {
             case ITranslatePlugin translate:
                 if (!operation.TryPrepare(translate)) return;
@@ -536,7 +534,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         operation.EnsureNonEmptyInput();
         PublishPreparedRequest(operation);
 
-        switch (service.Plugin)
+        switch (service.InitializedPlugin)
         {
             case IDictionaryPlugin dictionaryPlugin:
                 var result = await operation.LookupAsync(dictionaryPlugin).ConfigureAwait(false);
@@ -649,7 +647,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         try
         {
-            if (service.Plugin is not ITranslatePlugin plugin ||
+            if (service.InitializedPlugin is not ITranslatePlugin plugin ||
                 _translationCoordinator.GetResultContext(plugin.TransResult) is not { } mainContext ||
                 mainContext.TranslatedText != plugin.TransResult.Text)
                 return;
@@ -681,7 +679,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         TranslationResultContext mainContext)
     {
         if (string.IsNullOrWhiteSpace(operation.Text) ||
-            service.Plugin is not ITranslatePlugin plugin ||
+            service.InitializedPlugin is not ITranslatePlugin plugin ||
             plugin.TransBackResult.IsProcessing)
             return;
 
@@ -720,18 +718,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanSingleTranslate(Service? service) =>
         CanRunManualTranslation(service) &&
-        service?.Plugin is ITranslatePlugin or IDictionaryPlugin;
+        service != null && (service.Supports<ITranslatePlugin>() || service.Supports<IDictionaryPlugin>());
 
     private bool CanSingleTransBack(Service? service) =>
         CanRunManualTranslation(service) &&
-        service?.Plugin is ITranslatePlugin;
+        service?.Supports<ITranslatePlugin>() == true;
 
     private bool CanRunManualTranslation(Service? service) =>
         service != null &&
         CanTranslate &&
         !IsManualTranslationRunning(service) && !IsServiceProcessing(service);
 
-    internal static bool IsServiceProcessing(Service service) => service.Plugin switch
+    internal static bool IsServiceProcessing(Service service) => service.InitializedPlugin switch
     {
         ITranslatePlugin plugin => plugin.TransResult.IsProcessing || plugin.TransBackResult.IsProcessing,
         IDictionaryPlugin plugin => plugin.DictionaryResult.IsProcessing,
@@ -860,12 +858,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         bool checkCacheFirst,
         LangEnum? forcedSourceLanguage)
     {
-        var enabledSvcs = TranslateService.Services
-            .Where(x => x.IsEnabled && x.Options?.ExecMode == ExecutionMode.Automatic)
-            .ToList();
+        var enabledSvcs = PrepareAutomaticServices(TranslateService.Services, operation);
         if (enabledSvcs.Count == 0)
             return null;
 
+        PublishPreparedRequest(operation);
         HistoryModel? history = null;
         var uncachedSvcs = new List<Service>(enabledSvcs);
 
@@ -989,7 +986,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             operation.CancellationToken.ThrowIfCancellationRequested();
             if (history.GetData(service) is { } data)
             {
-                if (!data.IsCompatible(operation.Text, operation.RequestText, operation.RulesFingerprint, operation.GetPrompt(service.Plugin)?.Fingerprint) ||
+                if (service.InitializedPlugin is not { } plugin ||
+                    !data.IsCompatible(operation.Text, operation.RequestText, operation.RulesFingerprint, operation.GetPrompt(plugin)?.Fingerprint) ||
                     !data.HasSuccessfulMainResult(service))
                 {
                     history.ExcludeFromCache(data);
@@ -1019,7 +1017,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         TranslationOperation operation,
         HistoryModel history)
     {
-        if (svc.Plugin is ITranslatePlugin tPlugin)
+        if (svc.InitializedPlugin is ITranslatePlugin tPlugin)
         {
             if (data.TransResult != null && data.TransResult.IsSuccess && !string.IsNullOrWhiteSpace(data.TransResult.Text))
             {
@@ -1038,7 +1036,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     () => tPlugin.TransBackResult.Update(backResult));
             }
         }
-        else if (svc.Plugin is IDictionaryPlugin dPlugin)
+        else if (svc.InitializedPlugin is IDictionaryPlugin dPlugin)
         {
             if (data.DictResult != null && data.DictResult.ResultType != DictionaryResultType.Error && data.DictResult.ResultType != DictionaryResultType.None)
                 operation.PublishDictionary(
@@ -1090,7 +1088,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         await semaphore.WaitAsync(operation.CancellationToken).ConfigureAwait(false);
         try
         {
-            switch (svc.Plugin)
+            switch (svc.InitializedPlugin)
             {
                 case ITranslatePlugin translatePlugin:
                     await ProcessTranslatePluginAsync(
@@ -1648,7 +1646,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (service.Plugin is not ITranslatePlugin plugin || plugin.TransResult.IsProcessing)
+        if (service.InitializedPlugin is not ITranslatePlugin plugin || plugin.TransResult.IsProcessing)
             return;
 
         var word = InputText;
@@ -1982,7 +1980,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task ReplaceTranslateAsync(CancellationToken cancellationToken)
     {
-        if (TranslateService.ReplaceService?.Plugin is not ITranslatePlugin transPlugin)
+        if (TranslateService.GetReplacePlugin() is not { } transPlugin)
         {
             Helper.PromptConfigureService(
                 _i18n.GetTranslation("ReplaceTranslateServiceNotFoundTitle"),
@@ -2849,7 +2847,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (InputText != operation.Text || TranslateService is null) return;
         foreach (var service in TranslateService.Services)
         {
-            object? channel = service.Plugin switch
+            object? channel = service.InitializedPlugin switch
             {
                 ITranslatePlugin plugin => plugin.TransResult,
                 IDictionaryPlugin plugin => plugin.DictionaryResult,
@@ -2952,11 +2950,33 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var service in services)
         {
             service.Options?.TemporaryDisplay = false;
-            if (service.Plugin is ITranslatePlugin translatePlugin)
+            if (service.InitializedPlugin is ITranslatePlugin translatePlugin)
                 operation.TryPrepare(translatePlugin);
-            else if (service.Plugin is IDictionaryPlugin dictionaryPlugin)
+            else if (service.InitializedPlugin is IDictionaryPlugin dictionaryPlugin)
                 operation.TryPrepare(dictionaryPlugin);
         }
+    }
+
+    internal static List<Service> PrepareAutomaticServices(IEnumerable<Service> services, TranslationOperation operation)
+    {
+        var ready = new List<Service>();
+        foreach (var service in services.Where(s => s.IsEnabled && s.Options?.ExecMode == ExecutionMode.Automatic).ToList())
+        {
+            operation.CancellationToken.ThrowIfCancellationRequested();
+            if (!service.TryInitialize())
+                continue;
+
+            // 已有结果在预处理前重置。首次创建的插件也需要在读取缓存前绑定本次操作。
+            var prepared = service.InitializedPlugin switch
+            {
+                ITranslatePlugin plugin => operation.IsCurrent(plugin.TransResult) || operation.TryPrepare(plugin),
+                IDictionaryPlugin plugin => operation.IsCurrent(plugin.DictionaryResult) || operation.TryPrepare(plugin),
+                _ => false
+            };
+            if (prepared)
+                ready.Add(service);
+        }
+        return ready;
     }
 
     private void CancelAllOperations()

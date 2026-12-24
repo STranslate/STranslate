@@ -160,6 +160,8 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         if (!Program.LoadAndCheck(settings, Get<ServiceSettings>(), Get<PluginManager>(), Get<ServiceManager>()))
             throw new InvalidDataException();
         Mark("services");
+        if (mode == "layout" && scenario is "services-eager" or "services-lazy" or "services-upgraded")
+            CheckServiceCount(scenario, "services");
         Get<SqlService>().InitializeDB();
         _ = Get<PinnedWindowController>();
         if (scenario == "B")
@@ -196,6 +198,8 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         if (mode == "layout")
         {
             if (scenario == "settings-ui") await VerifySettingsUiAsync();
+            else if (scenario is "services-eager" or "services-lazy" or "services-upgraded")
+                VerifyServices(scenario);
             else if (scenario is "pages" or "pages-scan") await VerifyPagesAsync(scenario == "pages-scan");
             else if (scenario == "row-animations") await VerifyRowAnimationsAsync(main);
             else if (scenario == "service-views") await VerifyServiceViewsAsync(main);

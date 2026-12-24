@@ -144,6 +144,14 @@ public class StorageBase<T> : ISavable where T : new()
 
     public T Load()
     {
+        var data = Load(out var restoreBackup);
+        restoreBackup?.Invoke();
+        return data;
+    }
+
+    // 插件初始化期间只读取备份，调用方确认初始化成功后再替换主文件。
+    internal T Load(out Action? restoreBackup)
+    {
         LoadedFromBackup = false;
         string? serialized = null;
 
@@ -168,6 +176,7 @@ public class StorageBase<T> : ISavable where T : new()
             Data = TryLoadBackup() ?? LoadDefault();
         }
 
+        restoreBackup = LoadedFromBackup ? RestoreBackup : null;
         return Data.NonNull();
     }
 
@@ -196,10 +205,7 @@ public class StorageBase<T> : ISavable where T : new()
         {
             var data = JsonSerializer.Deserialize<T>(File.ReadAllText(BackupFilePath), JsonOption);
 
-            if (data != null)
-            {
-                RestoreBackup();
-            }
+            LoadedFromBackup = data != null;
 
             return data;
         }

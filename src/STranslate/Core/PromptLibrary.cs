@@ -50,6 +50,8 @@ public sealed class PromptLibrary
     internal IReadOnlyList<SharedPrompt> GetTemplates(PromptKind kind) =>
         _state.Templates.Where(p => p.Kind == kind).ToArray();
 
+    internal string? GetExplicitSelection(string serviceId) => _state.Selections.GetValueOrDefault(serviceId);
+
     internal SharedPrompt GetSelected(string serviceId, PromptKind kind)
     {
         var state = _state;

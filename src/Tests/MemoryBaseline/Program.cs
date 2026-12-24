@@ -50,6 +50,7 @@ internal static class Program
             }
             if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
                 ["--layout", "portable" or "roaming" or "settings-ui" or "pages" or "pages-scan" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
+                ["--layout", "services-eager" or "services-lazy" or "services-upgraded"] or
                 ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
                 args is ["--layout", var rowCase] && RowCase.All.Any(c => c.Name == rowCase))
             {
@@ -102,6 +103,12 @@ internal static class Program
 
             if (args is ["--verify-settings", .. var results])
                 return SettingsLifetime.Verify(results.Select(ScenarioReport.Read).ToArray(), Console.Out) ? 0 : 1;
+
+            if (args is ["--verify-services", "eager" or "lazy", var servicesSnapshot, var servicesZip])
+            {
+                using var config = OpenSnapshot(servicesSnapshot);
+                return CheckPackage(config, servicesZip, layout: "services-" + args[1]) ? 0 : 1;
+            }
 
             if (args is ["--verify-pages", "explicit" or "scan", var pageSnapshot, var pagePackage])
             {
@@ -186,6 +193,7 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-layout <配置快照> <便携包.zip> [其他便携包.zip ...]");
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings-ui <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-pages <explicit|scan> <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-services <eager|lazy> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-rows <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-row-animations <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-service-views <配置快照> <便携包.zip>");
@@ -320,14 +328,13 @@ internal static class Program
             }
             else start.ArgumentList.Add("--inspect");
             if (samples != null) start.ArgumentList.Add(samples);
-            using var process = Process.Start(start)!;
-            if (!process.WaitForExit(layout == null ? Timeout.Infinite : 60_000))
+            if (!RunChild(start, layout == null ? Timeout.Infinite : 60_000)) return false;
+            if (layout == "services-lazy")
             {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit();
-                throw new TimeoutException();
+                // 更新标记由下一进程消费，确保加载新目录时旧程序集已经释放。
+                start.ArgumentList[^1] = "services-upgraded";
+                return RunChild(start, 60_000);
             }
-            if (process.ExitCode != 0) return false;
             if (runs != null)
             {
                 var json = File.ReadAllText(Path.Combine(current, "timings.json"));
@@ -339,6 +346,15 @@ internal static class Program
         {
             root.Delete(recursive: true);
         }
+    }
+
+    private static bool RunChild(ProcessStartInfo start, int timeout)
+    {
+        using var process = Process.Start(start)!;
+        if (process.WaitForExit(timeout)) return process.ExitCode == 0;
+        process.Kill(entireProcessTree: true);
+        process.WaitForExit();
+        throw new TimeoutException();
     }
 
     internal static void CheckIsolation(bool roaming = false)
@@ -383,6 +399,12 @@ internal static class Program
         var plugins = provider.GetRequiredService<PluginManager>();
         var manager = provider.GetRequiredService<ServiceManager>();
         var passed = LoadAndCheck(settings, config, plugins, manager);
+        // 独立配置检查仍须逐个验证插件。自然运行和诊断场景只核对描述，不能污染启动测量。
+        if (passed)
+        {
+            foreach (var service in manager.AllServices) service.Initialize();
+            passed = manager.AllServices.All(s => s.IsInitialized);
+        }
         if (passed && samples != null)
         {
             var timings = SampleRun.Measure(samples, plugins);
@@ -406,16 +428,18 @@ internal static class Program
         var builtIn = loaded.Count(p => p.IsPrePlugin);
         var services = manager.AllServices.ToDictionary(s => s.ServiceID);
         var matched = configured.Count(pair => services.TryGetValue(pair.Key, out var s) &&
-            s.IsInitialized && s.IsEnabled == pair.Value);
+            s.IsEnabled == pair.Value && s.MetaData.PluginType != null);
+        var initialized = services.Values.Count(s => s.IsInitialized);
         var legacy = services.Values.Any(s => s.MetaData is
             { IsPrePlugin: false, AssemblyName: "STranslate.Plugin.Translate.GoogleWebsite", Version: "1.0.0" });
-        var translation = services.Values.Where(s => s.Plugin is ITranslatePlugin or IDictionaryPlugin).ToArray();
+        var translation = services.Values.Where(s => typeof(ITranslatePlugin).IsAssignableFrom(s.MetaData.PluginType) ||
+            typeof(IDictionaryPlugin).IsAssignableFrom(s.MetaData.PluginType)).ToArray();
         var enabled = translation.Count(s => s.IsEnabled);
         var actions = settings.MainHeaderVisibleActions;
         Console.WriteLine($"STranslate {Constant.Version} {build} / Costura 资源 {embedded} / .NET {Environment.Version}");
         Console.WriteLine($"主题 {settings.ColorScheme} / 渲染 {RenderOptions.ProcessRenderMode} Tier {RenderCapability.Tier >> 16}");
         Console.WriteLine($"插件 {loaded.Length}（预装 {builtIn}，用户 {loaded.Length - builtIn}），旧插件样本 {legacy}");
-        Console.WriteLine($"服务 {services.Count}，配置匹配且已初始化 {matched}/{configured.Count}，翻译及词典 {translation.Length}，其中启用 {enabled}");
+        Console.WriteLine($"服务 {services.Count}，配置匹配 {matched}/{configured.Count}，已初始化 {initialized}，翻译及词典 {translation.Length}，其中启用 {enabled}");
         Console.WriteLine($"工具栏 {actions.Count}：{string.Join(", ", actions)}");
 
         // 对应内存优化清单 0.1。操作数相同但顺序或功能变化时，也需重新建立对照。

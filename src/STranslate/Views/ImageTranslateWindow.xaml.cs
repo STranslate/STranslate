@@ -28,6 +28,9 @@ public partial class ImageTranslateWindow
         }
     }
 
+    private void OnOcrOptionsOpened(object sender, EventArgs e) =>
+        _viewModel.RefreshOcrEngines(queryCapabilities: true);
+
     protected override void OnClosing(CancelEventArgs e)
     {
         _viewModel.CancelOperations();

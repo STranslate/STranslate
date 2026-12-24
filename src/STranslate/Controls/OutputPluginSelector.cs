@@ -11,12 +11,15 @@ public class OutputPluginSelector : DataTemplateSelector
     public DataTemplate? TranslateTemplate { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container)
-        => item is Service service
-            ? service.Plugin switch
-            {
-                IDictionaryPlugin => DictionaryTemplate,
-                ITranslatePlugin => TranslateTemplate,
-                _ => base.SelectTemplate(item, container),
-            }
-            : TranslateTemplate;
+    {
+        if (item is not Service service)
+            return TranslateTemplate;
+
+        if (service.Supports<IDictionaryPlugin>())
+            return DictionaryTemplate;
+        if (service.Supports<ITranslatePlugin>())
+            return TranslateTemplate;
+
+        return base.SelectTemplate(item, container);
+    }
 }

@@ -95,7 +95,7 @@ internal sealed class TranslationResultCoordinator
         foreach (var service in services.Where(service => service.IsEnabled &&
             (service.Options?.ExecMode != ExecutionMode.Pinned || service.Options.TemporaryDisplay)))
         {
-            object? channel = service.Plugin switch
+            object? channel = service.InitializedPlugin switch
             {
                 ITranslatePlugin plugin => plugin.TransResult,
                 IDictionaryPlugin plugin => plugin.DictionaryResult,

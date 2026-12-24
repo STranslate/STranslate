@@ -55,7 +55,13 @@ public abstract partial class BaseService : ObservableObject, IDisposable
         Services.CollectionChanged += OnServicesCollectionChanged;
     }
 
-    public virtual T? GetActiveSvc<T>() where T : class, IPlugin => Services.FirstOrDefault(s => s.IsEnabled)?.Plugin as T;
+    public virtual T? GetActiveSvc<T>() where T : class, IPlugin =>
+        ResolvePlugin<T>(Services.FirstOrDefault(s => s.IsEnabled));
+
+    protected static T? ResolvePlugin<T>(Service? service) where T : class, IPlugin =>
+        service != null && service.Supports<T>() && service.TryInitialize()
+            ? service.InitializedPlugin as T
+            : null;
 
     public async Task<Service?> AddAsync()
     {
@@ -191,16 +197,16 @@ public abstract partial class BaseService : ObservableObject, IDisposable
             .ForEach(Plugins.Add);
     }
 
-    protected virtual void LoadServices<T>() where T : IPlugin =>
+    protected virtual void LoadServices<T>() where T : class, IPlugin =>
         _serviceManager.AllServices
-            .Where(p => p.Plugin is T)
+            .Where(p => p.Supports<T>())
             .OrderBy(s => GetServiceOrder(s.ServiceID))
             .ToList()
             .ForEach(Services.Add);
 
-    protected virtual void LoadServices<T1, T2>() where T1 : IPlugin where T2 : IPlugin =>
+    protected virtual void LoadServices<T1, T2>() where T1 : class, IPlugin where T2 : class, IPlugin =>
         _serviceManager.AllServices
-            .Where(p => p.Plugin is T1 or T2)
+            .Where(p => p.Supports<T1>() || p.Supports<T2>())
             .OrderBy(s => GetServiceOrder(s.ServiceID))
             .ToList()
             .ForEach(Services.Add);
@@ -282,7 +288,8 @@ public abstract partial class BaseService : ObservableObject, IDisposable
 
     private void OnServicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not Service svc)
+        if (sender is not Service svc ||
+            e.PropertyName is nameof(Service.InitializedPlugin) or nameof(Service.InitializationFailed))
             return;
 
         OnSvcPropertyChanged?.Invoke();

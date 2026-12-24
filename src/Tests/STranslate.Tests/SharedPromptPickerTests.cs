@@ -104,7 +104,7 @@ public class SharedPromptPickerTests
                 ComboBox CreatePicker(ServicePromptSelection selection)
                 {
                     var box = (ComboBox)template.LoadContent();
-                    box.DataContext = new { Plugin = new { PromptSelection = selection } };
+                    box.DataContext = new { InitializedPlugin = new { PromptSelection = selection } };
                     return box;
                 }
 

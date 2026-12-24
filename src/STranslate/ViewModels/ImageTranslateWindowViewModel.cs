@@ -56,7 +56,6 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
         OcrEngines = [];
         RefreshOcrEngines();
-        RefreshSelectedOcrEngine();
         _transCollectionView = new() { Source = _translateService.Services };
         _transCollectionView.Filter += OnTransFilter;
         SelectedTranslateEngine = _translateService.ImageTranslateService;
@@ -188,7 +187,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
             _sourceImage = Utilities.ToBitmapImage(bitmap, Settings.GetImageFormat());
             DisplayImage = _sourceImage;
 
-            var ocrSvc = _ocrService.GetImageTranslateOcrSvcOrDefault();
+            var ocrSvc = RefreshOcrEngines();
             if (ocrSvc == null)
             {
                 Helper.PromptConfigureService(
@@ -198,7 +197,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            var tranSvc = _translateService.ImageTranslateService?.Plugin as ITranslatePlugin;
+            var tranSvc = _translateService.GetImageTranslatePlugin();
             var translationPrompt = (tranSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt;
             var preprocessingSettings = Settings.TextPreprocessing?.Clone();
             var sourceLanguage = Settings.ImageTranslateSourceLang;
@@ -545,7 +544,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
     #region Event Handlers
 
-    private void OnTransFilter(object sender, FilterEventArgs e) => e.Accepted = e.Item is Service service && service.Plugin is ITranslatePlugin;
+    private void OnTransFilter(object sender, FilterEventArgs e) => e.Accepted = e.Item is Service service && service.Supports<ITranslatePlugin>();
 
     // 添加标志位防止循环更新
     private bool _isUpdatingTranslateEngine = false;
@@ -591,19 +590,17 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
     private bool _isUpdatingOcrEngine = false;
 
-    private void RefreshOcrEngines()
-    {
-        OcrEngines.Clear();
-        foreach (var service in _ocrService.GetImageTranslateOcrServices())
-            OcrEngines.Add(service);
-    }
-
-    private void RefreshSelectedOcrEngine()
+    internal IOcrPlugin? RefreshOcrEngines(bool queryCapabilities = false)
     {
         _isUpdatingOcrEngine = true;
         try
         {
-            SelectedOcrEngine = _ocrService.GetImageTranslateOcrServiceOrDefault();
+            // 打开窗口只解析当前引擎。展开列表时才查询其他 OCR 服务的坐标能力。
+            var (selected, candidates) = _ocrService.GetImageTranslateOcrServices(queryCapabilities);
+            if (!OcrEngines.SequenceEqual(candidates))
+                OcrEngines = new(candidates);
+            SelectedOcrEngine = selected;
+            return selected?.InitializedPlugin as IOcrPlugin;
         }
         finally
         {
@@ -615,7 +612,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     {
         if (e.PropertyName == nameof(OcrService.ImageTranslateOcrService))
         {
-            RefreshSelectedOcrEngine();
+            RefreshOcrEngines();
         }
     }
 
@@ -637,15 +634,13 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
         }
 
         RefreshOcrEngines();
-        RefreshSelectedOcrEngine();
     }
 
     private void OnOcrEnginePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Service.IsEnabled) &&
-            _ocrService.ImageTranslateOcrService == null)
+        if (e.PropertyName == nameof(Service.IsEnabled))
         {
-            RefreshSelectedOcrEngine();
+            RefreshOcrEngines();
         }
     }
 
@@ -663,7 +658,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
         }
         else
         {
-            if (_ocrService.IsImageTranslateOcrService(newValue))
+            if (OcrService.SupportsBoxPoints(newValue))
             {
                 _ocrService.ActiveImTranOcr(newValue);
                 ReExecuteIfEnabled(Settings.ImageTranslateOnOcrServiceChanged);
