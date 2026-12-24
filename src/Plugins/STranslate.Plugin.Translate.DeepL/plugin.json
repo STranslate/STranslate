@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.2",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["ITranslatePlugin"],
   "ExecuteFileName": "STranslate.Plugin.Translate.DeepL.dll",
   "IconPath": "icon.png"
 }

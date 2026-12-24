@@ -7,7 +7,7 @@
 
 ## 关键入口
 - `STranslate/Core/PluginManager.cs`
-  - `LoadPlugins()`：扫描目录、去重、加载程序集与插件类型。
+  - `LoadPlugins()` 扫描目录、去重，根据插件来源和接口声明决定何时加载程序集。
   - `InstallPlugin()` / `UpgradePlugin()` / `UninstallPlugin()`：包安装与目录标记策略。
 - `STranslate/Core/ServiceManager.cs`
   - `LoadServices()`：根据 `ServiceSettings` + 插件配置文件恢复服务实例。
@@ -29,10 +29,16 @@
    - 命中 `NeedUpgrade`：去除后缀并覆盖原目录。
 3. 读取每个目录的 `plugin.json`，反序列化为 `PluginMetaData`，校验执行文件存在。
 4. 按 `PluginID` 分组，保留版本最新项，重复项仅记录日志不加载。
-5. `PluginAssemblyLoader` 加载程序集，反射定位实现 `IPlugin` 的类型，写回 `PluginMetaData.PluginType`。
+5. 仅对预装目录中带有效 [`PluginInterfaces` 声明](plugin-sdk-development.md#预装插件的接口声明) 的插件，先记录接口和程序集名。用户目录中的插件、未提供声明的旧插件以及声明格式无效的插件仍由 `PluginAssemblyLoader` 立即加载，并通过反射定位实现 `IPlugin` 的类型。
 6. 计算并填充插件专属目录：
    - `PluginSettingsDirectoryPath`
    - `PluginCacheDirectoryPath`
+
+### 预装插件的首次加载
+
+- 已安装插件页的计数、筛选和各服务列表用 `PluginMetaData.Supports<T>()` 查询已知接口。读取 `PluginType` 或调用 `CreatePluginService()` 时才需要具体类型。元数据与克隆共享加载结果，同一插件下的服务仍各自创建实例。
+- 首次加载沿用 `PluginAssemblyLoader` 解析依赖，并核对入口类型实际实现的接口。若声明与实现不符，服务初始化失败，保留原配置。更新时应同时替换清单和 DLL。
+- 新安装的 `.spkg` 在加入运行集合前仍立即加载并验证入口类型。预装包若验证失败，将本次新建的目录标记为下次启动时清理，防止重启后错误地恢复该插件。安装不会合并到已有的预装目录。升级包在重启后按所在目录和新清单重新发现。
 
 ### 从入口到结果：服务实例化与持久化恢复
 1. `ServiceManager.LoadServices()` 先清理被标记删除的插件配置/缓存目录。

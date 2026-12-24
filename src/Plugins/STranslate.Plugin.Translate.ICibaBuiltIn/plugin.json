@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.2",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["IDictionaryPlugin"],
   "ExecuteFileName": "STranslate.Plugin.Translate.ICibaBuiltIn.dll",
   "IconPath": "icon.png"
 }

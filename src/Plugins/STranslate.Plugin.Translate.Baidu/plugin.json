@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.1",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["ITranslatePlugin"],
   "ExecuteFileName": "STranslate.Plugin.Translate.Baidu.dll",
   "IconPath": "icon.png"
 }

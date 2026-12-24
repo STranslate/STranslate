@@ -157,7 +157,9 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var settings = Get<Settings>();
-        if (!Program.LoadAndCheck(settings, Get<ServiceSettings>(), Get<PluginManager>(), Get<ServiceManager>()))
+        var plugins = Get<PluginManager>();
+        var check = scenario is "plugins-eager" or "plugins-deferred" ? new PluginLoadCheck(_process) : null;
+        if (!Program.LoadAndCheck(settings, Get<ServiceSettings>(), plugins, Get<ServiceManager>(), check))
             throw new InvalidDataException();
         Mark("services");
         if (mode == "layout" && scenario is "services-eager" or "services-lazy" or "services-upgraded")
@@ -197,7 +199,8 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         }
         if (mode == "layout")
         {
-            if (scenario == "settings-ui") await VerifySettingsUiAsync();
+            if (check != null) await check.VerifyAsync(plugins, settings, samples, scenario == "plugins-deferred");
+            else if (scenario == "settings-ui") await VerifySettingsUiAsync();
             else if (scenario is "services-eager" or "services-lazy" or "services-upgraded")
                 VerifyServices(scenario);
             else if (scenario is "pages" or "pages-scan") await VerifyPagesAsync(scenario == "pages-scan");

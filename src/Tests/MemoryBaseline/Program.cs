@@ -51,6 +51,7 @@ internal static class Program
             if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
                 ["--layout", "portable" or "roaming" or "settings-ui" or "pages" or "pages-scan" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup"] or
                 ["--layout", "services-eager" or "services-lazy" or "services-upgraded"] or
+                ["--layout", "plugins-eager" or "plugins-deferred", _] or
                 ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
                 args is ["--layout", var rowCase] && RowCase.All.Any(c => c.Name == rowCase))
             {
@@ -63,7 +64,11 @@ internal static class Program
                 // 旧包的依赖由 Costura 模块初始化器解析，须先于 Inspect 的 JIT 编译执行。
                 RuntimeHelpers.RunModuleConstructor(typeof(Constant).Module.ModuleHandle);
                 if (args[0] == "--layout")
+                {
+                    if (args[1] is "plugins-eager" or "plugins-deferred")
+                        return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], args[2])) ? 0 : 1;
                     return TestDesktop.Run(() => ScenarioRun.Execute("layout", args[1], "", args.ElementAtOrDefault(2))) ? 0 : 1;
+                }
                 if (args[0] == "--scenario")
                 {
                     bool Run() => ScenarioRun.Execute(args[1], args[2], args[3], args.ElementAtOrDefault(4));
@@ -103,6 +108,13 @@ internal static class Program
 
             if (args is ["--verify-settings", .. var results])
                 return SettingsLifetime.Verify(results.Select(ScenarioReport.Read).ToArray(), Console.Out) ? 0 : 1;
+
+            if (args is ["--verify-plugins", "eager" or "deferred", var replay, var pluginSnapshot, var pluginZip])
+            {
+                using var config = OpenSnapshot(pluginSnapshot);
+                Console.WriteLine($"样本 SHA-256 {BaselineSamples.Verify(replay)}");
+                return CheckPackage(config, pluginZip, Path.GetFullPath(replay), layout: "plugins-" + args[1]) ? 0 : 1;
+            }
 
             if (args is ["--verify-services", "eager" or "lazy", var servicesSnapshot, var servicesZip])
             {
@@ -194,6 +206,7 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings-ui <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-pages <explicit|scan> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-services <eager|lazy> <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-plugins <eager|deferred> <样本目录> <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-rows <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-row-animations <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-service-views <配置快照> <便携包.zip>");
@@ -413,13 +426,18 @@ internal static class Program
         return passed;
     }
 
-    internal static bool LoadAndCheck(Settings settings, ServiceSettings config, PluginManager plugins, ServiceManager manager)
+    internal static bool LoadAndCheck(Settings settings, ServiceSettings config, PluginManager plugins, ServiceManager manager,
+        PluginLoadCheck? check = null)
     {
         var configured = config.TranSvcDatas.Concat(config.OcrSvcDatas)
             .Concat(config.TtsSvcDatas).Concat(config.VocabularySvcDatas)
             .ToDictionary(s => s.SvcID, s => s.IsEnabled);
+        check?.Start();
         plugins.LoadPlugins();
+        check?.Record("discovery");
+        check?.Start();
         manager.LoadServices();
+        check?.Record("services");
 
         var assembly = typeof(Constant).Assembly;
         var build = assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration;
@@ -427,13 +445,16 @@ internal static class Program
         var loaded = plugins.AllPluginMetaDatas.ToArray();
         var builtIn = loaded.Count(p => p.IsPrePlugin);
         var services = manager.AllServices.ToDictionary(s => s.ServiceID);
+        // 用各版本都提供的类型筛选接口核对配置，避免读取 PluginType 提前加载全部预装程序集。
+        var available = plugins.GetPluginMetaDatas<IPlugin>().Select(p => p.PluginID).ToHashSet();
         var matched = configured.Count(pair => services.TryGetValue(pair.Key, out var s) &&
-            s.IsEnabled == pair.Value && s.MetaData.PluginType != null);
+            s.IsEnabled == pair.Value && available.Contains(s.MetaData.PluginID));
         var initialized = services.Values.Count(s => s.IsInitialized);
         var legacy = services.Values.Any(s => s.MetaData is
             { IsPrePlugin: false, AssemblyName: "STranslate.Plugin.Translate.GoogleWebsite", Version: "1.0.0" });
-        var translation = services.Values.Where(s => typeof(ITranslatePlugin).IsAssignableFrom(s.MetaData.PluginType) ||
-            typeof(IDictionaryPlugin).IsAssignableFrom(s.MetaData.PluginType)).ToArray();
+        var translators = plugins.GetPluginMetaDatas<ITranslatePlugin>().Concat(plugins.GetPluginMetaDatas<IDictionaryPlugin>())
+            .Select(p => p.PluginID).ToHashSet();
+        var translation = services.Values.Where(s => translators.Contains(s.MetaData.PluginID)).ToArray();
         var enabled = translation.Count(s => s.IsEnabled);
         var actions = settings.MainHeaderVisibleActions;
         Console.WriteLine($"STranslate {Constant.Version} {build} / Costura 资源 {embedded} / .NET {Environment.Version}");

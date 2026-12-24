@@ -27,9 +27,9 @@
 ## 核心流程
 ### 从入口到结果：插件被加载并可调用
 1. 插件目录包含 `plugin.json`、执行 dll、图标资源。
-2. `PluginManager` 读取 `plugin.json`，加载程序集并定位实现 `IPlugin` 的类型。
-3. `ServiceManager` 基于 `PluginMetaData` 创建 `Service`：绑定 `Plugin` 实例与 `PluginContext`。
-4. `Service.Initialize()` 调用 `Plugin.Init(Context)`，插件读取自身配置并准备可执行状态。
+2. `PluginManager` 读取 `plugin.json`。启动时可根据预装插件的接口声明延迟加载程序集，其他插件通过反射定位实现 `IPlugin` 的类型。
+3. `ServiceManager` 基于 `PluginMetaData` 恢复已有服务的配置、启用状态和顺序。
+4. 首次执行或打开配置时，`Service.Initialize()` 获取实际类型、创建插件实例和 `PluginContext`，再调用 `Plugin.Init(Context)`。新建服务时会立即初始化以写入默认配置。
 5. 设置页和欢迎向导都能请求 `GetSettingUI()`。每次调用都应创建新的设置控件，配置数据和设置 ViewModel 可由同一服务复用。两个窗口可能同时打开，插件长期缓存控件还会通过 WPF 自动化节点等引用留住已关闭的窗口。可参考 [OpenAI OCR](../Plugins/STranslate.Plugin.Ocr.OpenAI/Main.cs)。
 
 ### 从入口到结果：插件配置读写
@@ -48,6 +48,14 @@
   - `Website`
   - `ExecuteFileName`
   - `IconPath`
+
+#### 预装插件的接口声明
+
+预装插件在 `plugin.json` 的 `PluginInterfaces` 数组中列出入口类直接实现或从基类继承的业务接口。使用区分大小写的接口名，省略命名空间和公共基接口 `IPlugin`。例如 [OpenAI 翻译](../Plugins/STranslate.Plugin.Translate.OpenAI/plugin.json) 声明 `"PluginInterfaces": ["ITranslatePlugin", "ISharedPromptPlugin"]`。
+
+- 主接口至少一项，可选 `ITranslatePlugin`、`IDictionaryPlugin`、`IOcrPlugin`、`ITtsPlugin`、`IVocabularyPlugin`。
+- 若实现了 `ISharedPromptPlugin` 或 `ILlm`，也要列入。修改入口类或基类时同步更新清单，首次加载时宿主会核对声明与实际接口。
+- 只有启动扫描预装目录时才采信声明。用户目录中的社区插件无需添加此字段。缺少声明、接口名未知、重复或格式无效时沿用反射识别。新安装时仍立即验证程序集。
 
 ### SDK 核心模型
 - `PluginMetaData`：插件静态元信息 + 运行时路径与类型。

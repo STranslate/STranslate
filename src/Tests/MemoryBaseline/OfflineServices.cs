@@ -43,7 +43,7 @@ internal static class OfflineServices
         }
     }
 
-    private sealed class ReplayContext(PluginMetaData metadata, string id, IHttpService http)
+    internal sealed class ReplayContext(PluginMetaData metadata, string id, IHttpService http)
         : PluginContext(metadata, id), IPluginContext
     {
         IHttpService IPluginContext.HttpService => http;

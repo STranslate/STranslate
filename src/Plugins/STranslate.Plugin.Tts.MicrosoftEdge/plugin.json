@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.0",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["ITtsPlugin"],
   "ExecuteFileName": "STranslate.Plugin.Tts.MicrosoftEdge.dll",
   "IconPath": "icon.png"
 }

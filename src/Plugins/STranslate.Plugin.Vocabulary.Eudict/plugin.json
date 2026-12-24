@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.0",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["IVocabularyPlugin"],
   "ExecuteFileName": "STranslate.Plugin.Vocabulary.Eudict.dll",
   "IconPath": "icon.png"
 }

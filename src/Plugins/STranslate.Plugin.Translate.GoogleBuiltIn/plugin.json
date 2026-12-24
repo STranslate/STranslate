@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.1.0",
   "Website": "https://github.com/STranslate/STranslate",
+  "PluginInterfaces": ["ITranslatePlugin"],
   "ExecuteFileName": "STranslate.Plugin.Translate.GoogleBuiltIn.dll",
   "IconPath": "icon.png"
 }

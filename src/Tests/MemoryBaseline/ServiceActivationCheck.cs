@@ -34,8 +34,9 @@ internal sealed partial class ScenarioRun
         // 用同一份内置插件构造更高版本的离线包，跨进程检查更新标记、服务 ID 和原配置。
         const string version = "999.0.0";
         var all = Get<ServiceManager>().AllServices.ToArray();
+        var translators = Get<PluginManager>().GetPluginMetaDatas<ITranslatePlugin>().Select(p => p.PluginID).ToHashSet();
         var target = Get<TranslateService>().Services.First(s => !s.IsEnabled && s.MetaData.IsPrePlugin &&
-            typeof(ITranslatePlugin).IsAssignableFrom(s.MetaData.PluginType));
+            translators.Contains(s.MetaData.PluginID));
         var file = Path.Combine(target.MetaData.PluginSettingsDirectoryPath, target.ServiceID + ".json");
         var hash = SHA256.HashData(File.ReadAllBytes(file));
         const string fingerprint = "upgrade.sha256";

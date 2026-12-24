@@ -224,29 +224,16 @@ public abstract partial class BaseService : ObservableObject, IDisposable
 
         foreach (PluginMetaData metaData in e.NewItems)
         {
-            if (metaData.PluginType == null) continue;
-            switch (ServiceType)
+            var matches = ServiceType switch
             {
-                case ServiceType.Translation:
-                    if (typeof(ITranslatePlugin).IsAssignableFrom(metaData.PluginType) ||
-                        typeof(IDictionaryPlugin).IsAssignableFrom(metaData.PluginType))
-                        Plugins.Add(metaData);
-                    break;
-                case ServiceType.OCR:
-                    if (typeof(IOcrPlugin).IsAssignableFrom(metaData.PluginType))
-                        Plugins.Add(metaData);
-                    break;
-                case ServiceType.TTS:
-                    if (typeof(ITtsPlugin).IsAssignableFrom(metaData.PluginType))
-                        Plugins.Add(metaData);
-                    break;
-                case ServiceType.Vocabulary:
-                    if (typeof(IVocabularyPlugin).IsAssignableFrom(metaData.PluginType))
-                        Plugins.Add(metaData);
-                    break;
-                default:
-                    break;
-            }
+                ServiceType.Translation => metaData.Supports<ITranslatePlugin>() || metaData.Supports<IDictionaryPlugin>(),
+                ServiceType.OCR => metaData.Supports<IOcrPlugin>(),
+                ServiceType.TTS => metaData.Supports<ITtsPlugin>(),
+                ServiceType.Vocabulary => metaData.Supports<IVocabularyPlugin>(),
+                _ => false
+            };
+            if (matches)
+                Plugins.Add(metaData);
         }
     }
 

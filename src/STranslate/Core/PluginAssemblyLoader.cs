@@ -1,3 +1,4 @@
+using STranslate.Plugin;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -18,10 +19,11 @@ public class PluginAssemblyLoader : AssemblyLoadContext
         _assemblyName = new AssemblyName(Path.GetFileNameWithoutExtension(assemblyFilePath));
     }
 
-    internal Type? FromAssemblyGetTypeOfInterface(Assembly assembly, Type type)
+    internal Type LoadPluginType()
     {
-        var allTypes = assembly.ExportedTypes;
-        return allTypes.FirstOrDefault(o => o.IsClass && !o.IsAbstract && o.GetInterfaces().Any(t => t == type));
+        var assembly = LoadAssemblyAndDependencies();
+        return assembly.ExportedTypes.FirstOrDefault(t => t.IsClass && !t.IsAbstract && typeof(IPlugin).IsAssignableFrom(t))
+            ?? throw new TypeLoadException($"程序集 {assembly.FullName} 中未找到 IPlugin 实现。");
     }
 
     internal Assembly LoadAssemblyAndDependencies() => LoadFromAssemblyName(_assemblyName);

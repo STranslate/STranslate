@@ -69,7 +69,7 @@ public partial class Service : ObservableObject, IDisposable
     /// <summary>根据插件类型查询接口支持情况，不触发初始化。</summary>
     public bool Supports<T>() where T : class => _plugin is { } plugin
         ? plugin is T
-        : typeof(T).IsAssignableFrom(MetaData?.PluginType);
+        : MetaData?.Supports<T>() == true;
 
     /// <summary>
     /// 显示名称（可自定义）

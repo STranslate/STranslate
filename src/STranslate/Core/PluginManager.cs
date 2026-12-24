@@ -38,7 +38,7 @@ public class PluginManager : IDisposable
     /// <typeparam name="T">插件类型</typeparam>
     /// <returns>匹配的插件元数据</returns>
     public IEnumerable<PluginMetaData> GetPluginMetaDatas<T>() where T : IPlugin
-        => _pluginMetaDatas.Where(d => d.PluginType != null && typeof(T).IsAssignableFrom(d.PluginType));
+        => _pluginMetaDatas.Where(d => d.Supports<T>());
 
     public void LoadPlugins()
     {
@@ -232,32 +232,23 @@ public class PluginManager : IDisposable
         return results;
     }
 
-    private PluginLoadResult LoadPluginPairFromMetaData(PluginMetaData metaData)
+    internal static PluginLoadResult LoadPluginPairFromMetaData(PluginMetaData metaData, bool allowDeferred = true)
     {
         try
         {
-            var assemblyLoader = new PluginAssemblyLoader(metaData.ExecuteFilePath);
-            var assembly = assemblyLoader.LoadAssemblyAndDependencies();
+            var path = metaData.ExecuteFilePath;
+            // 同一插件入口的重试沿用原加载上下文，避免每次失败都常驻一份程序集。
+            PluginAssemblyLoader? loader = null;
+            Type LoadType() => (loader ??= new PluginAssemblyLoader(path)).LoadPluginType();
 
-            if (assembly == null)
-            {
-                return PluginLoadResult.Fail("Assembly loading failed", metaData.Name);
-            }
+            var declared = metaData.TryDeferPluginType(LoadType);
+            if (!declared) metaData.PluginType = LoadType();
 
-            var type = assemblyLoader.FromAssemblyGetTypeOfInterface(assembly, typeof(IPlugin));
-            if (type == null)
-            {
-                return PluginLoadResult.Fail("IPlugin interface not found", metaData.Name);
-            }
-
-            var assemblyName = assembly.GetName().Name;
-            if (assemblyName == null)
-            {
-                return PluginLoadResult.Fail("Assembly name is null", metaData.Name);
-            }
-
-            metaData.AssemblyName = assemblyName;
-            metaData.PluginType = type;
+            // 配置路径使用程序集本名。启动时只读 PE 元数据，直接安装时立即验证入口和声明。
+            var identity = declared && allowDeferred
+                ? AssemblyName.GetAssemblyName(path)
+                : metaData.PluginType!.Assembly.GetName();
+            metaData.AssemblyName = identity.Name ?? throw new InvalidDataException("插件程序集名称为空。");
 
             var combineName = Helper.GetPluginDicrtoryName(metaData);
             // 插件服务数据加载路径
@@ -370,7 +361,8 @@ public class PluginManager : IDisposable
                 return PluginLoadResult.Fail("Failed to load plugin metadata after move", Path.GetFileName(pluginPath));
             }
 
-            var result = LoadPluginPairFromMetaData(metaData);
+            // 安装时立即验证入口，避免把无法加载的插件报告为安装成功。
+            var result = LoadPluginPairFromMetaData(metaData, allowDeferred: false);
 
             if (result.IsSuccess)
             {
@@ -379,6 +371,8 @@ public class PluginManager : IDisposable
             }
             else
             {
+                // 已加载的 DLL 可能仍被占用。不能让验证失败的预装包在重启时仅凭清单重新出现。
+                if (metaData.IsPrePlugin) MarkDirectoryForDeletion(pluginPath);
                 _logger.LogError($"插件加载失败: {result.PluginName} - {result.ErrorMessage}");
             }
 
@@ -404,12 +398,16 @@ public class PluginManager : IDisposable
         }
 
         // 根据是否为预装插件决定目标路径
-        var targetPath = Constant.PrePluginIDs.Contains(pluginID)
+        var preinstalled = Constant.PrePluginIDs.Contains(pluginID);
+        var targetPath = preinstalled
             ? Path.Combine(Constant.PreinstalledDirectory, pluginName)
             : Path.Combine(DataLocation.PluginsDirectory, $"{pluginName}_{pluginID}");
 
         try
         {
+            // 跨卷复制不能合并到已有的预装目录，否则安装失败后的清理会误伤原文件。
+            if (preinstalled && Directory.Exists(targetPath))
+                throw new IOException("预装插件目录已存在。");
             Helper.MoveDirectory(extractPath, targetPath);
             return targetPath;
         }
@@ -519,11 +517,9 @@ public class PluginManager : IDisposable
                 return null;
             }
 
-            // 预装插件
-            if (pluginDirectory.Contains(Constant.PreinstalledDirectory))
-            {
-                metaData.IsPrePlugin = true;
-            }
+            // 仅信任实际预装目录，不能由用户插件的清单指定。
+            metaData.IsPrePlugin = string.Equals(Directory.GetParent(pluginDirectory)?.FullName,
+                Constant.PreinstalledDirectory, StringComparison.OrdinalIgnoreCase);
 
             return metaData;
         }
@@ -539,7 +535,7 @@ public class PluginManager : IDisposable
         }
     }
 
-    private (List<PluginMetaData> UniqueList, List<PluginMetaData> DuplicateList) GetUniqueLatestPluginMeta(List<PluginMetaData> allPluginMetaDatas)
+    internal static (List<PluginMetaData> UniqueList, List<PluginMetaData> DuplicateList) GetUniqueLatestPluginMeta(List<PluginMetaData> allPluginMetaDatas)
     {
         var grouped = allPluginMetaDatas
             .GroupBy(x => x.PluginID)
