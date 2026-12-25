@@ -6,6 +6,8 @@ using STranslate.Helpers;
 using STranslate.ViewModels.Pages;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace MemoryBaseline;
 
@@ -68,17 +70,33 @@ internal sealed partial class ScenarioRun
 
         // 跨页、非列表顺序多选，比较详情与 CSV，确保没有把摘要直接送入导出。
         foreach (var row in selected) vm.SelectedItems.Add(row);
-        var export = typeof(HistoryViewModel).GetMethod("GetSelectedDetailsAsync", flags)!
-            .CreateDelegate<Func<Task<List<HistoryModel>>>>(vm);
-        var actual = await export();
         var expected = selected.Select(row =>
             db.QuerySingle<HistoryModel>("SELECT * FROM History WHERE Id = @Id", new { row.Id })).ToArray();
-        static string Csv(IReadOnlyList<HistoryModel> items) => HistoryCsvHelper.BuildCsv(items, code => code ?? "", true);
-        if (detail.RawData != expected[^1].RawData || Csv([detail]) != Csv([expected[^1]]) ||
-            !actual.Select(row => row.RawData).SequenceEqual(expected.Select(row => row.RawData)) || Csv(actual) != Csv(expected) ||
-            rows.Any(row => row.Data.Count != 0))
+        if (detail.RawData != expected[^1].RawData)
             throw new InvalidDataException();
-        Console.WriteLine("快速切换搜索与选中项、详情及跨页多选导出检查通过。");
+        await CheckHistoryCsvAsync(vm, expected, selectedOnly: true);
+        var complete = db.Query<HistoryModel>("SELECT * FROM History ORDER BY Id").ToArray();
+        if (complete.Length != BaselineSamples.Rows || complete.Sum(row => row.Data.Count) != BaselineSamples.Results)
+            throw new InvalidDataException();
+        await CheckHistoryCsvAsync(vm, complete, selectedOnly: false);
+        if (rows.Any(row => row.Data.Count != 0)) throw new InvalidDataException();
+        Console.WriteLine("快速切换搜索与选中项、详情、跨页多选和全库导出检查通过。");
+    }
+
+    // 在独立进程里核对字节并输出摘要，便于对照 5.2 的原始格式与流式版本。
+    private static async Task CheckHistoryCsvAsync(HistoryViewModel vm, HistoryModel[] expected, bool selectedOnly)
+    {
+        foreach (var details in new[] { false, true })
+        {
+            var path = Path.Combine(DataLocation.CacheDirectory, $"check-{expected.Length}-{details}.csv");
+            await ExportHistoryAsync(vm, path, selectedOnly, details);
+            var actual = await File.ReadAllBytesAsync(path);
+            var csv = HistoryCsvHelper.BuildCsv(expected, HistoryLanguage(vm), details);
+            if (!actual.AsSpan().StartsWith(Encoding.UTF8.Preamble) ||
+                !actual.AsSpan(Encoding.UTF8.Preamble.Length).SequenceEqual(Encoding.UTF8.GetBytes(csv)))
+                throw new InvalidDataException();
+            Console.WriteLine($"CSV rows={expected.Length} details={details} bytes={actual.Length} SHA-256 {Convert.ToHexString(SHA256.HashData(actual))}");
+        }
     }
 
     private static async Task VerifyHistoryRowsAsync(HistoryViewModel vm, HistoryModel[] expected)

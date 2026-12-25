@@ -3,6 +3,7 @@ using Dapper.Contrib.Extensions;
 using Microsoft.Data.Sqlite;
 using STranslate.Plugin;
 using System.Globalization;
+using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -351,19 +352,6 @@ public class SqlService
         ReadHistoryAsync(connection => connection.QuerySingleOrDefaultAsync<HistoryModel?>(
             new CommandDefinition("SELECT * FROM History WHERE Id = @Id", new { Id = id }, cancellationToken: token)), token);
 
-    internal Task<List<HistoryModel>> GetHistoryDetailsAsync(IReadOnlyList<long> ids, CancellationToken token) =>
-        ReadHistoryAsync(async connection =>
-        {
-            // 数组下标保留选中顺序，单个绑定参数也不受 SQLite 变量数量上限影响。
-            const string sql = """
-                SELECT h.* FROM json_each(@Ids) AS selected
-                JOIN History AS h ON h.Id = selected.value
-                ORDER BY selected.key
-                """;
-            var command = new CommandDefinition(sql, new { Ids = JsonSerializer.Serialize(ids) }, cancellationToken: token);
-            return (await connection.QueryAsync<HistoryModel>(command)).AsList();
-        }, token);
-
     // Microsoft.Data.Sqlite 的异步接口仍同步执行，查询和详情反序列化都放到后台。
     private Task<T> ReadHistoryAsync<T>(Func<SqliteConnection, Task<T>> read, CancellationToken token) =>
         Task.Run(async () =>
@@ -404,6 +392,82 @@ public class SqlService
     #endregion Asynchronous method
 
     #region Synchronous method
+
+    /// <summary>
+    /// 在同一读取快照内确定表头宽度并逐行导出。ids 为 null 时按主键升序导出全部，
+    /// 否则按调用方已去重的选择顺序导出。无记录时不触发回调。
+    /// </summary>
+    internal bool ReadHistoryExport(IReadOnlyList<long>? ids, Action<int> writeHeader,
+        Action<HistoryModel> writeRow, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (ids is { Count: 0 }) return false;
+
+        const int pageSize = 128;
+        const string summary = "SELECT COUNT(*), COALESCE(MAX(json_array_length(NULLIF(RawData, ''))), 0)";
+        const string selected = " FROM json_each(@Ids) AS s JOIN History AS h ON h.Id = s.value";
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        // 首次读取固定快照，不提前申请写锁。
+        using var transaction = connection.BeginTransaction(deferred: true);
+        int width;
+        if (ids is null)
+        {
+            var all = connection.QuerySingle<(long Count, int Width)>(summary + " FROM History", transaction: transaction);
+            if (all.Count == 0) return false;
+            width = all.Width;
+        }
+        else
+        {
+            // 两遍都分批绑定，避免大选集产生整份 ID 序列的 JSON 或超出变量数量限制。
+            width = 0;
+            foreach (var page in ids.Chunk(pageSize))
+            {
+                token.ThrowIfCancellationRequested();
+                var part = connection.QuerySingle<(long Count, int Width)>(summary + selected,
+                    new { Ids = JsonSerializer.Serialize(page) }, transaction);
+                if (part.Count != page.Length)
+                    throw new InvalidDataException("部分选中记录已被清理。");
+                width = Math.Max(width, part.Width);
+            }
+        }
+
+        token.ThrowIfCancellationRequested();
+        writeHeader(width);
+        (long LastId, int Count) WritePage(string sql, object parameters)
+        {
+            token.ThrowIfCancellationRequested();
+            long lastId = 0;
+            var count = 0;
+            foreach (var row in connection.Query<HistoryModel>(sql, parameters, transaction, buffered: false))
+            {
+                token.ThrowIfCancellationRequested();
+                lastId = row.Id;
+                writeRow(row);
+                count++;
+            }
+            return (lastId, count);
+        }
+
+        if (ids is null)
+        {
+            // 续页从上一页末行之后开始，不依赖主键连续。
+            const string first = "SELECT * FROM History ORDER BY Id LIMIT @Limit";
+            const string next = "SELECT * FROM History WHERE Id > @Cursor ORDER BY Id LIMIT @Limit";
+            var page = WritePage(first, new { Limit = pageSize });
+            while (page.Count == pageSize)
+                page = WritePage(next, new { Cursor = page.LastId, Limit = pageSize });
+        }
+        else
+        {
+            foreach (var page in ids.Chunk(pageSize))
+                WritePage("SELECT h.*" + selected + " ORDER BY s.key", new { Ids = JsonSerializer.Serialize(page) });
+        }
+
+        token.ThrowIfCancellationRequested();
+        transaction.Commit();
+        return true;
+    }
 
     public void InitializeDB()
     {

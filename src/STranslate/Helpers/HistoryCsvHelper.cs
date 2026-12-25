@@ -1,5 +1,6 @@
 using STranslate.Core;
 using STranslate.Plugin;
+using System.IO;
 using System.Text;
 
 namespace STranslate.Helpers;
@@ -30,90 +31,107 @@ public static class HistoryCsvHelper
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(languageDisplayNameResolver);
 
-        var engineRows = items.Select(item => BuildExportEngineItems(item, languageDisplayNameResolver)).ToList();
-        var maxEngineCount = engineRows.Count == 0 ? 0 : engineRows.Max(row => row.Count);
-
-        var headers = new List<string>
-        {
-            "序号",
-            "记录ID",
-            "时间",
-            "原文语言",
-            "目标语言",
-            "翻译原文"
-        };
-
-        for (var index = 1; index <= maxEngineCount; index++)
-        {
-            headers.Add($"翻译引擎{index}");
-            headers.Add($"翻译结果{index}");
-            if (includeRequestDetails)
-            {
-                headers.Add($"实际发送文本{index}");
-                headers.Add($"实际源语言{index}");
-                headers.Add($"实际目标语言{index}");
-            }
-        }
-
-        var csvBuilder = new StringBuilder();
-        AppendCsvRow(csvBuilder, headers);
-
-        for (var index = 0; index < items.Count; index++)
-        {
-            var item = items[index];
-            var row = new List<string>
-            {
-                (index + 1).ToString(),
-                item.Id.ToString(),
-                item.Time.ToString("yyyy-MM-dd HH:mm:ss.fffffff"),
-                BuildLanguageDisplayForExport(item.SourceLang, item.EffectiveSourceLang, languageDisplayNameResolver),
-                BuildLanguageDisplayForExport(item.TargetLang, item.EffectiveTargetLang, languageDisplayNameResolver),
-                item.SourceText ?? string.Empty
-            };
-
-            var engineItems = engineRows[index];
-            for (var engineIndex = 0; engineIndex < maxEngineCount; engineIndex++)
-            {
-                if (engineIndex < engineItems.Count)
-                {
-                    row.Add(engineItems[engineIndex].EngineName);
-                    row.Add(engineItems[engineIndex].ResultText);
-                    if (includeRequestDetails)
-                    {
-                        row.Add(engineItems[engineIndex].RequestText);
-                        row.Add(engineItems[engineIndex].SourceLanguage);
-                        row.Add(engineItems[engineIndex].TargetLanguage);
-                    }
-                }
-                else
-                {
-                    row.Add(string.Empty);
-                    row.Add(string.Empty);
-                    if (includeRequestDetails) row.AddRange([string.Empty, string.Empty, string.Empty]);
-                }
-            }
-
-            AppendCsvRow(csvBuilder, row);
-        }
-
-        return csvBuilder.ToString();
+        using var writer = new StringWriter();
+        var csv = new CsvWriter(writer, languageDisplayNameResolver, includeRequestDetails);
+        csv.WriteHeader(items.Count == 0 ? 0 : items.Max(item => item.Data.Count));
+        foreach (var item in items) csv.WriteRow(item);
+        return writer.ToString();
     }
 
-    private static List<ExportEngineItem> BuildExportEngineItems(HistoryModel history, Func<string?, string> languageDisplayNameResolver)
-    {
-        var result = new List<ExportEngineItem>();
-
-        foreach (var data in history.Data)
+    internal static Task<bool> ExportAsync(SqlService sql, string path, IReadOnlyList<long>? ids,
+        Func<string?, string> language, bool includeRequestDetails, CancellationToken token) =>
+        Task.Run(() =>
         {
-            var engineName = ResolveEngineName(data);
-            var resultText = BuildResultText(data);
-            result.Add(new ExportEngineItem(engineName, resultText,
-                data.RequestText ?? (string.IsNullOrEmpty(data.PreprocessingFingerprint) ? history.SourceText : string.Empty),
-                languageDisplayNameResolver(data.EffectiveSourceLang ?? history.EffectiveSourceLang ?? history.SourceLang),
-                languageDisplayNameResolver(data.EffectiveTargetLang ?? history.EffectiveTargetLang ?? history.TargetLang)));
+            var target = Path.GetFullPath(path);
+            var temporary = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+            // 仅清理由本次导出成功创建的文件。与目标同目录，关闭后可直接重命名覆盖。
+            var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            var committed = false;
+            try
+            {
+                using (stream)
+                using (var writer = new StreamWriter(stream, Utf8BomEncoding, 16 * 1024))
+                {
+                    var csv = new CsvWriter(writer, language, includeRequestDetails);
+                    if (!sql.ReadHistoryExport(ids, csv.WriteHeader, csv.WriteRow, token)) return false;
+                }
+
+                token.ThrowIfCancellationRequested();
+                File.Move(temporary, target, overwrite: true);
+                committed = true;
+                return true;
+            }
+            finally
+            {
+                if (!committed) File.Delete(temporary);
+            }
+        }, token);
+
+    private sealed class CsvWriter(TextWriter writer, Func<string?, string> language, bool includeRequestDetails)
+    {
+        private int _engineCount;
+        private int _rowNumber;
+
+        public void WriteHeader(int engineCount)
+        {
+            _engineCount = engineCount;
+            writer.Write("序号,记录ID,时间,原文语言,目标语言,翻译原文");
+            for (var index = 1; index <= engineCount; index++)
+            {
+                writer.Write($",翻译引擎{index},翻译结果{index}");
+                if (includeRequestDetails)
+                    writer.Write($",实际发送文本{index},实际源语言{index},实际目标语言{index}");
+            }
+            writer.Write("\r\n");
         }
 
-        return result;
+        public void WriteRow(HistoryModel item)
+        {
+            writer.Write(++_rowNumber);
+            writer.Write(',');
+            writer.Write(item.Id);
+            WriteField(item.Time.ToString("yyyy-MM-dd HH:mm:ss.fffffff"));
+            WriteField(BuildLanguageDisplayForExport(item.SourceLang, item.EffectiveSourceLang, language));
+            WriteField(BuildLanguageDisplayForExport(item.TargetLang, item.EffectiveTargetLang, language));
+            WriteField(item.SourceText);
+
+            foreach (var data in item.Data)
+            {
+                WriteField(ResolveEngineName(data));
+                WriteField(BuildResultText(data));
+                if (!includeRequestDetails) continue;
+                WriteField(data.RequestText ?? (string.IsNullOrEmpty(data.PreprocessingFingerprint) ? item.SourceText : string.Empty));
+                WriteField(language(data.EffectiveSourceLang ?? item.EffectiveSourceLang ?? item.SourceLang));
+                WriteField(language(data.EffectiveTargetLang ?? item.EffectiveTargetLang ?? item.TargetLang));
+            }
+            for (var i = item.Data.Count; i < _engineCount; i++)
+                writer.Write(includeRequestDetails ? ",,,,," : ",,");
+            writer.Write("\r\n");
+        }
+
+        // 从第二列开始写入前置分隔符。遇到引号时分段输出，避免复制整个长字段。
+        private void WriteField(string? value)
+        {
+            writer.Write(',');
+            if (string.IsNullOrEmpty(value)) return;
+            if (value.IndexOfAny(CsvEscapeChars) < 0)
+            {
+                writer.Write(value);
+                return;
+            }
+
+            writer.Write('"');
+            var remaining = value.AsSpan();
+            int quote;
+            while ((quote = remaining.IndexOf('"')) >= 0)
+            {
+                writer.Write(remaining[..quote]);
+                writer.Write("\"\"");
+                remaining = remaining[(quote + 1)..];
+            }
+            writer.Write(remaining);
+            writer.Write('"');
+        }
     }
 
     private static string ResolveEngineName(HistoryData data)
@@ -213,24 +231,4 @@ public static class HistoryCsvHelper
 
         return $"{autoText}({languageDisplayNameResolver(effectiveEnum.ToString())})";
     }
-
-    private static void AppendCsvRow(StringBuilder csvBuilder, IReadOnlyList<string> fields)
-    {
-        csvBuilder.AppendJoin(',', fields.Select(EscapeCsvField));
-        csvBuilder.Append("\r\n");
-    }
-
-    private static string EscapeCsvField(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-            return string.Empty;
-
-        if (value.IndexOfAny(CsvEscapeChars) < 0)
-            return value;
-
-        return $"\"{value.Replace("\"", "\"\"")}\"";
-    }
-
-    private readonly record struct ExportEngineItem(string EngineName, string ResultText,
-        string RequestText, string SourceLanguage, string TargetLanguage);
 }

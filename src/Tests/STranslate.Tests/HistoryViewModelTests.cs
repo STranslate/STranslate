@@ -1,4 +1,5 @@
 using STranslate.Core;
+using STranslate.Helpers;
 using STranslate.ViewModels.Pages;
 using System.IO;
 
@@ -102,7 +103,7 @@ public class HistoryViewModelTests
     {
         await using var db = await HistoryDatabase.CreateAsync(
             Enumerable.Range(1, 40).Select(index => $"needle {index}").ToArray());
-        using var model = new HistoryViewModel(db.Sql, null!, null!);
+        using var model = new ExportViewModel(db.Sql) { ExportRequestDetails = true };
         await model.ListLoadTask;
         Assert.Null(model.SelectedItem);
         Assert.Equal(0, db.Sql.DetailReads);
@@ -123,10 +124,11 @@ public class HistoryViewModelTests
         model.SelectedItems.Add(model.HistoryItems.Last());
         model.SelectedItems.Add(model.HistoryItems.ElementAt(2));
         model.SelectedItems.Add(summary);
-        var export = await model.GetSelectedDetailsAsync();
-        Assert.NotNull(export);
-        Assert.Equal(new long[] { 40, 1, 38 }, export.Select(item => item.Id));
-        Assert.All(export, item => Assert.Equal(item.SourceText, Assert.Single(item.Data).RequestText));
+        Assert.True(await model.TryExportAsync(true, () => db.ExportPath));
+        Assert.Empty(model.SelectedItems);
+        var rows = (await File.ReadAllLinesAsync(db.ExportPath)).Skip(1).Select(row => row.Split(',')).ToArray();
+        Assert.Equal(new[] { "40", "1", "38" }, rows.Select(fields => fields[1]));
+        Assert.All(rows, fields => Assert.Equal(fields[5], fields[8]));
         Assert.All(model.HistoryItems, item =>
         {
             Assert.Empty(item.Data);
@@ -140,15 +142,65 @@ public class HistoryViewModelTests
     public async Task MissingSelectedRowPreventsPartialExportAndKeepsSelection()
     {
         await using var db = await HistoryDatabase.CreateAsync("kept", "removed");
-        using var model = new HistoryViewModel(db.Sql, null!, null!);
+        using var model = new ExportViewModel(db.Sql);
         await model.ListLoadTask;
         var first = model.HistoryItems.First();
         model.SelectedItems.Add(first);
         model.SelectedItems.Add(model.HistoryItems.Last());
         Assert.True(await db.Sql.DeleteDataAsync(first));
 
-        Assert.Null(await model.GetSelectedDetailsAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => model.TryExportAsync(true, () => db.ExportPath));
+        Assert.False(File.Exists(db.ExportPath));
         Assert.Equal(2, model.SelectedItems.Count);
+    }
+
+    [Fact]
+    public async Task CancelledDialogSkipsExportAndAllHistoryIgnoresTheFilter()
+    {
+        await using var db = await HistoryDatabase.CreateAsync("one", "two");
+        using var model = new ExportViewModel(db.Sql);
+        await model.ListLoadTask;
+        model.SearchText = "one";
+        await model.RefreshCommand.ExecuteAsync(null);
+        model.SelectedItems.Add(Assert.Single(model.HistoryItems));
+
+        Assert.Null(await model.TryExportAsync(false, () => null));
+        Assert.Null(await model.TryExportAsync(true, () => null));
+        Assert.Equal(0, model.ExportCalls);
+        Assert.True(await model.TryExportAsync(false, () => db.ExportPath));
+        Assert.Equal(3, File.ReadAllLines(db.ExportPath).Length);
+        Assert.Single(model.SelectedItems);
+    }
+
+    [Fact]
+    public async Task SelectionChangeCancelsPendingExportAndPreservesNewSelection()
+    {
+        await using var db = await HistoryDatabase.CreateAsync("old", "new");
+        using var model = new ExportViewModel(db.Sql) { Pause = true };
+        await model.ListLoadTask;
+        model.SelectedItems.Add(model.HistoryItems.First());
+        var pending = model.TryExportAsync(true, () => db.ExportPath);
+        Assert.Equal(1, model.ExportCalls);
+        model.SelectedItems.Clear();
+        model.SelectedItems.Add(model.HistoryItems.Last());
+        Assert.Null(await pending.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Same(model.HistoryItems.Last(), Assert.Single(model.SelectedItems));
+        Assert.False(File.Exists(db.ExportPath));
+    }
+
+    private sealed class ExportViewModel(SqlService sql) : HistoryViewModel(sql, null!, null!)
+    {
+        private readonly SqlService _sql = sql;
+        public int ExportCalls { get; private set; }
+        public bool Pause { get; init; }
+
+        internal override async Task<bool> ExportToFileAsync(string path, IReadOnlyList<long>? ids,
+            bool includeRequestDetails, CancellationToken token)
+        {
+            ExportCalls++;
+            if (Pause) await Task.Delay(Timeout.Infinite, token);
+            return await HistoryCsvHelper.ExportAsync(_sql, path, ids, code => code ?? "", includeRequestDetails, token);
+        }
     }
 
     [Fact]
@@ -333,6 +385,7 @@ public class HistoryViewModelTests
     private sealed class HistoryDatabase(string directory, TestSqlService sql) : IAsyncDisposable
     {
         internal TestSqlService Sql { get; } = sql;
+        internal string ExportPath => Path.Combine(directory, "history.csv");
         internal static async Task<HistoryDatabase> CreateAsync(params string[] texts)
         {
             var directory = Path.Combine(Path.GetTempPath(), "STranslate-history-search-" + Guid.NewGuid().ToString("N"));

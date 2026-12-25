@@ -344,15 +344,14 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
     public string GetTranslation(string key)
     {
         var translation = Application.Current.TryFindResource(key);
-        if (translation is string str)
-        {
-            return str;
-        }
-        else
-        {
-            logger.LogError($"No Translation for key {key}");
-            return $"No Translation for key {key}";
-        }
+        return translation as string ?? MissingTranslation(key);
+    }
+
+    internal string MissingTranslation(string key)
+    {
+        var message = $"No Translation for key {key}";
+        logger.LogError("No Translation for key {Key}", key);
+        return message;
     }
 
     #endregion

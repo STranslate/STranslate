@@ -23,6 +23,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private CancellationTokenSource? _listRequest;
     private CancellationTokenSource? _detailRequest;
+    private CancellationTokenSource? _selectedExport;
     private HistoryModel? _nextCursor;
     private bool _disposed;
     private int _selectionVersion;
@@ -107,6 +108,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     private void OnSelectedItemsCollectionChanged(in NotifyCollectionChangedEventArgs<object> _)
     {
         _selectionVersion++;
+        _selectedExport?.Cancel();
         OnPropertyChanged(nameof(CanExportHistory));
     }
 
@@ -171,14 +173,6 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _snackbar.ShowSuccess(_i18n.GetTranslation("CopySuccess"));
     }
 
-    internal async Task<List<HistoryModel>?> GetSelectedDetailsAsync()
-    {
-        var ids = SelectedItems.OfType<HistoryModel>().Select(item => item.Id).Distinct().ToArray();
-        var details = await _sqlService.GetHistoryDetailsAsync(ids, _lifetime.Token);
-        // 历史达到上限时，新译文可能挤掉已选记录，不能把部分结果当作完整导出。
-        return details.Count == ids.Length ? details : null;
-    }
-
     [RelayCommand]
     private Task ExportHistoryAsync() => ExportItemsAsync(selectedOnly: true);
 
@@ -241,47 +235,82 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private async Task ExportItemsAsync(bool selectedOnly)
     {
-        if (_disposed) return;
-        var version = _selectionVersion;
         try
         {
-            var items = selectedOnly
-                ? await GetSelectedDetailsAsync()
-                : (await _sqlService.GetDataAsync()).ToList();
-            if (_disposed || (selectedOnly && version != _selectionVersion)) return;
-            if (items is null)
-            {
-                _snackbar.ShowError(_i18n.GetTranslation("ExportFailed"));
-                return;
-            }
-            if (items.Count == 0)
-            {
+            var exported = await TryExportAsync(selectedOnly, ChooseExportPath);
+            if (_disposed || exported is null) return;
+            if (exported.Value)
+                _snackbar.ShowSuccess(_i18n.GetTranslation("ExportSuccess"));
+            else
                 _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
-                return;
-            }
-
-            var saveFileDialog = new SaveFileDialog
-            {
-                Title = _i18n.GetTranslation("SaveAs"),
-                Filter = "CSV Files (*.csv)|*.csv",
-                DefaultExt = ".csv",
-                FileName = $"stranslate_history_{DateTime.Now:yyyyMMddHHmmss}.csv",
-                DefaultDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-                AddToRecent = true
-            };
-
-            if (saveFileDialog.ShowDialog() != true) return;
-
-            var csv = HistoryCsvHelper.BuildCsv(items, GetLanguageDisplayName, ExportRequestDetails);
-            await File.WriteAllTextAsync(saveFileDialog.FileName, csv, HistoryCsvHelper.Utf8BomEncoding);
-            if (_disposed) return;
-            _snackbar.ShowSuccess(_i18n.GetTranslation("ExportSuccess"));
-            if (selectedOnly && version == _selectionVersion) SelectedItems.Clear();
+        }
+        catch (InvalidDataException)
+        {
+            if (!_disposed) _snackbar.ShowError(_i18n.GetTranslation("ExportFailed"));
         }
         catch (Exception ex)
         {
             if (!_disposed) _snackbar.ShowError($"{_i18n.GetTranslation("ExportFailed")}: {ex.Message}");
         }
+    }
+
+    private string? ChooseExportPath()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = _i18n.GetTranslation("SaveAs"),
+            Filter = "CSV Files (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            FileName = $"stranslate_history_{DateTime.Now:yyyyMMddHHmmss}.csv",
+            DefaultDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            AddToRecent = true
+        };
+        return dialog.ShowDialog(DialogOwner) == true ? dialog.FileName : null;
+    }
+
+    // null 表示取消，false 表示没有可导出的记录。
+    internal async Task<bool?> TryExportAsync(bool selectedOnly, Func<string?> choosePath)
+    {
+        if (_disposed) return null;
+        if (selectedOnly && !CanExportHistory) return false;
+        var version = _selectionVersion;
+        var path = choosePath();
+        if (path is null || _disposed || (selectedOnly && version != _selectionVersion)) return null;
+
+        var ids = selectedOnly ? SelectedItems.OfType<HistoryModel>().Select(row => row.Id).Distinct().ToArray() : null;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        if (selectedOnly) _selectedExport = request;
+        try
+        {
+            var exported = await ExportToFileAsync(path, ids, ExportRequestDetails, request.Token);
+            if (selectedOnly && exported && !_disposed && version == _selectionVersion)
+            {
+                _selectedExport = null;
+                SelectedItems.Clear();
+            }
+            return exported;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            if (_selectedExport == request) _selectedExport = null;
+        }
+    }
+
+    internal virtual Task<bool> ExportToFileAsync(string path, IReadOnlyList<long>? ids,
+        bool includeRequestDetails, CancellationToken token)
+    {
+        // 在 UI 线程一次取齐语言资源，后台写入期间不再访问 WPF，也不会混用两套界面语言。
+        var names = Enum.GetNames<LangEnum>().ToDictionary(code => code, GetLanguageDisplayName);
+        string Resolve(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return string.Empty;
+            return names.TryGetValue(code, out var name) ? name : _i18n.MissingTranslation($"LangEnum{code}");
+        }
+        return HistoryCsvHelper.ExportAsync(_sqlService, path, ids, Resolve, includeRequestDetails, token);
     }
 
     private string GetLanguageDisplayName(string? code)

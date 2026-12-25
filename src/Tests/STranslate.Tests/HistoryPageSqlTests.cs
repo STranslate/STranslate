@@ -1,6 +1,7 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
 using STranslate.Core;
+using System.IO;
 
 namespace STranslate.Tests;
 
@@ -88,10 +89,14 @@ public sealed class HistoryPageSqlTests : IDisposable
         var next = await _sql.GetHistoryPageAsync("", cursor, 2, CancellationToken.None);
         Assert.Equal(["b", "a"], next.Select(item => item.SourceText));
 
-        var details = await _sql.GetHistoryDetailsAsync(
-            [next[0].Id, cursor.Id, page[0].Id, next[1].Id], CancellationToken.None);
+        var details = new List<HistoryModel>();
+        Assert.Throws<InvalidDataException>(() => _sql.ReadHistoryExport(
+            [next[0].Id, cursor.Id, page[0].Id, next[1].Id], _ => Assert.Fail("记录缺失时不能写入表头"), details.Add, CancellationToken.None));
+        Assert.Empty(details);
+        Assert.True(_sql.ReadHistoryExport([next[0].Id, page[0].Id, next[1].Id],
+            width => Assert.Equal(1, width), details.Add, CancellationToken.None));
         Assert.Equal(["b", "d", "a"], details.Select(item => Assert.Single(item.Data).ServiceID));
-        Assert.Empty(await _sql.GetHistoryDetailsAsync([], CancellationToken.None));
+        Assert.False(_sql.ReadHistoryExport([], _ => Assert.Fail("选择为空"), _ => Assert.Fail("选择为空"), CancellationToken.None));
     }
 
     [Fact]
@@ -100,6 +105,6 @@ public sealed class HistoryPageSqlTests : IDisposable
         var token = new CancellationToken(canceled: true);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.GetHistoryPageAsync("", null, 20, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.GetHistoryDetailAsync(1, token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.GetHistoryDetailsAsync([1], token));
+        Assert.ThrowsAny<OperationCanceledException>(() => _sql.ReadHistoryExport([1], _ => Assert.Fail("已取消"), _ => Assert.Fail("已取消"), token));
     }
 }

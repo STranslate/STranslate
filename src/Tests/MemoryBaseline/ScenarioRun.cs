@@ -477,27 +477,58 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             await Idle();
             if (vm.SelectedItem is not { Data.Count: > 0 } detail || detail.Id != id ||
                 (detailTask == null && detail != item)) throw new InvalidDataException();
-            selected.Add(detail);
+            selected.Add(item);
             Mark($"select{id}");
         }
-        var language = typeof(HistoryViewModel).GetMethod("GetLanguageDisplayName", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .CreateDelegate<Func<string?, string>>(vm);
-        await ExportAsync(selected, language);
+        // 保留当前行，再补选其余两行。分页版的选择集合里只有摘要。
+        foreach (var row in selected)
+            if (!vm.SelectedItems.Contains(row)) vm.SelectedItems.Add(row);
+        if (vm.SelectedItems.Count != selected.Count) throw new InvalidDataException();
+        await ExportHistoryAsync(vm, Path.Combine(DataLocation.CacheDirectory, "3.csv"), true, true);
         Mark("selectedCsv");
-        var all = Get<SqlService>().GetData().ToList();
-        if (all.Count != BaselineSamples.Rows || all.Sum(row => row.Data.Count) != BaselineSamples.Results)
-            throw new InvalidDataException();
-        Mark("readAll");
-        await ExportAsync(all, language);
+        // 流式导出的读取和写入交错进行，只有旧版存在独立的 readAll 时点。
+        await ExportHistoryAsync(vm, Path.Combine(DataLocation.CacheDirectory, $"{BaselineSamples.Rows}.csv"),
+            false, true, () => Mark("readAll"));
         Mark("allCsv");
         window.Close();
         _closed.Add(new WeakReference(window));
     }
 
-    private static Task ExportAsync(List<HistoryModel> rows, Func<string?, string> language)
+    private static Func<string?, string> HistoryLanguage(HistoryViewModel vm) =>
+        typeof(HistoryViewModel).GetMethod("GetLanguageDisplayName", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .CreateDelegate<Func<string?, string>>(vm);
+
+    private static async Task ExportHistoryAsync(HistoryViewModel vm, string path, bool selectedOnly, bool details,
+        Action? readAll = null)
     {
-        var csv = HistoryCsvHelper.BuildCsv(rows, language, true);
-        return File.WriteAllTextAsync(Path.Combine(DataLocation.CacheDirectory, $"{rows.Count}.csv"), csv, HistoryCsvHelper.Utf8BomEncoding);
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        if (typeof(HistoryViewModel).GetMethod("ExportToFileAsync", flags) is { } stream)
+        {
+            var export = stream.CreateDelegate<Func<string, IReadOnlyList<long>?, bool, CancellationToken, Task<bool>>>(vm);
+            var ids = selectedOnly ? vm.SelectedItems.Cast<HistoryModel>().Select(row => row.Id).Distinct().ToArray() : null;
+            if (!await export(path, ids, details, CancellationToken.None)) throw new InvalidDataException();
+            return;
+        }
+
+        List<HistoryModel> rows;
+        if (selectedOnly)
+        {
+            // 5.2 先按选择顺序批量取详情。更早版本选中项本身就包含详情。
+            rows = typeof(HistoryViewModel).GetMethod("GetSelectedDetailsAsync", flags) is { } load
+                ? await load.CreateDelegate<Func<Task<List<HistoryModel>?>>>(vm)() ?? throw new InvalidDataException()
+                : vm.SelectedItems.Cast<HistoryModel>().ToList();
+            if (rows.Count != vm.SelectedItems.Count || rows.Any(row => row.Data.Count == 0))
+                throw new InvalidDataException();
+        }
+        else
+        {
+            rows = Get<SqlService>().GetData().ToList();
+            if (rows.Count != BaselineSamples.Rows || rows.Sum(row => row.Data.Count) != BaselineSamples.Results)
+                throw new InvalidDataException();
+            readAll?.Invoke();
+        }
+        var csv = HistoryCsvHelper.BuildCsv(rows, HistoryLanguage(vm), details);
+        await File.WriteAllTextAsync(path, csv, HistoryCsvHelper.Utf8BomEncoding);
     }
 
     private static async Task WaitForRows(HistoryViewModel vm, int count, bool filtered = false)
