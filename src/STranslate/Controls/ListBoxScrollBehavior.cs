@@ -117,11 +117,10 @@ public static class ListBoxScrollBehavior
 
     private static void OnScrollChanged(ListBox listBox, ScrollViewer scrollViewer, ScrollChangedEventArgs args)
     {
-        // 增加容差，避免浮点误差导致边界触发不稳定
-        var isAtBottom = scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight - 1.0 &&
-                         scrollViewer.ScrollableHeight > 0;
-
-        if (!isAtBottom) return;
+        // 窗口拉高或删除记录后可能装得下一整页，此时没有滚动条也要允许继续加载。
+        if (!listBox.HasItems || scrollViewer.ViewportHeight <= 0 || scrollViewer.ExtentHeight <= 0 ||
+            scrollViewer.VerticalOffset < scrollViewer.ScrollableHeight - 1.0)
+            return;
 
         var command = GetScrollAtBottomCommand(listBox);
         if (command != null && command.CanExecute(null))

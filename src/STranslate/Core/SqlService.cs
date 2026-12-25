@@ -2,6 +2,7 @@ using Dapper;
 using Dapper.Contrib.Extensions;
 using Microsoft.Data.Sqlite;
 using STranslate.Plugin;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,6 +11,22 @@ namespace STranslate.Core;
 
 public class SqlService
 {
+    private const string CreateHistorySql = """
+        CREATE TABLE IF NOT EXISTS History (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+            Time TEXT NOT NULL,
+            SourceLang TEXT,
+            TargetLang TEXT,
+            EffectiveSourceLang TEXT,
+            EffectiveTargetLang TEXT,
+            SourceText TEXT,
+            RawData TEXT,
+            Favorite INTEGER,
+            Remark TEXT
+        );
+        CREATE INDEX IF NOT EXISTS IX_History_Time_Id ON History(Time DESC, Id DESC);
+        """;
+
     private readonly string _connectionString;
     private readonly SemaphoreSlim _translationWriteLock = new(1, 1);
 
@@ -28,23 +45,7 @@ public class SqlService
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
-        // 创建表的 SQL 语句
-        var createTableSql =
-            @"
-                CREATE TABLE IF NOT EXISTS History (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Time TEXT NOT NULL,
-                    SourceLang TEXT,
-                    TargetLang TEXT,
-                    EffectiveSourceLang TEXT,
-                    EffectiveTargetLang TEXT,
-                    SourceText TEXT,
-                    RawData TEXT,
-                    Favorite INTEGER,
-                    Remark TEXT
-                );
-            ";
-        await connection.ExecuteAsync(createTableSql);
+        await connection.ExecuteAsync(CreateHistorySql);
         await EnsureHistoryEffectiveLanguageColumnsAsync(connection);
     }
 
@@ -311,23 +312,68 @@ public class SqlService
             new { StartRow = startRow, EndRow = startRow + pageSize - 1 });
     }
 
-    /// <summary>
-    ///     游标分页
-    /// </summary>
-    /// <param name="pageSize"></param>
-    /// <param name="cursor"></param>
-    /// <returns></returns>
-    public async Task<IEnumerable<HistoryModel>> GetDataCursorPagedAsync(int pageSize, DateTime cursor)
+    /// <summary>列表仅取摘要。下一页传入上一页最后展示的记录，同一时间按主键继续。</summary>
+    internal virtual Task<HistoryModel[]> GetHistoryPageAsync(
+        string query, HistoryModel? cursor, int pageSize, CancellationToken token)
     {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        return ReadHistoryAsync(async connection =>
+        {
+            var sql = "SELECT Id, Time, SourceText FROM History WHERE 1";
+            var parameters = new DynamicParameters();
+            if (cursor is not null)
+            {
+                sql += " AND (Time, Id) < (@Time, @Id)";
+                parameters.Add("Time", cursor.CursorTime ?? (object)cursor.Time);
+                parameters.Add("Id", cursor.Id);
+            }
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                sql += " AND LOWER(SourceText) LIKE @Pattern";
+                parameters.Add("Pattern", $"%{query.ToLowerInvariant()}%");
+            }
+            sql += " ORDER BY Time DESC, Id DESC LIMIT @PageSize";
+            parameters.Add("PageSize", pageSize);
 
-        // 使用 Dapper 进行分页查询
-        const string query = @"SELECT * FROM History WHERE Time < @Cursor ORDER BY Time DESC LIMIT @PageSize OFFSET 0";
-
-        // 查询原始数据
-        return await connection.QueryAsync<HistoryModel>(query, new { PageSize = pageSize, Cursor = cursor });
+            var rows = await connection.QueryAsync<(long Id, string Time, string? SourceText)>(
+                new CommandDefinition(sql, parameters, cancellationToken: token));
+            return rows.Select(row => new HistoryModel
+            {
+                Id = row.Id,
+                Time = DateTime.Parse(row.Time, CultureInfo.InvariantCulture),
+                CursorTime = row.Time,
+                SourceText = row.SourceText ?? string.Empty
+            }).ToArray();
+        }, token);
     }
+
+    internal virtual Task<HistoryModel?> GetHistoryDetailAsync(long id, CancellationToken token) =>
+        ReadHistoryAsync(connection => connection.QuerySingleOrDefaultAsync<HistoryModel?>(
+            new CommandDefinition("SELECT * FROM History WHERE Id = @Id", new { Id = id }, cancellationToken: token)), token);
+
+    internal Task<List<HistoryModel>> GetHistoryDetailsAsync(IReadOnlyList<long> ids, CancellationToken token) =>
+        ReadHistoryAsync(async connection =>
+        {
+            // 数组下标保留选中顺序，单个绑定参数也不受 SQLite 变量数量上限影响。
+            const string sql = """
+                SELECT h.* FROM json_each(@Ids) AS selected
+                JOIN History AS h ON h.Id = selected.value
+                ORDER BY selected.key
+                """;
+            var command = new CommandDefinition(sql, new { Ids = JsonSerializer.Serialize(ids) }, cancellationToken: token);
+            return (await connection.QueryAsync<HistoryModel>(command)).AsList();
+        }, token);
+
+    // Microsoft.Data.Sqlite 的异步接口仍同步执行，查询和详情反序列化都放到后台。
+    private Task<T> ReadHistoryAsync<T>(Func<SqliteConnection, Task<T>> read, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            await using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync(token);
+            var result = await read(connection);
+            token.ThrowIfCancellationRequested();
+            return result;
+        }, token);
 
     /// <summary>
     ///     获取上一条记录
@@ -364,23 +410,7 @@ public class SqlService
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
 
-        // 创建表的 SQL 语句
-        var createTableSql =
-            @"
-                CREATE TABLE IF NOT EXISTS History (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Time TEXT NOT NULL,
-                    SourceLang TEXT,
-                    TargetLang TEXT,
-                    EffectiveSourceLang TEXT,
-                    EffectiveTargetLang TEXT,
-                    SourceText TEXT,
-                    RawData TEXT,
-                    Favorite INTEGER,
-                    Remark TEXT
-                );
-            ";
-        connection.Execute(createTableSql);
+        connection.Execute(CreateHistorySql);
         EnsureHistoryEffectiveLanguageColumns(connection);
     }
 
@@ -556,6 +586,9 @@ public class HistoryModel
     ///     记录时间
     /// </summary>
     public DateTime Time { get; set; }
+
+    // Time 列按文本排序，DateTime 回写会丢掉小数末尾的零，跨页必须保留原始文本。
+    internal string? CursorTime { get; init; }
 
     /// <summary>
     ///     源语言

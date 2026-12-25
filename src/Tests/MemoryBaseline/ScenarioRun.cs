@@ -109,7 +109,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         settings["CopyAfterOcr"] = false;
         File.WriteAllText(file, settings.ToJsonString());
         Directory.CreateDirectory(DataLocation.CacheDirectory);
-        if (scenario == "D")
+        if (scenario is "D" or "history-pages")
             File.Copy(Path.Combine(samples, BaselineSamples.Database), Path.Combine(DataLocation.CacheDirectory, "history.db"));
     }
 
@@ -201,6 +201,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         {
             if (check != null) await check.VerifyAsync(plugins, settings, samples, scenario == "plugins-deferred");
             else if (scenario == "settings-ui") await VerifySettingsUiAsync();
+            else if (scenario == "history-pages") await VerifyHistoryPagesAsync(samples);
             else if (scenario is "services-eager" or "services-lazy" or "services-upgraded")
                 VerifyServices(scenario);
             else if (scenario is "pages" or "pages-scan") await VerifyPagesAsync(scenario == "pages-scan");
@@ -460,19 +461,23 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         window.Navigate("HistoryPage");
         await ShowAsync(window);
         var vm = (HistoryViewModel)CurrentPage(window).DataContext;
+        // 同一探针运行于旧版（搜索全量、同步选中）和分页版（异步读详情）。
+        var detailTask = typeof(HistoryViewModel).GetProperty("DetailLoadTask", BindingFlags.NonPublic | BindingFlags.Instance);
         await WaitForRows(vm, 20);
         Mark("firstPage");
         vm.SearchText = BaselineSamples.Query;
-        await WaitForRows(vm, BaselineSamples.Rows / 10);
+        await WaitForRows(vm, detailTask == null ? BaselineSamples.Rows / 10 : 20, filtered: true);
         Mark("search");
         var selected = new List<HistoryModel>();
         foreach (var id in new[] { 2350, 2340, 2330 })
         {
             var item = vm.HistoryItems.Single(x => x.Id == id);
             vm.SelectedListItem = item;
+            if (detailTask != null) await (Task)detailTask.GetValue(vm)!;
             await Idle();
-            if (vm.SelectedItem != item) throw new InvalidDataException();
-            selected.Add(item);
+            if (vm.SelectedItem is not { Data.Count: > 0 } detail || detail.Id != id ||
+                (detailTask == null && detail != item)) throw new InvalidDataException();
+            selected.Add(detail);
             Mark($"select{id}");
         }
         var language = typeof(HistoryViewModel).GetMethod("GetLanguageDisplayName", BindingFlags.NonPublic | BindingFlags.Instance)!
@@ -495,10 +500,12 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         return File.WriteAllTextAsync(Path.Combine(DataLocation.CacheDirectory, $"{rows.Count}.csv"), csv, HistoryCsvHelper.Utf8BomEncoding);
     }
 
-    private static async Task WaitForRows(HistoryViewModel vm, int count)
+    private static async Task WaitForRows(HistoryViewModel vm, int count, bool filtered = false)
     {
         var timer = Stopwatch.StartNew();
-        while (vm.HistoryItems.Count() != count)
+        // 搜索防抖期间仍可能展示未过滤的 20 条，不能仅比较行数。
+        while (vm.HistoryItems.Count() != count ||
+            filtered && !vm.HistoryItems.All(row => row.SourceText.Contains(BaselineSamples.Query, StringComparison.Ordinal)))
         {
             if (timer.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException();
             await Task.Delay(10);

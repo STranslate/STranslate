@@ -14,24 +14,24 @@ namespace STranslate.ViewModels.Pages;
 public partial class HistoryViewModel : ObservableObject, IDisposable
 {
     private const int PageSize = 20;
-    private const int searchDelayMilliseconds = 500;
+    private const int SearchDelayMilliseconds = 500;
 
     private readonly SqlService _sqlService;
     private readonly ISnackbar _snackbar;
     private readonly Internationalization _i18n;
-    private readonly DebounceExecutor _searchDebouncer;
+    private readonly CancellationTokenSource _lifetime = new();
 
-    private CancellationTokenSource? _searchCts;
-    private DateTime _lastCursorTime = DateTime.Now;
+    private CancellationTokenSource? _listRequest;
+    private CancellationTokenSource? _detailRequest;
+    private HistoryModel? _nextCursor;
     private bool _disposed;
-    private int _pendingLoads;
-    private int _listVersion;
-    private bool _hasMore = true;
+    private int _selectionVersion;
 
-    private bool CanLoadMore =>
-        !_disposed && _pendingLoads == 0 && _hasMore &&
-        string.IsNullOrWhiteSpace(SearchText) &&
-        (TotalCount == 0 || _items.Count != TotalCount);
+    private bool CanLoadMore => !_disposed && _listRequest is null && _nextCursor is not null;
+
+    internal Window? DialogOwner { get; set; }
+    internal Task ListLoadTask { get; private set; } = Task.CompletedTask;
+    internal Task DetailLoadTask { get; private set; } = Task.CompletedTask;
 
     [ObservableProperty] public partial string SearchText { get; set; } = string.Empty;
     [ObservableProperty] public partial bool ExportRequestDetails { get; set; }
@@ -61,7 +61,6 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _sqlService = sqlService;
         _snackbar = snackbar;
         _i18n = i18n;
-        _searchDebouncer = new();
 
         HistoryItems = _items.ToNotifyCollectionChanged();
         SelectedItems.CollectionChanged += OnSelectedItemsCollectionChanged;
@@ -69,85 +68,99 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _ = RefreshAsync();
     }
 
-    partial void OnSelectedListItemChanged(HistoryModel? value) => SelectedItem = value;
+    partial void OnSelectedListItemChanged(HistoryModel? value)
+    {
+        _detailRequest?.Cancel();
+        SelectedItem = null;
+        DetailLoadTask = !_disposed && value is not null
+            ? LoadDetailAsync(value)
+            : Task.CompletedTask;
+    }
 
-    // 搜索文本变化时修改定时器
+    private async Task LoadDetailAsync(HistoryModel summary)
+    {
+        using var request = _detailRequest = new CancellationTokenSource();
+        try
+        {
+            var detail = await _sqlService.GetHistoryDetailAsync(summary.Id, request.Token);
+            // 同一行也可能反复选中。按请求实例判定版本，避免旧的 A 覆盖 A → B → A 的最后一次选择。
+            if (_detailRequest == request && !request.IsCancellationRequested &&
+                ReferenceEquals(SelectedListItem, summary))
+                SelectedItem = detail;
+        }
+        catch (Exception) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            _snackbar?.ShowError(_i18n.GetTranslation("OperationFailed"));
+        }
+        finally
+        {
+            if (_detailRequest == request) _detailRequest = null;
+        }
+    }
+
     partial void OnSearchTextChanged(string value)
     {
-        if (_disposed) return;
-        Interlocked.Increment(ref _listVersion);
-        _searchCts?.Cancel();
-        LoadMoreCommand.NotifyCanExecuteChanged();
-        _searchDebouncer.ExecuteAsync(SearchAsync, TimeSpan.FromMilliseconds(searchDelayMilliseconds));
+        if (!_disposed) ListLoadTask = LoadPageAsync(null, debounce: true);
     }
 
     private void OnSelectedItemsCollectionChanged(in NotifyCollectionChangedEventArgs<object> _)
-        => OnPropertyChanged(nameof(CanExportHistory));
-
-    private Task SearchAsync()
     {
-        var dispatcher = Application.Current?.Dispatcher;
-        return dispatcher is null || dispatcher.CheckAccess()
-            ? ReloadAsync()
-            : dispatcher.InvokeAsync(ReloadAsync).Task.Unwrap();
-    }
-
-    private async Task ReloadAsync()
-    {
-        if (_disposed) return;
-        _searchCts?.Cancel();
-        _searchCts?.Dispose();
-        var cancellation = _searchCts = new CancellationTokenSource();
-        var token = cancellation.Token;
-        var query = SearchText;
-        var version = Interlocked.Increment(ref _listVersion);
-        Interlocked.Increment(ref _pendingLoads);
-        LoadMoreCommand.NotifyCanExecuteChanged();
-        try
-        {
-            var count = await _sqlService.GetCountAsync();
-            token.ThrowIfCancellationRequested();
-            var rows = string.IsNullOrWhiteSpace(query)
-                ? (await _sqlService.GetDataCursorPagedAsync(PageSize, DateTime.Now)).ToArray()
-                : (await _sqlService.GetDataAsync(query, token))?.ToArray() ?? [];
-            OnUi(() =>
-            {
-                if (_disposed || token.IsCancellationRequested || version != _listVersion || SearchText != query) return;
-                TotalCount = count;
-                SelectedListItem = null;
-                SelectedItem = null;
-                ClearItems();
-                AddItems(rows);
-                _lastCursorTime = rows.LastOrDefault()?.Time ?? DateTime.Now;
-                _hasMore = string.IsNullOrWhiteSpace(query) && rows.Length == PageSize;
-            });
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally
-        {
-            Interlocked.Decrement(ref _pendingLoads);
-            OnUi(() => { if (!_disposed) LoadMoreCommand.NotifyCanExecuteChanged(); });
-        }
+        _selectionVersion++;
+        OnPropertyChanged(nameof(CanExportHistory));
     }
 
     [RelayCommand]
-    private Task RefreshAsync()
+    private Task RefreshAsync() =>
+        _disposed ? Task.CompletedTask : ListLoadTask = LoadPageAsync(null);
+
+    [RelayCommand(CanExecute = nameof(CanLoadMore), AllowConcurrentExecutions = true)]
+    private Task LoadMoreAsync() =>
+        CanLoadMore ? ListLoadTask = LoadPageAsync(_nextCursor) : Task.CompletedTask;
+
+    private async Task LoadPageAsync(HistoryModel? cursor, bool debounce = false)
     {
-        if (_disposed) return Task.CompletedTask;
-        // 刷新立即重查当前输入，并取消还没触发的防抖搜索。
-        _searchDebouncer.Cancel();
-        return SearchAsync();
+        _listRequest?.Cancel();
+        using var request = _listRequest = new CancellationTokenSource();
+        var token = request.Token;
+        var query = SearchText;
+        if (cursor is null) ClearItems();
+        LoadMoreCommand.NotifyCanExecuteChanged();
+        try
+        {
+            // 等待和实际查询共用请求版本，刷新或新输入均可立即取消防抖。
+            if (debounce) await Task.Delay(SearchDelayMilliseconds, token);
+            var rows = await _sqlService.GetHistoryPageAsync(query, cursor, PageSize + 1, token);
+            token.ThrowIfCancellationRequested();
+            var count = cursor is null ? await Task.Run(_sqlService.GetCountAsync, token) : TotalCount;
+            if (_listRequest != request || token.IsCancellationRequested || SearchText != query) return;
+
+            TotalCount = count;
+            // 多取的一条仅用于判断是否还有下一页，游标保留最后一条已展示记录的原始时间。
+            _nextCursor = rows.Length > PageSize ? rows[PageSize - 1] : null;
+            _items.AddRange(rows.Take(PageSize));
+        }
+        catch (Exception) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            _snackbar?.ShowError(_i18n.GetTranslation("OperationFailed"));
+        }
+        finally
+        {
+            if (_listRequest == request)
+            {
+                _listRequest = null;
+                if (!_disposed) LoadMoreCommand.NotifyCanExecuteChanged();
+            }
+        }
     }
 
     [RelayCommand]
     private async Task DeleteAsync(HistoryModel historyModel)
     {
-        if (!await ConfirmDeleteAsync(1, "BatchDeleteHistoryConfirm"))
-        {
-            return;
-        }
-
-        await DeleteSingleHistoryAsync(historyModel, showFailureToast: true);
+        if (await ConfirmDeleteAsync(1, "BatchDeleteHistoryConfirm") &&
+            await DeleteRowsAsync([historyModel]) == 0 && !_disposed)
+            _snackbar.ShowError(_i18n.GetTranslation("OperationFailed"));
     }
 
     [RelayCommand]
@@ -158,71 +171,19 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _snackbar.ShowSuccess(_i18n.GetTranslation("CopySuccess"));
     }
 
-    [RelayCommand(CanExecute = nameof(CanLoadMore))]
-    private async Task LoadMoreAsync()
+    internal async Task<List<HistoryModel>?> GetSelectedDetailsAsync()
     {
-        if (!CanLoadMore) return;
-        var version = _listVersion;
-        var cursor = _lastCursorTime;
-        Interlocked.Increment(ref _pendingLoads);
-        LoadMoreCommand.NotifyCanExecuteChanged();
-        try
-        {
-            var historyData = (await _sqlService.GetDataCursorPagedAsync(PageSize, cursor)).ToArray();
-
-            OnUi(() =>
-            {
-                if (_disposed || version != _listVersion || !string.IsNullOrWhiteSpace(SearchText)) return;
-                _hasMore = historyData.Length == PageSize;
-                if (historyData.Length == 0) return;
-                _lastCursorTime = historyData.Last().Time;
-                var uniqueHistoryItems = historyData
-                    .Where(h => !_items.Any(existing => existing.Id == h.Id))
-                    .ToList();
-
-                AddItems(uniqueHistoryItems);
-            });
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _pendingLoads);
-            OnUi(() => { if (!_disposed) LoadMoreCommand.NotifyCanExecuteChanged(); });
-        }
-    }
-
-    private static void OnUi(Action action)
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher is null || dispatcher.CheckAccess()) action();
-        else if (!dispatcher.HasShutdownStarted) dispatcher.Invoke(action);
+        var ids = SelectedItems.OfType<HistoryModel>().Select(item => item.Id).Distinct().ToArray();
+        var details = await _sqlService.GetHistoryDetailsAsync(ids, _lifetime.Token);
+        // 历史达到上限时，新译文可能挤掉已选记录，不能把部分结果当作完整导出。
+        return details.Count == ids.Length ? details : null;
     }
 
     [RelayCommand]
-    private async Task ExportHistoryAsync()
-    {
-        var selected = GetSelectedItems();
-
-        if (selected.Count == 0)
-        {
-            _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
-            return;
-        }
-
-        await ExportItemsAsync(selected, clearSelection: true);
-    }
+    private Task ExportHistoryAsync() => ExportItemsAsync(selectedOnly: true);
 
     [RelayCommand]
-    private async Task ExportAllHistoryAsync()
-    {
-        var allItems = (await _sqlService.GetDataAsync()).ToList();
-        if (allItems.Count == 0)
-        {
-            _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
-            return;
-        }
-
-        await ExportItemsAsync(allItems, clearSelection: false);
-    }
+    private Task ExportAllHistoryAsync() => ExportItemsAsync(selectedOnly: false);
 
     [RelayCommand]
     private async Task DeleteSelectedHistoryAsync()
@@ -239,86 +200,87 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var successCount = 0;
-        var failCount = 0;
-
-        foreach (var item in selected)
-        {
-            if (await DeleteSingleHistoryAsync(item, showFailureToast: false))
-                successCount++;
-            else
-                failCount++;
-        }
-
-        ShowBatchDeleteSummary(successCount, failCount);
+        var successCount = await DeleteRowsAsync(selected);
+        if (!_disposed) ShowBatchDeleteSummary(successCount, selected.Count - successCount);
     }
 
     [RelayCommand]
     private async Task DeleteAllHistoryAsync()
     {
-        var totalCount = await _sqlService.GetCountAsync();
-        if (totalCount <= 0)
-        {
-            _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
-            return;
-        }
-
-        if (!await ConfirmDeleteAsync(totalCount, "DeleteAllHistoryConfirm"))
-        {
-            return;
-        }
-
-        var success = await _sqlService.DeleteAllDataAsync();
-        if (!success)
-        {
-            _snackbar.ShowError(_i18n.GetTranslation("OperationFailed"));
-            return;
-        }
-
-        App.Current.Dispatcher.Invoke(() =>
-        {
-            SelectedListItem = null;
-            SelectedItem = null;
-            ClearItems();
-        });
-
-        TotalCount = 0;
-        _lastCursorTime = DateTime.Now;
-        LoadMoreCommand.NotifyCanExecuteChanged();
-
-        _snackbar.ShowSuccess(string.Format(_i18n.GetTranslation("BatchDeleteHistoryResult"), totalCount, 0));
-    }
-
-    private async Task ExportItemsAsync(IReadOnlyCollection<HistoryModel> items, bool clearSelection)
-    {
-        var exportItems = items.ToList();
-        var saveFileDialog = new SaveFileDialog
-        {
-            Title = _i18n.GetTranslation("SaveAs"),
-            Filter = "CSV Files (*.csv)|*.csv",
-            DefaultExt = ".csv",
-            FileName = $"stranslate_history_{DateTime.Now:yyyyMMddHHmmss}.csv",
-            DefaultDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            AddToRecent = true
-        };
-
-        if (saveFileDialog.ShowDialog() != true)
-            return;
-
+        if (_disposed) return;
         try
         {
-            var csv = HistoryCsvHelper.BuildCsv(exportItems, GetLanguageDisplayName, ExportRequestDetails);
-            await File.WriteAllTextAsync(saveFileDialog.FileName, csv, HistoryCsvHelper.Utf8BomEncoding);
-
-            _snackbar.ShowSuccess(_i18n.GetTranslation("ExportSuccess"));
-            if (clearSelection)
+            var totalCount = await Task.Run(_sqlService.GetCountAsync, _lifetime.Token);
+            if (_disposed) return;
+            if (totalCount <= 0)
             {
-                SelectedItems.Clear();
+                _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
+                return;
             }
+
+            if (!await ConfirmDeleteAsync(totalCount, "DeleteAllHistoryConfirm")) return;
+            var success = await _sqlService.DeleteAllDataAsync();
+            if (_disposed) return;
+            if (!success)
+            {
+                _snackbar.ShowError(_i18n.GetTranslation("OperationFailed"));
+                return;
+            }
+
+            _listRequest?.Cancel();
+            ClearItems();
+            TotalCount = 0;
+            LoadMoreCommand.NotifyCanExecuteChanged();
+            _snackbar.ShowSuccess(string.Format(_i18n.GetTranslation("BatchDeleteHistoryResult"), totalCount, 0));
+        }
+        catch (Exception)
+        {
+            if (!_disposed) _snackbar.ShowError(_i18n.GetTranslation("OperationFailed"));
+        }
+    }
+
+    private async Task ExportItemsAsync(bool selectedOnly)
+    {
+        if (_disposed) return;
+        var version = _selectionVersion;
+        try
+        {
+            var items = selectedOnly
+                ? await GetSelectedDetailsAsync()
+                : (await _sqlService.GetDataAsync()).ToList();
+            if (_disposed || (selectedOnly && version != _selectionVersion)) return;
+            if (items is null)
+            {
+                _snackbar.ShowError(_i18n.GetTranslation("ExportFailed"));
+                return;
+            }
+            if (items.Count == 0)
+            {
+                _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
+                return;
+            }
+
+            var saveFileDialog = new SaveFileDialog
+            {
+                Title = _i18n.GetTranslation("SaveAs"),
+                Filter = "CSV Files (*.csv)|*.csv",
+                DefaultExt = ".csv",
+                FileName = $"stranslate_history_{DateTime.Now:yyyyMMddHHmmss}.csv",
+                DefaultDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+                AddToRecent = true
+            };
+
+            if (saveFileDialog.ShowDialog() != true) return;
+
+            var csv = HistoryCsvHelper.BuildCsv(items, GetLanguageDisplayName, ExportRequestDetails);
+            await File.WriteAllTextAsync(saveFileDialog.FileName, csv, HistoryCsvHelper.Utf8BomEncoding);
+            if (_disposed) return;
+            _snackbar.ShowSuccess(_i18n.GetTranslation("ExportSuccess"));
+            if (selectedOnly && version == _selectionVersion) SelectedItems.Clear();
         }
         catch (Exception ex)
         {
-            _snackbar.ShowError($"{_i18n.GetTranslation("ExportFailed")}: {ex.Message}");
+            if (!_disposed) _snackbar.ShowError($"{_i18n.GetTranslation("ExportFailed")}: {ex.Message}");
         }
     }
 
@@ -336,44 +298,51 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private async Task<bool> ConfirmDeleteAsync(long count, string translationKey)
     {
-        return await new ContentDialog
+        if (_disposed || DialogOwner is not { } owner) return false;
+        var result = await new ContentDialog
         {
             Title = _i18n.GetTranslation("Prompt"),
             CloseButtonText = _i18n.GetTranslation("Cancel"),
             PrimaryButtonText = _i18n.GetTranslation("Confirm"),
             DefaultButton = ContentDialogButton.Primary,
             Content = string.Format(_i18n.GetTranslation(translationKey), count),
-        }.ShowAsync() == ContentDialogResult.Primary;
+        }.ShowAsync(owner);
+        return !_disposed && result == ContentDialogResult.Primary;
     }
 
-    private async Task<bool> DeleteSingleHistoryAsync(HistoryModel historyModel, bool showFailureToast)
+    internal async Task<int> DeleteRowsAsync(IReadOnlyList<HistoryModel> rows)
     {
-        var success = await _sqlService.DeleteDataAsync(historyModel);
-        if (!success)
+        var deleted = 0;
+        foreach (var row in rows)
         {
-            if (showFailureToast)
+            if (_disposed) break;
+            try
             {
-                _snackbar.ShowError(_i18n.GetTranslation("OperationFailed"));
+                if (!await _sqlService.DeleteDataAsync(row)) continue;
+            }
+            catch (Exception)
+            {
+                // 失败的记录仍留在列表，由调用方汇总提示。
+                continue;
             }
 
-            return false;
+            if (_disposed) break;
+            deleted++;
+            if (SelectedListItem?.Id == row.Id) SelectedListItem = null;
+            _items.Remove(row);
+            SelectedItems.Remove(row);
+            TotalCount = Math.Max(0, TotalCount - 1);
         }
 
-        App.Current.Dispatcher.Invoke(() =>
+        // 删除后不能接受删除前启动的查询。整页被删空时，即使无法滚动也要补入下一页。
+        if (deleted > 0 && !_disposed &&
+            (_listRequest is not null || (_items.Count == 0 && _nextCursor is not null)))
         {
-            var item = _items.FirstOrDefault(i => i.Id == historyModel.Id);
-            if (item != null)
-                RemoveItem(item);
+            ListLoadTask = LoadPageAsync(_nextCursor);
+            await ListLoadTask;
+        }
 
-            if (SelectedItem?.Id == historyModel.Id)
-            {
-                SelectedListItem = null;
-                SelectedItem = null;
-            }
-        });
-
-        TotalCount = Math.Max(0, TotalCount - 1);
-        return true;
+        return deleted;
     }
 
     private void ShowBatchDeleteSummary(int successCount, int failCount)
@@ -396,19 +365,10 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
             .ToList();
     }
 
-    private void AddItems(IEnumerable<HistoryModel> models)
-    {
-        _items.AddRange(models);
-    }
-
-    private void RemoveItem(HistoryModel item)
-    {
-        _items.Remove(item);
-        SelectedItems.Remove(item);
-    }
-
     private void ClearItems()
     {
+        _nextCursor = null;
+        SelectedListItem = null;
         _items.Clear();
         SelectedItems.Clear();
     }
@@ -424,14 +384,16 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         if (_disposed)
             return;
 
+        _disposed = true;
         if (disposing)
         {
-            _searchDebouncer.Dispose();
-            _searchCts?.Cancel();
-            _searchCts?.Dispose();
+            _listRequest?.Cancel();
+            _detailRequest?.Cancel();
+            _lifetime.Cancel();
+            _lifetime.Dispose();
+            DialogOwner = null;
+            SelectedItem = null;
             SelectedItems.CollectionChanged -= OnSelectedItemsCollectionChanged;
         }
-
-        _disposed = true;
     }
 }
