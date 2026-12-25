@@ -1,6 +1,5 @@
 using STranslate.Plugin.Translate.BigModel.View;
 using STranslate.Plugin.Translate.BigModel.ViewModel;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows.Controls;
 
@@ -146,6 +145,7 @@ public partial class Main : TranslatePluginBase, ISharedPromptPlugin
         };
 
         var option = CreateOptions(Settings.ApiKey);
+        await using var output = new StreamingTextBuffer(result, cancellationToken, result.Text);
 
         await Context.HttpService.StreamPostAsync(url, content, msg =>
         {
@@ -158,78 +158,21 @@ public partial class Main : TranslatePluginBase, ISharedPromptPlugin
             if (preprocessString.Equals("[DONE]"))
                 return;
 
+            string? contentValue;
             try
             {
-                /**
-                 * 
-                 * var parsedData = JsonDocument.Parse(preprocessString);
-
-                if (parsedData is null)
-                    return;
-
-                var root = parsedData.RootElement;
-
-                // 提取 content 的值
-                var contentValue = root
-                    .GetProperty("choices")[0]
-                    .GetProperty("delta")
-                    .GetProperty("content")
-                    .GetString();
-                * 
-                 */
-                // 解析JSON数据
                 var parsedData = JsonNode.Parse(preprocessString);
-
-                if (parsedData is null)
-                    return;
-
-                // 提取content的值
-                var contentValue = parsedData["choices"]?[0]?["delta"]?["content"]?.ToString();
-
-                if (string.IsNullOrEmpty(contentValue))
-                    return;
-
-#if false
-                /***********************************************************************
-                 * 推理模型思考内容
-                 * 1. content字段内：Groq（推理后带有换行）(兼容think标签还带有换行情况)
-                 * 2. reasoning_content字段内：DeepSeek、硅基流动（推理后带有换行）、第三方服务商
-                 ************************************************************************/
-
-                #region 针对content内容中含有推理内容的优化
-
-                if (contentValue.Trim() == "<think>")
-                    isThink = true;
-                if (contentValue.Trim() == "</think>")
-                {
-                    isThink = false;
-                    // 跳过当前内容
-                    return;
-                }
-
-                if (isThink)
-                    return;
-
-                #endregion
-
-                #region 针对推理过后带有换行的情况进行优化
-
-                // 优化推理模型思考结束后的\n\n符号
-                if (string.IsNullOrWhiteSpace(sb.ToString()) && string.IsNullOrWhiteSpace(contentValue))
-                    return;
-
-                sb.Append(contentValue);
-
-                #endregion
-#endif
-                result.Text += contentValue;
+                contentValue = parsedData?["choices"]?[0]?["delta"]?["content"]?.ToString();
             }
             catch
             {
-                // Ignore
-                // * 适配OpenRouter等第三方服务流数据中包含与BigModel官方API中不同的数据
-                // * 如 ": OPENROUTER PROCESSING"
+                // 忽略第三方服务返回的非标准事件，如 ": OPENROUTER PROCESSING"。
+                return;
             }
-        },option, cancellationToken: cancellationToken);
+
+            if (!string.IsNullOrEmpty(contentValue)) output.Append(contentValue);
+        }, option, cancellationToken: cancellationToken);
+
+        output.Complete();
     }
 }

@@ -1,6 +1,5 @@
 using STranslate.Plugin.Translate.OpenAI.View;
 using STranslate.Plugin.Translate.OpenAI.ViewModel;
-using System.Text;
 using System.Windows.Controls;
 
 namespace STranslate.Plugin.Translate.OpenAI;
@@ -118,7 +117,7 @@ public class Main : TranslatePluginBase, ISharedPromptPlugin
         }
 
         var messages = (request.Prompt ?? PromptSelection.SelectedPrompt).Render(sourceStr, targetStr, request.Text);
-        await ExecuteStreamingAsync(messages, text => result.Text = text, cancellationToken);
+        await ExecuteStreamingAsync(messages, result, cancellationToken);
     }
 
     internal async Task ValidateApiAsync(CancellationToken cancellationToken = default)
@@ -127,9 +126,9 @@ public class Main : TranslatePluginBase, ISharedPromptPlugin
         await ExecuteStreamingAsync(messages, null, cancellationToken);
     }
 
-    private async Task<string> ExecuteStreamingAsync(
+    private async Task ExecuteStreamingAsync(
         IReadOnlyCollection<PromptItem> messages,
-        Action<string>? onTextUpdated,
+        TranslateResult? result,
         CancellationToken cancellationToken)
     {
         var apiMode = Settings.ApiMode;
@@ -147,7 +146,9 @@ public class Main : TranslatePluginBase, ISharedPromptPlugin
 
         var option = OpenAIProtocol.CreateOptions(Settings.ApiKey);
 
-        StringBuilder sb = new();
+        // 验证密钥只需确认有有效文本，无需保存译文。
+        await using var output = result is null ? null : new StreamingTextBuffer(result, cancellationToken);
+        var hasText = false;
         var isThink = false;
 
         await foreach (var msg in Context.HttpService.StreamPostAsyncEnumerable(
@@ -180,16 +181,17 @@ public class Main : TranslatePluginBase, ISharedPromptPlugin
                 continue;
 
             // 优化推理内容结束后的前导空白。
-            if (sb.Length == 0 && string.IsNullOrWhiteSpace(contentValue))
+            if (!hasText && string.IsNullOrWhiteSpace(contentValue))
                 continue;
 
-            sb.Append(contentValue);
-            onTextUpdated?.Invoke(sb.ToString());
+            hasText = true;
+            output?.Append(contentValue);
         }
 
-        if (sb.Length == 0)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!hasText)
             throw new InvalidOperationException(Context.GetTranslation("STranslate_Plugin_Translate_OpenAI_NoTextOutput"));
 
-        return sb.ToString();
+        output?.Complete();
     }
 }
