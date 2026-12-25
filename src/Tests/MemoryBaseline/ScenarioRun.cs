@@ -202,6 +202,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             if (check != null) await check.VerifyAsync(plugins, settings, samples, scenario == "plugins-deferred");
             else if (scenario == "settings-ui") await VerifySettingsUiAsync();
             else if (scenario == "history-pages") await VerifyHistoryPagesAsync(samples);
+            else if (scenario == "image-display") await VerifyImageDisplayAsync(settings);
             else if (scenario is "services-eager" or "services-lazy" or "services-upgraded")
                 VerifyServices(scenario);
             else if (scenario is "pages" or "pages-scan") await VerifyPagesAsync(scenario == "pages-scan");

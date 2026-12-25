@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace STranslate.Controls;
@@ -120,14 +121,13 @@ public class ImageZoom : Control
     private static void OnSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var control = (ImageZoom)d;
-        if (e.NewValue is ImageSource newSource)
+        // 模板画布和 OCR 坐标都使用源像素，不能按图片文件中的 DPI 再缩放一次。
+        control._imageSize = e.NewValue switch
         {
-            control._imageSize = new Size(newSource.Width, newSource.Height);
-        }
-        else
-        {
-            control._imageSize = new Size(0, 0);
-        }
+            BitmapSource bitmap => new Size(bitmap.PixelWidth, bitmap.PixelHeight),
+            ImageSource image => new Size(image.Width, image.Height),
+            _ => default
+        };
         control.Reset();
     }
 

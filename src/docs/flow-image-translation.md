@@ -40,7 +40,7 @@
 2. 主窗口图片翻译入口会先关闭已打开的图片翻译独立窗口或精简窗口，再截图，避免把旧结果截入新图片。
 3. `IScreenshot.GetScreenshotCaptureAsync()` 调用 `ScreenGrabber.CaptureWithRegionAsync`，截图时即回传选区物理坐标；精简窗口优先按该坐标贴回选区，仅异常情况下回退到光标附近定位。
 4. `Settings.ImageTranslateWindowMode` 决定使用 `ImageTranslateWindow` 还是 `ImageTranslateCompactWindow` 承载同一个 `ImageTranslateWindowViewModel`。
-5. `ImageTranslateWindowViewModel.ExecuteAsync(bitmap)` 清空旧状态，缓存 `_sourceImage` 并显示原图。
+5. `ImageTranslateWindowViewModel.ExecuteAsync(bitmap)` 清空旧状态，按本次画质生成冻结的 `_sourceImage` 并显示原图。BMP、PNG 直接复制像素，JPEG 复制原有画质的解码结果。OCR 请求单独按当前格式编码。重试与 [OCR 窗口](flow-ocr-image.md#ocr-窗口执行) 共用转换逻辑。
 6. `RefreshOcrEngines()` 让图片翻译窗口的选中项和本次执行使用同一个 OCR 实例。优先尝试专用服务，即使它在主列表中已禁用。初始化失败或不支持坐标时回退到已启用且支持坐标的服务，保留专用服务 ID 供下次重试。展开下拉框时才逐个查询其他候选的 `SupportBoxPoints()`。
 7. 宿主用真实图片尺寸构造 `OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height)`，插件必须返回图片像素坐标 `BoxPoints`。
 8. OCR 返回后调用 `Utilities.PrepareOcrResult()`；如果插件只填充结构化 `Regions`，宿主会投影出兼容的 `OcrContents`。
@@ -70,7 +70,7 @@
 ## Compact 静态贴图
 - 只有已完成且具有有效译文 Overlay 的 Compact 结果可以贴图；执行中、失败或无覆盖结果时贴图按钮保持禁用。
 - 贴图入口包括 Compact 工具栏按钮和 `HotkeySettings.PinImageTranslateHotkey` 窗口快捷键；快捷键默认 `Ctrl+T`，支持用户修改或清空。
-- 贴图快照仅保留冻结的原图、译文 Overlay、原文/译文选择数据和截图物理矩形，不保留 OCR 标注图、翻译服务或 `ImageTranslateWindowViewModel`。
+- 贴图快照与源窗口共享同一个冻结的原图，窗口关闭后仍可切换图层并复制文字。快照另存译文 Overlay、原文/译文选择数据和截图物理矩形，不保留编码流、OCR 标注图、翻译服务或 `ImageTranslateWindowViewModel`。按“实际大小”显示时，`ImageZoom` 采用与画布相同的像素尺寸，避免因文件 DPI 再次缩放。
 - 显示原图时使用未经标注的 `SourceImage` 且关闭 Overlay；显示译文时使用同一原图并叠加静态 `TranslationOverlay`。
 - 贴图窗口无标题栏和工具栏，右键菜单支持复制全文、复制选区、原图/译文切换和关闭；获得焦点后可通过 `HotkeySettings.SwitchImageHotkey`（默认 `Ctrl+/`）切换原图/译文，跟随快捷键配置实时更新；文字区域可选择复制，空白区域可拖动，方向键可微调位置，`Esc` 或空白处双击关闭。
 - 每个贴图只有一个无边框置顶 HWND；失焦时在同一透明窗口内绘制轻量阴影，获得键盘焦点后切换为蓝色辉光，明确当前接收 `Esc`、方向键和复制操作的贴图，不创建伴随窗口。

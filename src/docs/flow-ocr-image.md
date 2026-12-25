@@ -46,7 +46,7 @@
 ### OCR 窗口执行
 设置 → 通用 → 立即翻译提供 `OcrOnServiceChanged` 和 `OcrOnLanguageChanged`，分别控制切换 OCR 服务、`OcrWindowOcrLanguage` 后是否使用当前图片立即重新识别。两个开关默认开启；没有图片、正在执行或 ViewModel 已释放时不触发，不影响截图翻译和静默 OCR。
 
-1. `OcrWindowViewModel.ExecuteAsync(bitmap)` 设置执行态并清理旧结果。
+1. `OcrWindowViewModel.ExecuteAsync(bitmap)` 设置执行态并清理旧结果。原图及独立二维码入口使用 `Utilities.ToDisplayBitmapSource()` 创建独立、冻结的显示图。BMP、PNG 直接复制像素，JPEG 先按原画质编解码再复制，窗口不保留编码流。高、中、低画质的 OCR 请求仍分别由原始位图编码为 BMP、PNG、JPEG。
 2. 并行执行 OCR 服务和本地二维码解码。
 3. 调用当前启用的 OCR 服务：
    `RecognizeAsync(new OcrRequest(data, Settings.OcrWindowOcrLanguage, bitmap.Width, bitmap.Height))`。
@@ -56,6 +56,7 @@
 6. 纯二维码截图同样视为识别成功，不显示误导性的 OCR 失败提示；只有 OCR 和二维码均无结果时才提示失败。
 7. `Settings.IsOcrShowingAnnotated` 决定显示原图还是标注图。
 8. “保存图片”捕获命令触发时的 `DisplayImage`，因此原图模式保存原图，标注模式保存当前 OCR 标注图；窗口缩放和文字选择高亮不会进入结果。
+9. 重新识别时，`Utilities.ToBitmapForRetry()` 在无损模式下将显示图像素直接复制到临时 GDI+ 位图，保留 DPI 和透明度。低画质沿用原 JPEG 重试编码设置。图片翻译窗口使用同一转换路径。
 
 ## OCR 结果模型
 - `OcrResult.OcrContents`：兼容旧插件的扁平 OCR 文本块列表。

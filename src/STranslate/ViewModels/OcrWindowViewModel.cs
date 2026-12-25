@@ -149,7 +149,8 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
         try
         {
             Clear();
-            _sourceImage = Utilities.ToBitmapImage(bitmap, Settings.GetImageFormat());
+            var imageFormat = Settings.GetImageFormat();
+            _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, imageFormat);
             _annotatedImage = _sourceImage;
             DisplayImage = _sourceImage;
 
@@ -163,7 +164,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var data = Utilities.ToBytes(bitmap, Settings.GetImageFormat());
+            var data = Utilities.ToBytes(bitmap, imageFormat);
 
             var qrCodeTask = Task.Run(() => QrCodeDecoder.Decode(data), cancellationToken);
             var ocrTask = ocrSvc.RecognizeAsync(
@@ -239,7 +240,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     public void QrCode(Bitmap bitmap)
     {
         Clear();
-        _sourceImage = Utilities.ToBitmapImage(bitmap, Settings.GetImageFormat());
+        _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, Settings.GetImageFormat());
         _annotatedImage = _sourceImage;
         DisplayImage = _sourceImage;
         QrCode();
@@ -291,7 +292,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     private async Task ReExecuteAsync()
     {
         if (_sourceImage == null || IsExecuting) return;
-        using var bitmap = Utilities.ToBitmap(_sourceImage, Settings.GetBitmapEncoder());
+        using var bitmap = Utilities.ToBitmapForRetry(_sourceImage, Settings.GetBitmapEncoder());
         await ExecuteCommand.ExecuteAsync(bitmap);
     }
 

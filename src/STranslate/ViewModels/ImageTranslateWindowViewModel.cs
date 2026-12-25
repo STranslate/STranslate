@@ -184,7 +184,8 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
         try
         {
             Clear();
-            _sourceImage = Utilities.ToBitmapImage(bitmap, Settings.GetImageFormat());
+            var imageFormat = Settings.GetImageFormat();
+            _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, imageFormat);
             DisplayImage = _sourceImage;
 
             var ocrSvc = RefreshOcrEngines();
@@ -205,7 +206,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
             var detectOptions = new LangDetectOptions(
                 Settings.ImageTranslateLanguageDetector, Settings.ImageTranslateLocalDetectorRate,
                 Settings.ImageTranslateSourceLangIfAuto, Settings.ImageTranslateFirstLanguage, Settings.ImageTranslateSecondLanguage);
-            var data = Utilities.ToBytes(bitmap, Settings.GetImageFormat());
+            var data = Utilities.ToBytes(bitmap, imageFormat);
             _lastOcrResult = await ocrSvc.RecognizeAsync(
                 new OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
                 cancellationToken);
@@ -332,7 +333,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     private async Task ReExecuteAsync()
     {
         if (_sourceImage == null || IsExecuting) return;
-        using var bitmap = Utilities.ToBitmap(_sourceImage, Settings.GetBitmapEncoder());
+        using var bitmap = Utilities.ToBitmapForRetry(_sourceImage, Settings.GetBitmapEncoder());
         await ExecuteCommand.ExecuteAsync(bitmap);
     }
 
