@@ -99,10 +99,16 @@ internal static class Program
 
             if (args is ["--measure", var mode, var scenario, var inputs, var settings, var package, var output, ..] && args.Length <= 8)
             {
+                // 复核按快照原文件匹配。加密快照只计算密文指纹，读取期间禁止改写。
+                using var source = mode == "natural" && scenario is "A" or "B" or "BOnline" ? File.OpenRead(settings) : null;
+                var snapshotHash = source == null ? null : Convert.ToHexString(SHA256.HashData(source));
                 using var config = OpenSnapshot(settings);
-                var capture = new ProcessCapture(mode, scenario, Path.GetFullPath(output), args.ElementAtOrDefault(7));
+                var capture = new ProcessCapture(mode, scenario, Path.GetFullPath(output), args.ElementAtOrDefault(7), snapshotHash);
                 return CheckPackage(config, package, Path.GetFullPath(inputs), capture: capture) ? 0 : 1;
             }
+
+            if (args is ["--review-residency", .. var residencyFiles])
+                return ResidencyReview.Verify(residencyFiles.Select(ScenarioReport.Read).ToArray(), Console.Out) ? 0 : 1;
 
             if (args is ["--summary", .. var files])
             {
@@ -256,6 +262,7 @@ internal static class Program
                 Console.Error.WriteLine("      diagnostic 和 trace 另支持 COcr、COcrPeers、CPeers、CLegacy、CLegacyPeers，Peers 表示遍历自动化树。");
                 Console.Error.WriteLine("      MemoryBaseline --verify-settings <COcr、COcrPeers、C、CPeers 各至少三份 diagnostic 报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --summary <同一模式、场景、预热策略、样本和便携包的至少三份报告.json>");
+                Console.Error.WriteLine("      MemoryBaseline --review-residency <默认预热、同包同快照同样本的 natural A 和 B 或 BOnline 报告.json，每组至少三份>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze <trace 模式的报告.json>");
                 Console.Error.WriteLine("      MemoryBaseline --analyze-native <native 或 va 模式的报告.json> [同轮 WPR 虚拟分配.etl，va 必填]");
                 Console.Error.WriteLine("      MemoryBaseline --render <default|software> <C20|C50|E1080|E4K> <样本目录> <配置快照> <便携包.zip> <新报告.json>");

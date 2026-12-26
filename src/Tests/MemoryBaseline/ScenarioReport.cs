@@ -1,11 +1,13 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MemoryBaseline;
 
 internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, string SampleHash, string PackageHash,
     long ClockFrequency, int PollMilliseconds, double LaunchToTrayMs, Checkpoint[] Points, Interval[] Intervals,
-    string? Warmup = null)
+    string? Warmup = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SnapshotHash = null)
 {
     private const double MiB = 1024 * 1024;
 
@@ -67,7 +69,12 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
                 "retried", "pinOnly", "closed", "idle60", "afterGc"],
             _ => throw new InvalidDataException()
         };
-        if (!Points.Select(p => p.Name).SequenceEqual(startup.Concat(remaining)) || Pid <= 0 ||
+        ValidateTimeline(startup.Concat(remaining));
+    }
+
+    internal void ValidateTimeline(IEnumerable<string> expected)
+    {
+        if (!Points.Select(p => p.Name).SequenceEqual(expected) || Pid <= 0 ||
             Points[0].Timestamp < 0 || Points[^1].Timestamp == long.MaxValue ||
             !double.IsFinite(LaunchToTrayMs) || LaunchToTrayMs < 0)
             throw new InvalidDataException();
@@ -105,17 +112,21 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         }
     }
 
-    public static Dictionary<string, TimingSummary> Summarize(ScenarioReport[] runs)
+    internal static void ValidateGroup(ScenarioReport[] runs)
     {
         // 同一份报告的副本不能充当多次独立启动，也不能混用诊断进程和自然进程。
         if (runs.Length < 3) throw new InvalidDataException();
         foreach (var run in runs) run.Validate();
         if (runs.Select(r => (r.Pid, r.Points[0].Timestamp)).Distinct().Count() != runs.Length ||
-            runs.Select(r => (r.Mode, r.Scenario, r.PackageHash, r.SampleHash, r.Warmup)).Distinct().Count() != 1 ||
+            runs.Select(r => (r.Mode, r.Scenario, r.PackageHash, r.SampleHash, r.Warmup, r.SnapshotHash)).Distinct().Count() != 1 ||
             runs.Any(r => !r.Points.Select(p => (p.Name, p.Settings != null))
                 .SequenceEqual(runs[0].Points.Select(p => (p.Name, p.Settings != null)))))
             throw new InvalidDataException();
+    }
 
+    public static Dictionary<string, TimingSummary> Summarize(ScenarioReport[] runs)
+    {
+        ValidateGroup(runs);
         var values = runs.Select(r => r.Metrics()).ToArray();
         return values[0].Keys.ToDictionary(key => key, key => TimingSummary.From(values.Select(v => v[key])));
     }

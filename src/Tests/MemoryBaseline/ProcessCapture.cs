@@ -69,7 +69,7 @@ internal sealed record Interval(string Name, double Milliseconds, int SampleCoun
     }
 }
 
-internal sealed class ProcessCapture(string mode, string scenario, string output, string? warmup = null)
+internal sealed class ProcessCapture(string mode, string scenario, string output, string? warmup = null, string? snapshotHash = null)
 {
     private const int PollMilliseconds = 5;
     internal static readonly TimeSpan CaptureTimeout = TimeSpan.FromMinutes(5);
@@ -127,7 +127,7 @@ internal sealed class ProcessCapture(string mode, string scenario, string output
         var report = new ScenarioReport(mode, scenario, child.Id, hash, packageHash, Stopwatch.Frequency,
             mode == "natural" ? PollMilliseconds : 0,
             Stopwatch.GetElapsedTime(begin, points.Single(p => p.Name == "tray").Timestamp).TotalMilliseconds,
-            points, intervals, warmup);
+            points, intervals, warmup, snapshotHash);
         report.Validate();
         using var file = new FileStream(output, FileMode.CreateNew);
         JsonSerializer.Serialize(file, report, new JsonSerializerOptions { WriteIndented = true });
