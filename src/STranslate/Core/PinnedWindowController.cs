@@ -186,14 +186,7 @@ internal sealed record PinnedImageTranslateSnapshot(
         : new(SourceImage, TranslationOverlay);
 
     private static IReadOnlyList<OcrWord> CloneWords(IReadOnlyList<OcrWord> words) =>
-        Array.AsReadOnly(words.Select(word => new OcrWord
-        {
-            Text = word.Text,
-            BoundingBox = word.BoundingBox,
-            StartIndexInFullText = word.StartIndexInFullText,
-            VisualLineIndex = word.VisualLineIndex,
-            ParagraphIndex = word.ParagraphIndex,
-        }).ToArray());
+        Array.AsReadOnly(words.Select(word => word.CloneForSelection()).ToArray());
 }
 
 internal sealed record PinnedImageTranslateDisplayContent(

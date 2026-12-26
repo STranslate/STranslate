@@ -143,17 +143,13 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     /// </summary>
     private BitmapSource? _sourceImage;
 
-    /// <summary>
-    /// 标注图像（显示识别边框）
-    /// </summary>
-    private BitmapSource? _annotatedImage;
+    private OcrAnnotation? _annotation;
 
     /// <summary>
     /// 译文矢量覆盖文档。
     /// </summary>
     private ImageTranslateOverlayDocument? _resultOverlayDocument;
 
-    private OcrResult? _lastOcrResult;
     private ObservableCollection<OcrWord> _originalSelectionWords = [];
     private ObservableCollection<OcrWord> _translatedSelectionWords = [];
 
@@ -177,7 +173,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task ExecuteAsync(Bitmap bitmap, CancellationToken cancellationToken)
     {
-        if (IsExecuting) return;
+        if (_disposed || IsExecuting) return;
 
         IsExecuting = true;
         ProcessRingText = _i18n.GetTranslation("RecognizingImageText");
@@ -207,34 +203,28 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                 Settings.ImageTranslateLanguageDetector, Settings.ImageTranslateLocalDetectorRate,
                 Settings.ImageTranslateSourceLangIfAuto, Settings.ImageTranslateFirstLanguage, Settings.ImageTranslateSecondLanguage);
             var data = Utilities.ToBytes(bitmap, imageFormat);
-            _lastOcrResult = await ocrSvc.RecognizeAsync(
+            var ocrResult = await ocrSvc.RecognizeAsync(
                 new OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
                 cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            Utilities.PrepareOcrResult(_lastOcrResult);
+            Utilities.PrepareOcrResult(ocrResult);
 
-            if (!_lastOcrResult.IsSuccess || string.IsNullOrEmpty(_lastOcrResult.Text))
+            if (!ocrResult.IsSuccess || string.IsNullOrEmpty(ocrResult.Text))
             {
                 _snackbar.ShowError(_i18n.GetTranslation("OcrFailed"));
                 return;
             }
 
-
             if (Settings.CopyAfterOcr)
-                ClipboardHelper.SetText(_lastOcrResult.Text);
+                ClipboardHelper.SetText(ocrResult.Text);
 
-            IsNoLocationInfoVisible = !Utilities.HasBoxPoints(_lastOcrResult);
+            IsNoLocationInfoVisible = !Utilities.HasBoxPoints(ocrResult);
 
-            // 生成原始OCR标注图像（显示识别边框）
-            //var originalAnnotatedImage = GenerateAnnotatedImage(_lastOcrResult, _sourceImage);
-
-            // 分段逻辑
-            var layoutBlocks = ApplyLayoutAnalysis(_lastOcrResult);
+            // 先保留分段后的原文框，翻译期间也能切换标注或保存当前显示内容。
+            var layoutBlocks = ApplyLayoutAnalysis(ocrResult);
+            _annotation = OcrAnnotation.Create(_sourceImage, layoutBlocks.Select(block => block.BoxPoints));
             _originalSelectionWords = OcrWordBuilder.CreateFromLayoutBlocks(layoutBlocks);
-            RefreshSelectableOcrWords();
-
-            // 生成分段后的标注图像（显示合并后的边框）
-            _annotatedImage = ImageTranslateRenderer.GenerateAnnotatedImage(_lastOcrResult, _sourceImage);
+            RefreshDisplayState();
 
             if (tranSvc is null)
             {
@@ -298,15 +288,15 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                 _snackbar.ShowWarning(TextPreprocessingErrorText.FormatImageFailures(
                     failedBlocks, preprocessingErrors.Values, _i18n.GetTranslation));
 
-            _lastOcrResult.OcrContents.Clear();
-            _lastOcrResult.OcrContents.AddRange(layoutBlocks.Select(x => x.ToOcrContent()));
+            ocrResult.OcrContents.Clear();
+            ocrResult.OcrContents.AddRange(layoutBlocks.Select(x => x.ToOcrContent()));
 
             // 生成原图坐标系中的矢量译文覆盖文档，不再创建超采样结果位图。
             _resultOverlayDocument = ImageTranslateRenderer.CreateTranslationResult(
                 layoutBlocks, translatedBlocks.ToHashSet(), GetOverlayTheme());
             _translatedSelectionWords = new ObservableCollection<OcrWord>(
                 _resultOverlayDocument.SelectableWords);
-            Result = _lastOcrResult.Text;
+            Result = ocrResult.Text;
 
             RefreshDisplayState();
         }
@@ -715,11 +705,10 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     {
         Result = string.Empty;
         _sourceImage = null;
-        _annotatedImage = null;
+        _annotation = null;
         _resultOverlayDocument = null;
         DisplayImage = null;
         DisplayOverlayDocument = null;
-        _lastOcrResult = null;
         IsShowingFitToWindow = false;
         IsNoLocationInfoVisible = false;
         _originalSelectionWords = [];
@@ -739,7 +728,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     {
         if (Settings.IsImTranShowingAnnotated)
         {
-            DisplayImage = _annotatedImage ?? _sourceImage;
+            DisplayImage = _annotation?.GetImage() ?? _sourceImage;
             DisplayOverlayDocument = null;
         }
         else
@@ -762,7 +751,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     #region Text Segmentation
 
     /// <summary>
-    /// 应用分段逻辑，直接修改 OCR 结果中的内容分组。
+    /// 按当前分段模式生成布局块。
     /// </summary>
     /// <param name="ocrResult">OCR 识别结果</param>
     private List<OcrLayoutBlock> ApplyLayoutAnalysis(OcrResult ocrResult)
@@ -773,11 +762,9 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 #endif
 
         var layoutBlocks = OcrLayoutAnalyzer.AnalyzeBlocks(ocrResult, Settings.LayoutAnalysisMode);
-        ocrResult.OcrContents.Clear();
-        ocrResult.OcrContents.AddRange(layoutBlocks.Select(x => x.ToOcrContent()));
 
 #if DEBUG
-        var finalCount = ocrResult.OcrContents.Count;
+        var finalCount = layoutBlocks.Count;
         System.Diagnostics.Debug.WriteLine($"合并后文本块数量: {finalCount}");
         if (originalCount > 0)
             System.Diagnostics.Debug.WriteLine($"合并率: {(originalCount - finalCount) / (double)originalCount * 100:F1}%");
@@ -828,6 +815,9 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
             _transCollectionView.Filter -= OnTransFilter;
             _translateService.PropertyChanged -= OnTranServicePropertyChanged;
             Settings.PropertyChanged -= OnSettingsPropertyChanged;
+            // 直接释放作用域时可能没有经过窗口的 OnClosing。
+            if (_sourceImage != null)
+                CancelOperations();
         }
 
         _disposed = true;

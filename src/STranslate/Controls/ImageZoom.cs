@@ -533,14 +533,18 @@ public class ImageZoom : Control
             return true;
         }
 
-        ResetSelection();
-        _isSelecting = true;
-
+        BeginTextSelection(mousePos);
         _interactionCanvas?.CaptureMouse();
-        _selectionStartIndex = GetCharacterIndexAtPoint(mousePos);
 
         e.Handled = true;
         return true;
+    }
+
+    internal void BeginTextSelection(Point point)
+    {
+        ResetSelection();
+        _isSelecting = true;
+        _selectionStartIndex = GetCharacterIndexAtPoint(point);
     }
 
     private bool HandleTextSelectionMouseMove(MouseEventArgs e)
@@ -548,17 +552,19 @@ public class ImageZoom : Control
         if (!_isSelecting)
             return false;
 
-        var mousePos = e.GetPosition(_interactionCanvas);
-        var currentIndex = GetCharacterIndexAtPoint(mousePos);
+        ExtendTextSelection(e.GetPosition(_interactionCanvas));
+        e.Handled = true;
+        return true;
+    }
 
+    internal void ExtendTextSelection(Point point)
+    {
+        var currentIndex = GetCharacterIndexAtPoint(point);
         if (currentIndex.HasValue && currentIndex.Value != _selectionEndIndex)
         {
             _selectionEndIndex = currentIndex.Value;
             UpdateSelectionHighlight();
         }
-
-        e.Handled = true;
-        return true;
     }
 
     private void UpdateMouseOverTextState(MouseEventArgs e)
@@ -641,7 +647,7 @@ public class ImageZoom : Control
         }
     }
 
-    private bool SelectVisualLineAtPoint(Point point)
+    internal bool SelectVisualLineAtPoint(Point point)
     {
         var anchorWord = FindWordAtPoint(point);
         if (!OcrWordSelection.TryGetVisualLineRange(
@@ -981,10 +987,21 @@ public class ImageZoom : Control
         var highlightGeometry = new GeometryGroup();
         foreach (var word in OcrWords)
         {
-            if (IsWordInSelection(word, selectionStart, selectionEnd) && IsSelectableWord(word))
+            if (!IsWordInSelection(word, selectionStart, selectionEnd) || !IsSelectableWord(word))
+                continue;
+
+            // 整行高亮直接复用行框，全选和跨行拖选都不需要展开中间行。
+            if (word is OcrTranslatedLine line &&
+                (selectionStart > word.StartIndexInFullText || selectionEnd < word.EndIndexInFullText - 1))
             {
-                highlightGeometry.Children.Add(new RectangleGeometry(word.BoundingBox));
+                foreach (var character in line.GetCharacters())
+                {
+                    if (IsWordInSelection(character, selectionStart, selectionEnd) && IsSelectableWord(character))
+                        highlightGeometry.Children.Add(new RectangleGeometry(character.BoundingBox));
+                }
+                continue;
             }
+            highlightGeometry.Children.Add(new RectangleGeometry(word.BoundingBox));
         }
 
         if (highlightGeometry.Children.Count > 0)
@@ -1054,8 +1071,15 @@ public class ImageZoom : Control
 
         foreach (var word in OcrWords)
         {
-            if (IsSelectableWord(word) && word.BoundingBox.Contains(point))
+            if (!IsSelectableWord(word) || !word.BoundingBox.Contains(point))
+                continue;
+            if (word is not OcrTranslatedLine line)
                 return word;
+            foreach (var character in line.GetCharacters())
+            {
+                if (IsSelectableWord(character) && character.BoundingBox.Contains(point))
+                    return character;
+            }
         }
 
         return null;
@@ -1087,7 +1111,11 @@ public class ImageZoom : Control
             }
         }
 
-        return nearestWord;
+        if (nearestWord is not OcrTranslatedLine line)
+            return nearestWord;
+
+        return line.GetCharacters().Where(IsSelectableWord)
+            .MinBy(character => GetDistanceToRect(point, character.BoundingBox));
     }
 
     private int CalculateCharacterIndexNearWord(OcrWord word, Point point)

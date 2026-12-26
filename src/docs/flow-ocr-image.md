@@ -51,10 +51,10 @@
 3. 调用当前启用的 OCR 服务：
    `RecognizeAsync(new OcrRequest(data, Settings.OcrWindowOcrLanguage, bitmap.Width, bitmap.Height))`。
 4. OCR 返回后调用 `Utilities.PrepareOcrResult()`；如果插件只填充结构化 `Regions`，宿主会投影出兼容的 `OcrContents`。
-5. 生成原图/标注图、`OcrWords` 和 `Result` 文本；二维码命中不会自动展开右侧结果面板，面板显示仍由 `Settings.IsOcrShowingTextControl` 控制；手动打开后可复制完整内容，`http` / `https` 内容还可直接打开。
+5. 生成 `OcrWords` 和 `Result` 文本，用 [OcrAnnotation](../STranslate/Helpers/OcrAnnotation.cs) 保存原图引用和识别框坐标。二维码命中不会自动展开右侧结果面板，面板显示仍由 `Settings.IsOcrShowingTextControl` 控制。手动打开后可复制完整内容，`http` / `https` 内容还可直接打开。
    同时会在二维码坐标区域显示随图片缩放的矢量内容覆盖层；覆盖文本可使用图片文本选择交互复制，最多显示 80 个 Unicode 文本元素，完整内容不受影响。
 6. 纯二维码截图同样视为识别成功，不显示误导性的 OCR 失败提示；只有 OCR 和二维码均无结果时才提示失败。
-7. `Settings.IsOcrShowingAnnotated` 决定显示原图还是标注图。
+7. `Settings.IsOcrShowingAnnotated` 决定显示原图还是标注图。首次需要标注图时才按源图像素尺寸绘制并冻结，重复切换复用同一张图。没有识别框时直接显示原图。重试、换图和关闭窗口时清除旧标注。
 8. “保存图片”捕获命令触发时的 `DisplayImage`，因此原图模式保存原图，标注模式保存当前 OCR 标注图；窗口缩放和文字选择高亮不会进入结果。
 9. 重新识别时，`Utilities.ToBitmapForRetry()` 在无损模式下将显示图像素直接复制到临时 GDI+ 位图，保留 DPI 和透明度。低画质沿用原 JPEG 重试编码设置。图片翻译窗口使用同一转换路径。
 
