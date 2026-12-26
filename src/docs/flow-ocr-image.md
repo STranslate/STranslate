@@ -58,6 +58,11 @@
 8. “保存图片”捕获命令触发时的 `DisplayImage`，因此原图模式保存原图，标注模式保存当前 OCR 标注图；窗口缩放和文字选择高亮不会进入结果。
 9. 重新识别时，`Utilities.ToBitmapForRetry()` 在无损模式下将显示图像素直接复制到临时 GDI+ 位图，保留 DPI 和透明度。低画质沿用原 JPEG 重试编码设置。图片翻译窗口使用同一转换路径。
 
+## Google OCR 上传
+- [Google OCR](../Plugins/STranslate.Plugin.Ocr.Google/Main.cs) 将原始图像字节交给 [GoogleOcrContent](../Plugins/STranslate.Plugin.Ocr.Google/GoogleOcrContent.cs)，经宿主 `PostAsync()` 发送到 `/v1/images:annotate`。保留 `TEXT_DETECTION` 和 `requests[0].image.content`，请求体是有确定长度的单份 JSON。
+- 每次读取最多 48 KiB 图片，编码到租用的 64 KiB 缓冲区，再写入请求流。完整块按 3 字节对齐，仅末块需要处理 Base64 填充。每次写入传递取消令牌，退出时清空并归还缓冲区。
+- HTTP 错误保留状态码。接口返回顶层或单图错误时只展示数字错误码，避免回显原图、密钥和识别内容。成功时仍跳过整图聚合文本，读取词级标注与坐标。
+
 ## OCR 结果模型
 - `OcrResult.OcrContents`：兼容旧插件的扁平 OCR 文本块列表。
 - `OcrResult.Regions`：结构化区域，层级为 `OcrRegion -> OcrParagraph -> OcrContent`。

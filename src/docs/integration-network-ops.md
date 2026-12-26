@@ -48,6 +48,11 @@
 5. 主窗口、设置、历史、OCR、图片翻译窗口以及请求派生的异常提示仍复用应用内显示入口，但会自动使用 `AttachThreadInput` 强制置前；HTTP action 无需逐层传递激活参数。
 6. 统一返回 JSON：`code + data`。
 
+### 上传请求体
+1. `IHttpService.PostAsync()` 的默认、泛型和命名客户端入口都接受 `HttpContent`。宿主保留内容头，沿用原客户端、代理、超时、请求头和查询参数，发送结束或失败时释放内容。插件每次调用都应创建新实例。
+2. 传入 `HttpContent` 时，宿主不会为日志读取正文。Trace 省略请求和响应正文，HTTP 失败仅返回状态码信息，避免服务端回显图片或凭据。成功时插件仍能读取响应字符串。
+3. 旧插件的普通对象继续按 JSON 序列化。默认客户端原样发送字符串，命名客户端保留原有的 JSON 字符串编码行为。
+
 ### 从入口到结果：流式 HTTP 请求
 1. 插件或主程序通过 `IHttpService.StreamPostAsync()` 使用回调消费逐行响应。
 2. 需要 `await foreach` 消费时，使用 `StreamPostAsyncEnumerable()`：

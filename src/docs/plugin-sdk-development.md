@@ -89,6 +89,7 @@
 
 ### HTTP 与流式接口
 - 普通请求：使用 `GetAsync()`、`PostAsync()`、`PostFormAsync()`，通过 `Options` 传入请求头、查询参数、超时与内容类型。
+- 大请求体可将 `HttpContent` 传给 `PostAsync()` 的 `content` 参数。内容类型由 `HttpContent.Headers.ContentType` 指定，宿主在请求结束时释放内容。重试需创建新实例。旧版宿主会把它当普通对象序列化，发布独立插件时要确认宿主支持该能力。可参考[内置 Google OCR](../Plugins/STranslate.Plugin.Ocr.Google/GoogleOcrContent.cs)。
 - 下载：使用 `DownloadFileAsync()`，传入 `IProgress<DownloadProgress>` 获取下载进度。
 - 流式请求：
   - `StreamPostAsync(url, content, onDataReceived, options, cancellationToken)` 适合回调式消费。

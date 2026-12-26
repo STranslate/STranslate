@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using STranslate.Core;
 using STranslate.Plugin;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -84,6 +85,133 @@ public class HttpServiceLoggingTests
         Assert.Contains("200 POST", logger.Text);
         foreach (var credential in new[] { secret, HttpUtility.UrlEncode(secret), headerKey, oauthToken, "fixture-json-password" })
             Assert.DoesNotContain(credential, logger.Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HttpContentIsSentDirectlyWithoutTracingEitherBody(bool named)
+    {
+        const string url = "https://example.test/upload?key=private-key";
+        const string body = """{"image":{"content":"aW1hZ2UtZml4dHVyZQ=="}}""";
+        const string reply = "\"private OCR text\"";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(body));
+        var content = new StreamContent(stream);
+        content.Headers.ContentType = new("application/vnd.example+json");
+        var options = new Options
+        {
+            Headers = new() { ["Authorization"] = "Bearer upload-token" },
+            QueryParams = new() { ["mode"] = "private-mode" }
+        };
+        var logger = new MemoryLogger(LogLevel.Trace);
+        var factory = new FakeClientFactory(async (request, token) =>
+        {
+            Assert.Same(content, request.Content);
+            Assert.Equal(0, stream.Position);
+            Assert.Equal("application/vnd.example+json", content.Headers.ContentType!.ToString());
+            Assert.Equal("Bearer upload-token", request.Headers.Authorization!.ToString());
+            var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            Assert.Equal("private-key", query["key"]);
+            Assert.Equal("private-mode", query["mode"]);
+            Assert.Equal(body, await content.ReadAsStringAsync(token));
+            return await Respond(HttpStatusCode.OK, reply, "application/json");
+        });
+        IHttpService service = new HttpService(factory, logger, new Settings());
+
+        if (named)
+            Assert.Equal(reply, await service.PostAsync("custom", url, content, options));
+        else
+            Assert.Equal("private OCR text", await service.PostAsync<string>(url, content, options));
+
+        Assert.Equal(named ? "custom" : Constant.HttpClientName, factory.ClientName);
+        Assert.False(stream.CanRead);
+        Assert.Contains("200 POST https://example.test/upload", logger.Text);
+        Assert.Contains("HTTP request: POST https://example.test/upload", logger.Text);
+        Assert.All(logger.Entries, entry => Assert.Contains("<omitted>", entry.Message));
+        foreach (var secret in new[] { "private-key", "private-mode", "upload-token", "aW1hZ2UtZml4dHVyZQ==", "private OCR text" })
+            Assert.DoesNotContain(secret, logger.Text);
+    }
+
+    [Theory]
+    [InlineData(LogLevel.Trace)]
+    [InlineData(LogLevel.Error)]
+    public async Task HttpContentFailureKeepsStatusAndHidesEchoedPayload(LogLevel minimumLevel)
+    {
+        const string body = """{"image":{"content":"private-image"}}""";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(body));
+        var logger = new MemoryLogger(minimumLevel);
+        var service = CreateService(logger, (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            ReasonPhrase = "private-reason",
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        }));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.PostAsync("https://example.test/upload?key=private-key", new StreamContent(stream)));
+
+        Assert.False(stream.CanRead);
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        var error = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Contains("400", error.Message);
+        Assert.Contains("https://example.test/upload", error.Message);
+        Assert.DoesNotContain("private-", logger.Text);
+        Assert.DoesNotContain("private-", exception.ToString());
+    }
+
+    [Fact]
+    public async Task HttpContentCancellationPropagatesAndReleasesStream()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var stream = new MemoryStream();
+        var logger = new MemoryLogger(LogLevel.Trace);
+        var service = CreateService(logger, (_, token) =>
+        {
+            cancel.Cancel();
+            return Task.FromCanceled<HttpResponseMessage>(token);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.PostAsync(
+            "https://example.test/upload?key=cancellation-key", new StreamContent(stream), cancellationToken: cancel.Token));
+
+        Assert.False(stream.CanRead);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Information);
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.DoesNotContain("cancellation-key", logger.Text);
+    }
+
+    [Fact]
+    public async Task HttpContentIsReleasedEvenWhenClientSetupFails()
+    {
+        using var stream = new MemoryStream();
+        var service = CreateService(new MemoryLogger(LogLevel.Trace), (_, _) => throw new InvalidOperationException());
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.PostAsync(
+            "https://example.test/upload", new StreamContent(stream), new Options { Timeout = TimeSpan.Zero }));
+
+        Assert.False(stream.CanRead);
+    }
+
+    [Theory]
+    [InlineData(false, false, """{"sampleText":"中文"}""")]
+    [InlineData(true, false, """{"sampleText":"中文"}""")]
+    [InlineData(false, true, "中文")]
+    [InlineData(true, true, "\"中文\"")]
+    public async Task LegacyPostKeepsObjectAndStringEncoding(bool named, bool useString, string expected)
+    {
+        const string url = "https://example.test/legacy";
+        object content = useString ? "中文" : new { SampleText = "中文" };
+        var options = new Options { ContentType = "application/vnd.example+json" };
+        IHttpService service = CreateService(new MemoryLogger(LogLevel.Trace), async (request, token) =>
+        {
+            Assert.Equal(options.ContentType, request.Content!.Headers.ContentType!.ToString());
+            Assert.Equal(expected, await request.Content.ReadAsStringAsync(token));
+            return await Respond(HttpStatusCode.OK, "ok", "text/plain");
+        });
+
+        var result = named
+            ? await service.PostAsync("custom", url, content, options)
+            : await service.PostAsync(url, content, options);
+        Assert.Equal("ok", result);
     }
 
     [Fact]
@@ -214,7 +342,13 @@ public class HttpServiceLoggingTests
     private sealed class FakeClientFactory(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : IHttpClientFactory
     {
-        public HttpClient CreateClient(string name) => new(new FakeHandler(send));
+        public string? ClientName { get; private set; }
+
+        public HttpClient CreateClient(string name)
+        {
+            ClientName = name;
+            return new(new FakeHandler(send));
+        }
     }
 
     private sealed class FakeHandler(

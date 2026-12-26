@@ -161,11 +161,8 @@ public class HttpService : IHttpService
 
     #region POST 请求
 
-    public async Task<string> PostAsync(string url, object content, Options? options = null, CancellationToken cancellationToken = default)
-    {
-        var json = content is string str ? str : JsonSerializer.Serialize(content, _jsonOptions);
-        return await PostAsync(Constant.HttpClientName, url, json, options, cancellationToken);
-    }
+    public Task<string> PostAsync(string url, object content, Options? options = null, CancellationToken cancellationToken = default) =>
+        SendPostAsync(Constant.HttpClientName, url, content, options, cancellationToken, serializeStrings: false);
 
     public async Task<T?> PostAsync<T>(string url, object content, Options? options = null, CancellationToken cancellationToken = default)
     {
@@ -179,14 +176,20 @@ public class HttpService : IHttpService
         return await PostAsBytesAsync(Constant.HttpClientName, url, content, options, cancellationToken);
     }
 
-    public async Task<string> PostAsync(string serviceName, string url, object content, Options? options = null, CancellationToken cancellationToken = default)
-    {
-        var json = JsonSerializer.Serialize(content, _jsonOptions);
-        return await PostAsync(serviceName, url, json, options, cancellationToken);
-    }
+    public Task<string> PostAsync(string serviceName, string url, object content, Options? options = null, CancellationToken cancellationToken = default) =>
+        SendPostAsync(serviceName, url, content, options, cancellationToken, serializeStrings: true);
 
-    private async Task<string> PostAsync(string serviceName, string url, string? content, Options? options = null, CancellationToken cancellationToken = default)
+    private async Task<string> SendPostAsync(
+        string serviceName, string url, object content, Options? options, CancellationToken cancellationToken, bool serializeStrings)
     {
+        // 保留旧插件的字符串语义：默认客户端原样发送，命名客户端按 JSON 字符串编码。
+        var upload = content as HttpContent;
+        string? json = null;
+        if (upload == null)
+            json = !serializeStrings && content is string text ? text : JsonSerializer.Serialize(content, _jsonOptions);
+
+        // 先接管上传内容，确保客户端配置或 URL 解析失败时也能释放。
+        using var request = new HttpRequestMessage { Method = HttpMethod.Post, Content = upload };
         var diagnostics = new HttpLogRedactor(url, options);
         try
         {
@@ -194,10 +197,11 @@ public class HttpService : IHttpService
             ConfigureClientTimeout(client, options?.Timeout);
 
             var finalUrl = BuildUrlWithQuery(url, options?.QueryParams);
-            using var request = new HttpRequestMessage(HttpMethod.Post, finalUrl);
-            if (content != null)
+            if (!string.IsNullOrEmpty(finalUrl))
+                request.RequestUri = new Uri(finalUrl, UriKind.RelativeOrAbsolute);
+            if (json != null)
             {
-                request.Content = new StringContent(content, Encoding.UTF8);
+                request.Content = new StringContent(json, Encoding.UTF8);
 
                 // 创建不带 charset 的 Content-Type
                 var contentType = options?.ContentType ?? "application/json";
@@ -206,18 +210,38 @@ public class HttpService : IHttpService
 
             AddHeaders(request, options?.Headers);
 
-            LogRequest(diagnostics, request, serviceName, content);
+            LogRequest(diagnostics, request, serviceName, json);
 
             using var response = await client.SendAsync(request, cancellationToken);
+            if (upload != null)
+            {
+                // 服务端可能在响应体或原因短语中回显图片、凭据或识别结果。
+                LogResponse(diagnostics, request, response, serviceName, "<omitted>");
+                if (!response.IsSuccessStatusCode)
+                    throw new HttpRequestException(
+                        $"HTTP request failed: {(int)response.StatusCode} ({response.StatusCode})", null, response.StatusCode);
+
+                return await response.Content.ReadAsStringAsync(cancellationToken);
+            }
+
             var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
             LogResponse(diagnostics, request, response, serviceName, responseContent, response.Content.Headers.ContentType?.MediaType);
             await EnsureSuccessStatusCodeAsync(response, diagnostics, cancellationToken);
 
             return responseContent;
         }
+        catch (OperationCanceledException) when (upload != null && cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("POST request was canceled for URL: {Url}, Service: {ServiceName}", diagnostics.Url, serviceName);
+            throw;
+        }
         catch (Exception ex)
         {
-            LogFailure(diagnostics, serviceName, "POST request failed", ex);
+            if (upload == null)
+                LogFailure(diagnostics, serviceName, "POST request failed", ex);
+            else
+                _logger.LogError("POST request failed for URL: {Url}, Service: {ServiceName}, Error: {Error}, Status: {StatusCode}",
+                    diagnostics.Url, serviceName, ex.GetType().Name, (int?)(ex as HttpRequestException)?.StatusCode);
             throw;
         }
     }
@@ -538,7 +562,9 @@ public class HttpService : IHttpService
                 request.Method,
                 diagnostics.Url,
                 serviceName,
-                diagnostics.SanitizeBody(content, request.Content?.Headers.ContentType?.MediaType));
+                content == null && request.Content != null
+                    ? "<omitted>"
+                    : diagnostics.SanitizeBody(content, request.Content?.Headers.ContentType?.MediaType));
         }
     }
 
