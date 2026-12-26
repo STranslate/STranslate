@@ -50,24 +50,27 @@
 ### 1. 启动时初始化语言
 1. `App.xaml.cs` 启动时调用 `Ioc.Default.GetRequiredService<Internationalization>().InitializeLanguage(Settings.Language)`。
 2. `InitializeLanguage` 先 `InitSystemLanguageCode()`：用 `CultureInfo.CurrentCulture` 的 TwoLetter / ThreeLetter / Name 去 `AvailableLanguages` 列表匹配，匹配不到则回退 `en`。
-3. 收集语言目录：`AddAppLanguageDirectory()`（主程序 `Languages/`）+ `AddPluginLanguageDirectories()`（各插件 `Languages/`）。
-4. `LoadDefaultLanguage()`：总是先加载英文（内嵌），保证任何缺失 key 有回退值。
-5. `ChangeLanguage(language)` 切换到目标语言。
+3. `LanguageResources.Initialize()` 接收主程序语言目录和 `PluginLanguageDirectories()` 枚举的插件语言目录，按发现顺序去重。
+4. 主程序的英文资源由 `App.xaml` 提供。插件使用当前语言文件。普通字符串词典先用 `XmlReader` 核对键名，译文齐全时跳过英文词典的 WPF 加载。
+5. `ApplyLanguage()` 更新区域设置和插件元数据，最后通知订阅者。
 
 ### 2. 运行时切换语言
 1. 用户在设置页选择语言 → `Settings.Language` 属性变更。
 2. `Settings.cs` 的 `[ObservableProperty]` 自动触发 `Save()` 持久化配置。
 3. `HandlePropertyChanged` → `ApplyLanguage()` → `i18n.ChangeLanguage(Language)`。
-4. `ChangeLanguage(I18nPair)` 内部依次执行：
-   - `RemoveOldLanguageFiles()`：从 `Application.Current.Resources.MergedDictionaries` 移除上次加载的非英文资源字典。
-   - `LoadLanguage(language)`：遍历所有语言目录（主程序 + 各插件），把每个 `<code>.xaml` 加入 `MergedDictionaries`，并记入 `_oldResources`。**英文文件被排除**（已内嵌）。
+4. `ChangeLanguage(string)` 内部依次执行：
+   - `LanguageResources.ChangeLanguage()` 从 `Application.Current.Resources.MergedDictionaries` 移除自己上次加载的词典，包括插件英文回退词典，保留主程序内嵌英文和其他资源。
+   - 重新加载所选语言及必要的回退资源。切到英文时，每个插件只加载一份英文词典。
    - `ChangeCultureInfo(languageCode)`：设置 `CurrentCulture` / `CurrentUICulture` 及主线程文化。
    - `UpdatePluginMetadataTranslations(languageCode)`：读取各插件 `<code>.json`，更新 `plugin.Name` / `plugin.Description`。
    - 触发 `OnLanguageChanged` 事件。
 5. 所有 `DynamicResource` 绑定自动响应 `MergedDictionaries` 变化刷新 UI。
 
 ### 3. 缺失翻译的回退
-- `LanguageFile()` 在某语言目录找不到 `<code>.xaml` 时，回退到该目录的 `en.xaml`（记录错误日志）。因此**插件不补新语言不会报错，只是该插件界面回退英文**。
+- 当前语言文件存在但缺键时，按区分大小写的键名精确匹配。WPF 解析英文词典后只保留未翻译的键。若整个文件缺失，插件直接在原目录顺序的位置加载 `en.xaml`。
+- 资源优先级从低到高为主程序内嵌英文、各插件的英文缺键、主程序当前语言、各插件的当前语言或整文件回退。同一层后加载的同名键优先。
+- `LoadInstalledPluginLanguages()` 调用 `LanguageResources.AddPlugin()`，新装插件的英文缺键插入当前语言层之前，已注册的目录不会重复添加。新目录也参与之后的语言切换。
+- 遇到样式、嵌套资源等复杂 XAML 时，本批次按原有顺序先加载插件英文，再加载当前语言，保留跨词典 `StaticResource` 引用。
 - `GetTranslation(key)` 找不到 key 时返回 `"No Translation for key {key}"`。
 
 ### 4. OnLanguageChanged 订阅者

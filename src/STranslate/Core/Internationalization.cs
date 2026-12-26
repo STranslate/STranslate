@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Xml;
 
 namespace STranslate.Core;
 
@@ -11,11 +12,9 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
 {
     private const string Folder = "Languages";
     private const string DefaultLanguageCode = "en";
-    private const string DefaultFile = "en.xaml";
-    private const string Extension = ".xaml";
     private const string MetaExtension = ".json";
-    private readonly List<string> _languageDirectories = [];
-    private readonly List<ResourceDictionary> _oldResources = [];
+    private LanguageResources? _languageResources;
+    private LanguageResources Resources => _languageResources ??= new(Application.Current.Resources, logger);
     public event Action? OnLanguageChanged;
     private I18nPair _lastLanguagePair = AvailableLanguages.English;
 
@@ -42,17 +41,8 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
         // Get language by language code and change language
         var language = GetLanguageByLanguageCode(languageCode);
 
-        // Add App language directory
-        AddAppLanguageDirectory();
-
-        // Add plugin language directories first so that we can load language files from plugins
-        AddPluginLanguageDirectories();
-
-        // Load default language resources
-        LoadDefaultLanguage();
-
-        // Change language
-        ChangeLanguage(language);
+        Resources.Initialize(Path.Combine(Constant.ProgramDirectory, Folder), PluginLanguageDirectories(), language.LanguageCode);
+        ApplyLanguage(language);
     }
 
     /// <summary>
@@ -88,68 +78,24 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
             SystemLanguageCode = DefaultLanguageCode;
     }
 
-    private void AddAppLanguageDirectory()
-    {
-        // Check if App language directory exists
-        var directory = Path.Combine(Constant.ProgramDirectory, Folder);
-        if (!Directory.Exists(directory))
-        {
-            logger.LogError($"App language directory can't be found <{directory}>");
-            return;
-        }
-
-        _languageDirectories.Add(directory);
-    }
-
-    private void AddPluginLanguageDirectories()
+    private static IEnumerable<string> PluginLanguageDirectories()
     {
         foreach (var pluginsDir in DataLocation.PluginDirectories)
         {
             if (!Directory.Exists(pluginsDir)) continue;
 
-            // Enumerate all top directories in the plugin directory
-            foreach (var dir in Directory.GetDirectories(pluginsDir))
+            foreach (var dir in Directory.EnumerateDirectories(pluginsDir))
             {
-                // Check if the directory contains a language folder
                 var pluginLanguageDir = Path.Combine(dir, Folder);
-                if (!Directory.Exists(pluginLanguageDir)) continue;
-
-                // Check if the language directory contains default language file since it will be checked later
-                _languageDirectories.Add(pluginLanguageDir);
+                if (Directory.Exists(pluginLanguageDir))
+                    yield return pluginLanguageDir;
             }
         }
     }
 
-    private void LoadDefaultLanguage()
-    {
-        // Removes language files loaded before any plugins were loaded.
-        // Prevents the language Flow started in from overwriting English if the user switches back to English
-        RemoveOldLanguageFiles();
-        LoadLanguage(AvailableLanguages.English);
-        _oldResources.Clear();
-    }
-
     public void LoadInstalledPluginLanguages(string pluginDirectory)
     {
-        var pluginLanguageDir = Path.Combine(pluginDirectory, Folder);
-        if (Directory.Exists(pluginLanguageDir))
-        {
-            _languageDirectories.Add(pluginLanguageDir);
-        }
-
-        // 更新语言资源字典
-        var dicts = Application.Current.Resources.MergedDictionaries;
-        var filename = $"{_lastLanguagePair.LanguageCode}{Extension}";
-        var file = LanguageFile(pluginLanguageDir, filename);
-        if (string.IsNullOrEmpty(file))
-            return;
-
-        var r = new ResourceDictionary
-        {
-            Source = new Uri(file, UriKind.Absolute)
-        };
-        dicts.Add(r);
-        _oldResources.Add(r);
+        Resources.AddPlugin(Path.Combine(pluginDirectory, Folder));
 
         // 更新插件元数据语言
         var jsonPath = Path.Combine(pluginDirectory, Folder, $"{_lastLanguagePair.LanguageCode}{MetaExtension}");
@@ -197,7 +143,8 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
         var language = GetLanguageByLanguageCode(languageCode);
 
         // Change language
-        ChangeLanguage(language);
+        Resources.ChangeLanguage(language.LanguageCode);
+        ApplyLanguage(language);
     }
 
     private I18nPair GetLanguageByLanguageCode(string languageCode)
@@ -217,15 +164,8 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
         }
     }
 
-    private void ChangeLanguage(I18nPair language)
+    private void ApplyLanguage(I18nPair language)
     {
-        // Remove old language files and load language
-        RemoveOldLanguageFiles();
-        if (language != AvailableLanguages.English)
-        {
-            LoadLanguage(language);
-        }
-
         // Change culture info
         ChangeCultureInfo(language.LanguageCode);
 
@@ -253,77 +193,6 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
         var thread = Thread.CurrentThread;
         thread.CurrentCulture = currentCulture;
         thread.CurrentUICulture = currentCulture;
-    }
-
-    #endregion
-
-    #region Language Resources Management
-
-    private void RemoveOldLanguageFiles()
-    {
-        var dicts = Application.Current.Resources.MergedDictionaries;
-        var tmp = new List<ResourceDictionary>(_oldResources);
-        foreach (var r in tmp)
-        {
-            dicts.Remove(r);
-            _oldResources.Remove(r);
-        }
-    }
-
-    private void LoadLanguage(I18nPair language)
-    {
-        var appEnglishFile = Path.Combine(Constant.ProgramDirectory, Folder, DefaultFile);
-        var dicts = Application.Current.Resources.MergedDictionaries;
-        var filename = $"{language.LanguageCode}{Extension}";
-        var files = _languageDirectories
-            .Select(d => LanguageFile(d, filename))
-            // Exclude Flow's English language file since it's built into the binary, and there's no need to load
-            // it again from the file system.
-            .Where(f => !string.IsNullOrEmpty(f) && f != appEnglishFile)
-            .ToArray();
-
-        if (files.Length > 0)
-        {
-            foreach (var f in files)
-            {
-                var r = new ResourceDictionary
-                {
-                    Source = new Uri(f, UriKind.Absolute)
-                };
-                dicts.Add(r);
-                _oldResources.Add(r);
-            }
-        }
-    }
-
-    private string LanguageFile(string folder, string language)
-    {
-        if (Directory.Exists(folder))
-        {
-            var path = Path.Combine(folder, language);
-            if (File.Exists(path))
-            {
-                return path;
-            }
-            else
-            {
-                logger.LogError($"Language path can't be found <{path}>");
-                var english = Path.Combine(folder, DefaultFile);
-                if (File.Exists(english))
-                {
-                    return english;
-                }
-                else
-                {
-                    logger.LogError($"Default English Language path can't be found <{path}>");
-                    return string.Empty;
-                }
-            }
-        }
-        else
-        {
-            return string.Empty;
-        }
     }
 
     #endregion
@@ -384,6 +253,162 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
 
 
     #endregion
+}
+
+internal sealed class LanguageResources(ResourceDictionary resources, ILogger logger)
+{
+    private readonly List<string> _pluginDirectories = [];
+    private readonly List<ResourceDictionary> _loaded = [];
+    private ResourceDictionary? _firstCurrent;
+    private string? _appDirectory;
+    private string _languageCode = "en";
+
+    internal void Initialize(string appLanguageDirectory, IEnumerable<string> pluginLanguageDirectories, string languageCode)
+    {
+        _appDirectory = appLanguageDirectory;
+        _pluginDirectories.Clear();
+        _pluginDirectories.AddRange(pluginLanguageDirectories.Distinct(StringComparer.OrdinalIgnoreCase));
+        ChangeLanguage(languageCode);
+    }
+
+    internal void ChangeLanguage(string languageCode)
+    {
+        foreach (var dictionary in _loaded)
+            resources.MergedDictionaries.Remove(dictionary);
+
+        _loaded.Clear();
+        _firstCurrent = null;
+        _languageCode = languageCode;
+        Load(_appDirectory, _pluginDirectories);
+    }
+
+    internal void AddPlugin(string pluginLanguageDirectory)
+    {
+        if (!Directory.Exists(pluginLanguageDirectory) ||
+            _pluginDirectories.Contains(pluginLanguageDirectory, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        Load(null, [pluginLanguageDirectory]);
+        _pluginDirectories.Add(pluginLanguageDirectory);
+    }
+
+    private void Load(string? appDirectory, IEnumerable<string> pluginDirectories)
+    {
+        // 主程序英文已内嵌在 App.xaml，设置搜索还需要直接枚举顶层的主程序语言字典。
+        var appFile = appDirectory == null || _languageCode == "en" ? null : FindFile(appDirectory, _languageCode);
+        var plugins = pluginDirectories.Select(directory => (
+            Current: _languageCode == "en" ? null : FindFile(directory, _languageCode),
+            English: FindFile(directory, "en"))).ToArray();
+
+        if (_languageCode != "en")
+        {
+            // 缺键回退的优先级低于所有当前语言，热安装时也要插在当前语言层之前。
+            var fallbacks = GetFallbacks(appFile, plugins);
+            if (fallbacks != null)
+            {
+                foreach (var dictionary in fallbacks)
+                    AddFallback(dictionary);
+            }
+            else
+            {
+                // 复杂 XAML 可跨目录引用 StaticResource，沿用先装全部英文、再装当前语言的顺序。
+                foreach (var plugin in plugins)
+                    if (plugin.English != null)
+                        AddFallback(ReadDictionary(plugin.English));
+            }
+        }
+
+        if (appFile != null)
+            AddCurrent(appFile);
+
+        foreach (var plugin in plugins)
+        {
+            // 缺整份文件时，英文仍按该插件在当前语言层的位置参与覆盖。
+            if ((plugin.Current ?? plugin.English) is { } path)
+                AddCurrent(path);
+        }
+    }
+
+    private string? FindFile(string directory, string language)
+    {
+        var path = Path.Combine(directory, language + ".xaml");
+        if (File.Exists(path))
+            return path;
+
+        logger.LogDebug("未找到语言文件 {Path}", path);
+        return null;
+    }
+
+    private static ResourceDictionary ReadDictionary(string path) => new() { Source = new Uri(path, UriKind.Absolute) };
+
+    private void AddFallback(ResourceDictionary dictionary)
+    {
+        var dictionaries = resources.MergedDictionaries;
+        dictionaries.Insert(_firstCurrent == null ? dictionaries.Count : dictionaries.IndexOf(_firstCurrent), dictionary);
+        _loaded.Add(dictionary);
+    }
+
+    private void AddCurrent(string path)
+    {
+        var dictionary = ReadDictionary(path);
+        resources.MergedDictionaries.Add(dictionary);
+        _firstCurrent ??= dictionary;
+        _loaded.Add(dictionary);
+    }
+
+    private static List<ResourceDictionary>? GetFallbacks(string? appFile, (string? Current, string? English)[] plugins)
+    {
+        if (appFile != null && !TryReadStringKeys(appFile, null))
+            return null;
+
+        List<ResourceDictionary> fallbacks = [];
+        HashSet<string> current = new(StringComparer.Ordinal);
+        HashSet<string> english = new(StringComparer.Ordinal);
+        foreach (var (currentFile, englishFile) in plugins)
+        {
+            current.Clear();
+            english.Clear();
+            if (currentFile != null && !TryReadStringKeys(currentFile, current))
+                return null;
+            if (englishFile == null)
+                continue;
+            if (!TryReadStringKeys(englishFile, english))
+                return null;
+            if (currentFile == null || english.IsSubsetOf(current))
+                continue;
+
+            // 仅缺键时交给 WPF 解析英文，保留 XAML 空白、转义等语义，再去掉已翻译的键。
+            var fallback = ReadDictionary(englishFile);
+            foreach (var key in current)
+                fallback.Remove(key);
+            fallbacks.Add(fallback);
+        }
+
+        return fallbacks;
+    }
+
+    private static bool TryReadStringKeys(string path, HashSet<string>? keys)
+    {
+        const string xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        using var file = File.OpenRead(path);
+        using var reader = XmlReader.Create(file);
+        if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != "ResourceDictionary" ||
+            reader.GetAttribute("Source") != null)
+            return false;
+
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element)
+                continue;
+            if (reader.Depth != 1 || reader.LocalName != "String" ||
+                reader.NamespaceURI != "clr-namespace:System;assembly=mscorlib" ||
+                reader.GetAttribute("Key", xaml) is not { } key || key.StartsWith('{'))
+                return false;
+
+            keys?.Add(key);
+        }
+        return true;
+    }
 }
 
 internal static class AvailableLanguages

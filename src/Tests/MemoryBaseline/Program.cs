@@ -49,7 +49,7 @@ internal static class Program
                 return 0;
             }
             if (args is ["--inspect"] or ["--inspect", _] or ["--scenario", _, _, _] or ["--scenario", _, _, _, _] or
-                ["--layout", "portable" or "roaming" or "settings-ui" or "pages" or "pages-scan" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup" or "image-display"] or
+                ["--layout", "portable" or "roaming" or "settings-ui" or "pages" or "pages-scan" or "row-animations" or "service-views" or "header-actions" or "icons" or "warmup" or "image-display" or "languages"] or
                 ["--layout", "services-eager" or "services-lazy" or "services-upgraded"] or
                 ["--layout", "plugins-eager" or "plugins-deferred" or "history-json" or "history-pages", _] or
                 ["--layout", "warmup", "full" or "minimal" or "deferred"] ||
@@ -181,6 +181,12 @@ internal static class Program
                 return CheckPackage(config, headerPackage, layout: "header-actions") ? 0 : 1;
             }
 
+            if (args is ["--verify-languages", var languageSnapshot, var languagePackage])
+            {
+                using var config = OpenSnapshot(languageSnapshot);
+                return CheckPackage(config, languagePackage, layout: "languages") ? 0 : 1;
+            }
+
             if (args is ["--verify-image-display", var imageSnapshot, var imagePackage])
             {
                 using var config = OpenSnapshot(imageSnapshot);
@@ -240,6 +246,7 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --verify-header-actions <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-icons <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-image-display <配置快照> <便携包.zip>");
+                Console.Error.WriteLine("      MemoryBaseline --verify-languages <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --verify-warmup <配置快照> <便携包.zip>");
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
