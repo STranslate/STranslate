@@ -380,6 +380,7 @@
     <sys:String x:Key="DeleteAllHistory">Tümünü Sil</sys:String>
     <sys:String x:Key="ExportAllHistory">Tümünü Dışa Aktar</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">Tümünü Seç / Temizle</sys:String>
+    <sys:String x:Key="HistorySelected">Seçilen</sys:String>
     <sys:String x:Key="NoHistorySelected">Geçmiş seçilmedi</sys:String>
     <sys:String x:Key="ExportSuccess">Dışa aktarma başarılı</sys:String>
     <sys:String x:Key="ExportFailed">Dışa aktarma başarısız</sys:String>
@@ -871,7 +872,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">OCR hizmeti alınamıyor</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCR hizmeti yapılandırılmamış veya etkin değil. Bu özelliği kullanmadan önce "Ayarlar-Hizmetler-Metin Tanıma" bölümüne gidin.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Görsel çeviri OCR hizmeti alınamıyor</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Görsel çeviri OCR hizmeti yapılandırılmamış ve kullanılabilir OCR hizmeti yok. Lütfen "Ayarlar-Hizmetler-Metin Tanıma" bölümüne gidin.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Görsel çeviri için OCR hizmeti kullanılamıyor. Tekrar deneyin veya Ayarlar → Hizmetler → Metin Tanıma bölümünde metin koordinatlarını sağlayan bir hizmet seçin.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Değiştirme çevirisi hizmeti alınamıyor</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">Değiştirme çevirisi hizmeti yapılandırılmamış veya etkin değil. Bu özelliği kullanmadan önce "Ayarlar-Hizmetler-Metin Çevirisi" bölümüne gidin.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">Dil algılama başarısız</sys:String>

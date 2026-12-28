@@ -41,7 +41,7 @@
 3. `IScreenshot.GetScreenshotCaptureAsync()` 调用 `ScreenGrabber.CaptureWithRegionAsync`，截图时即回传选区物理坐标；精简窗口优先按该坐标贴回选区，仅异常情况下回退到光标附近定位。
 4. `Settings.ImageTranslateWindowMode` 决定使用 `ImageTranslateWindow` 还是 `ImageTranslateCompactWindow` 承载同一个 `ImageTranslateWindowViewModel`。
 5. `ImageTranslateWindowViewModel.ExecuteAsync(bitmap)` 清空旧状态，按本次画质生成冻结的 `_sourceImage` 并显示原图。BMP、PNG 直接复制像素，JPEG 复制原有画质的解码结果。OCR 请求单独按当前格式编码。重试与 [OCR 窗口](flow-ocr-image.md#ocr-窗口执行) 共用转换逻辑。
-6. `RefreshOcrEngines()` 让图片翻译窗口的选中项和本次执行使用同一个 OCR 实例。优先尝试专用服务，即使它在主列表中已禁用。初始化失败或不支持坐标时回退到已启用且支持坐标的服务，保留专用服务 ID 供下次重试。展开下拉框时才逐个查询其他候选的 `SupportBoxPoints()`。
+6. `RefreshOcrEngines()` 让图片翻译窗口的选中项和本次执行使用同一个 OCR 实例。配置了专用服务时只使用该服务，即使它在主列表中已禁用。初始化失败、查询坐标能力抛错或不支持坐标时停止识别并保留选择，用户可以重试或手动切换。展开下拉框时才逐个查询其他候选的 `SupportBoxPoints()`。只有未指定专用服务时，才自动选择已启用且支持坐标的 OCR 服务。
 7. 宿主用真实图片尺寸构造 `OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height)`，插件必须返回图片像素坐标 `BoxPoints`。
 8. OCR 返回后调用 `Utilities.PrepareOcrResult()`；如果插件只填充结构化 `Regions`，宿主会投影出兼容的 `OcrContents`。
 9. `OcrWordBuilder.CreateFromLayoutBlocks()` 使用布局块保留的原始 OCR 内容生成原文选区，分段之间保留换行。

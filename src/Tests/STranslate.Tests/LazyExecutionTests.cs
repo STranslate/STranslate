@@ -39,7 +39,7 @@ public class LazyExecutionTests
     }
 
     [Fact]
-    public void ImageOcrFallsBackOnFailureAndRetriesTheDisabledSelectionNextTime()
+    public void ImageOcrRetriesTheDisabledSelectionWithoutSwitchingProvidersOnFailure()
     {
         var attempts = 0;
         var selected = Deferred("selected", () => ++attempts == 1 ? throw new InvalidOperationException() : new Ocr(), enabled: false);
@@ -52,15 +52,18 @@ public class LazyExecutionTests
         Assert.Same(selected, ocr.ImageTranslateOcrService);
         Assert.Equal(0, attempts);
         Assert.All(manager.AllServices, service => Assert.Null(service.InitializedPlugin));
-        var fallback = Assert.IsType<Ocr>(ocr.GetImageTranslateOcrSvcOrDefault());
-        Assert.Same(fallback, active.InitializedPlugin);
+        Assert.Null(ocr.GetImageTranslateOcrSvcOrDefault());
+        Assert.Null(active.InitializedPlugin);
+        Assert.Equal(selected.ServiceID, settings.ImageTranslateOcrSvcID);
         Assert.Equal(1, attempts);
         Assert.True(selected.InitializationFailed);
         var preferred = Assert.IsType<Ocr>(ocr.GetImageTranslateOcrSvcOrDefault());
         Assert.Same(preferred, selected.InitializedPlugin);
         Assert.False(selected.InitializationFailed);
         Assert.Equal(2, attempts);
-        Assert.Same(fallback, ocr.GetActiveSvc<IOcrPlugin>());
+        Assert.Null(active.InitializedPlugin);
+        var normal = Assert.IsType<Ocr>(ocr.GetActiveSvc<IOcrPlugin>());
+        Assert.Same(normal, active.InitializedPlugin);
         Assert.False(selected.IsEnabled);
         Assert.Equal([selected, active], ocr.GetImageTranslateOcrServices(queryCapabilities: false).Candidates);
         Assert.Null(unused.InitializedPlugin);
@@ -80,13 +83,57 @@ public class LazyExecutionTests
 
         var menu = ocr.GetImageTranslateOcrServices(queryCapabilities: true);
         Assert.Equal(1, attempts);
-        Assert.Same(active, menu.Selected);
+        Assert.Null(menu.Selected);
+        Assert.Same(selected, ocr.ImageTranslateOcrService);
         Assert.Same(active, Assert.Single(menu.Candidates));
         var retry = ocr.GetImageTranslateOcrServices(queryCapabilities: false);
         Assert.Equal(2, attempts);
         Assert.Same(selected, retry.Selected);
         Assert.Contains(selected, retry.Candidates);
         Assert.Same(selected.InitializedPlugin, retry.Selected!.InitializedPlugin);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnavailableCoordinatesNeverRedirectImagesToAnotherProvider(bool throws)
+    {
+        var calls = 0;
+        var selected = Deferred("local", () => new Ocr(() =>
+        {
+            calls++;
+            return throws ? throw new InvalidOperationException() : false;
+        }), enabled: false);
+        var active = Deferred("cloud", () => new Ocr());
+        var (plugins, manager) = Managers(selected, active);
+        var settings = new ServiceSettings { ImageTranslateOcrSvcID = selected.ServiceID };
+        using var ocr = new OcrService(plugins, manager, new(plugins), settings, null!);
+
+        Assert.Null(ocr.GetImageTranslateOcrSvcOrDefault());
+        Assert.Null(ocr.GetImageTranslateOcrServices(queryCapabilities: false).Selected);
+        Assert.Null(active.InitializedPlugin);
+        var menu = ocr.GetImageTranslateOcrServices(queryCapabilities: true);
+        Assert.Null(menu.Selected);
+        Assert.Same(active, Assert.Single(menu.Candidates));
+        Assert.Null(ocr.GetImageTranslateOcrSvcOrDefault());
+        Assert.Equal(4, calls);
+        Assert.Equal(selected.ServiceID, settings.ImageTranslateOcrSvcID);
+        Assert.Same(selected, ocr.ImageTranslateOcrService);
+    }
+
+    [Fact]
+    public void UnconfiguredImageOcrStillUsesTheFirstEnabledProviderWithCoordinates()
+    {
+        var disabled = Deferred("disabled", () => new Ocr(), enabled: false);
+        var textOnly = Deferred("text", () => new Ocr(() => false));
+        var active = Deferred("active", () => new Ocr());
+        var (plugins, manager) = Managers(disabled, textOnly, active);
+        using var ocr = new OcrService(plugins, manager, new(plugins), new(), null!);
+
+        Assert.Same(active, ocr.GetImageTranslateOcrServiceOrDefault());
+        Assert.Null(disabled.InitializedPlugin);
+        Assert.Same(active, ocr.GetImageTranslateOcrServices(queryCapabilities: true).Selected);
+        Assert.Null(ocr.ImageTranslateOcrService);
     }
 
     [Fact]
@@ -160,10 +207,10 @@ public class LazyExecutionTests
         public override void Dispose() { }
     }
 
-    private sealed class Ocr : IOcrPlugin
+    private sealed class Ocr(Func<bool>? supportsBoxPoints = null) : IOcrPlugin
     {
         public IEnumerable<LangEnum> SupportedLanguages => [LangEnum.English];
-        public bool SupportBoxPoints() => true;
+        public bool SupportBoxPoints() => supportsBoxPoints?.Invoke() ?? true;
         public void Init(IPluginContext context) { }
         public Control GetSettingUI() => throw new NotSupportedException();
         public Task<OcrResult> RecognizeAsync(OcrRequest request, CancellationToken cancellationToken = default) =>

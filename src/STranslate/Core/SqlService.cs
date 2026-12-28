@@ -12,6 +12,9 @@ namespace STranslate.Core;
 
 public class SqlService
 {
+    private const int HistoryBatchSize = 128;
+    private const string HistoryOrder = " ORDER BY Time DESC, Id DESC";
+
     private const string CreateHistorySql = """
         CREATE TABLE IF NOT EXISTS History (
             Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62,6 +65,25 @@ public class SqlService
 
         return await connection.DeleteAsync(history);
     }
+
+    // 只删除确认时的选集，不能按关键词重新匹配期间新增的记录。
+    internal Task<int> DeleteHistoryIdsAsync(IReadOnlyList<long> ids, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            var deleted = 0;
+            foreach (var batch in ids.Chunk(HistoryBatchSize))
+            {
+                token.ThrowIfCancellationRequested();
+                deleted += connection.Execute("DELETE FROM History WHERE Id IN (SELECT value FROM json_each(@Ids))",
+                    new { Ids = JsonSerializer.Serialize(batch) }, transaction);
+            }
+            token.ThrowIfCancellationRequested();
+            transaction.Commit();
+            return deleted;
+        }, token);
 
     /// <summary>
     ///     删除所有记录
@@ -313,6 +335,23 @@ public class SqlService
             new { StartRow = startRow, EndRow = startRow + pageSize - 1 });
     }
 
+    private static string HistoryFilter(string query, DynamicParameters parameters)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return " WHERE 1";
+        parameters.Add("Pattern", $"%{query.ToLowerInvariant()}%");
+        return " WHERE LOWER(SourceText) LIKE @Pattern";
+    }
+
+    // 用户全选时仅保留有序主键，未展示的记录无需读取原文和翻译详情。
+    internal virtual Task<List<long>> GetMatchingHistoryIdsAsync(string query, CancellationToken token) =>
+        ReadHistoryAsync(async connection =>
+        {
+            var parameters = new DynamicParameters();
+            var sql = "SELECT Id FROM History" + HistoryFilter(query, parameters) + HistoryOrder;
+            var ids = await connection.QueryAsync<long>(new CommandDefinition(sql, parameters, cancellationToken: token));
+            return ids.AsList();
+        }, token);
+
     /// <summary>列表仅取摘要。下一页传入上一页最后展示的记录，同一时间按主键继续。</summary>
     internal virtual Task<HistoryModel[]> GetHistoryPageAsync(
         string query, HistoryModel? cursor, int pageSize, CancellationToken token)
@@ -320,20 +359,15 @@ public class SqlService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
         return ReadHistoryAsync(async connection =>
         {
-            var sql = "SELECT Id, Time, SourceText FROM History WHERE 1";
             var parameters = new DynamicParameters();
+            var sql = "SELECT Id, Time, SourceText FROM History" + HistoryFilter(query, parameters);
             if (cursor is not null)
             {
                 sql += " AND (Time, Id) < (@Time, @Id)";
                 parameters.Add("Time", cursor.CursorTime ?? (object)cursor.Time);
                 parameters.Add("Id", cursor.Id);
             }
-            if (!string.IsNullOrWhiteSpace(query))
-            {
-                sql += " AND LOWER(SourceText) LIKE @Pattern";
-                parameters.Add("Pattern", $"%{query.ToLowerInvariant()}%");
-            }
-            sql += " ORDER BY Time DESC, Id DESC LIMIT @PageSize";
+            sql += HistoryOrder + " LIMIT @PageSize";
             parameters.Add("PageSize", pageSize);
 
             var rows = await connection.QueryAsync<(long Id, string Time, string? SourceText)>(
@@ -403,7 +437,7 @@ public class SqlService
         token.ThrowIfCancellationRequested();
         if (ids is { Count: 0 }) return false;
 
-        const int pageSize = 128;
+        const int pageSize = HistoryBatchSize;
         const string summary = "SELECT COUNT(*), COALESCE(MAX(json_array_length(NULLIF(RawData, ''))), 0)";
         const string selected = " FROM json_each(@Ids) AS s JOIN History AS h ON h.Id = s.value";
         using var connection = new SqliteConnection(_connectionString);

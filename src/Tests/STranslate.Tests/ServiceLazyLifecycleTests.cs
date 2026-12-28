@@ -227,6 +227,44 @@ public class ServiceLazyLifecycleTests : IDisposable
         Assert.Equal(1, TestPlugin.Disposals);
     }
 
+    [Theory]
+    [InlineData("{", "recovered")]
+    [InlineData("{\"Value\":{}}", "recovered")]
+    [InlineData("{\"Value\":\"current\"}", "current")]
+    public void DuplicateUsesTheSameTypedRecoveryAsFirstUseWithoutInitializingTheSource(
+        string primary, string expected)
+    {
+        var service = Restore();
+        const string backup = """{"Value":"recovered"}""";
+        File.WriteAllText(Config, primary);
+        File.WriteAllText(Config + ".bak", backup);
+
+        var copy = Assert.IsType<Service>(_manager.DuplicateService(service, ServiceType.Translation));
+        Assert.Equal(expected, Assert.IsType<TestPlugin>(copy.Plugin).Settings.Value);
+        Assert.Null(service.InitializedPlugin);
+        Assert.Equal(1, TestPlugin.Constructed);
+        var copyPath = Path.Combine(_meta.PluginSettingsDirectoryPath, copy.ServiceID + ".json");
+        Assert.Equal(expected == "current" ? primary : backup, File.ReadAllText(copyPath));
+        Assert.Equal(primary, File.ReadAllText(Config));
+        Assert.Equal(backup, File.ReadAllText(Config + ".bak"));
+        Assert.Equal(expected, Assert.IsType<TestPlugin>(service.Plugin).Settings.Value);
+    }
+
+    [Fact]
+    public void FailedDuplicateRecoveryLeavesOnlyTheOriginalFiles()
+    {
+        var service = Restore();
+        File.Copy(Config, Config + ".bak");
+        File.WriteAllText(Config, "{");
+        TestPlugin.DuringInit = _ => throw new InvalidOperationException();
+
+        Assert.Null(_manager.DuplicateService(service, ServiceType.Translation));
+        Assert.Null(service.InitializedPlugin);
+        Assert.Equal([Config, Config + ".bak"], Directory.GetFiles(_meta.PluginSettingsDirectoryPath).Order());
+        Assert.Equal("{", File.ReadAllText(Config));
+        Assert.Equal("""{"Value":"original"}""", File.ReadAllText(Config + ".bak"));
+    }
+
     [Fact]
     public void DuplicateFailureCleansOnlyCopyAndDoesNotRetryDuringRollback()
     {

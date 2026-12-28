@@ -298,6 +298,9 @@ public class ServiceManager
 
         Directory.CreateDirectory(source.MetaData.PluginSettingsDirectoryPath);
         File.Copy(sourcePath, destinationPath);
+        // 延迟初始化的源配置尚未经过插件的强类型校验。让副本独立尝试恢复，避免初始化或改写源服务。
+        if (source.InitializedPlugin == null && File.Exists(sourcePath + ".bak"))
+            File.Copy(sourcePath + ".bak", destinationPath + ".bak");
     }
 
     private static string? CopyCustomIcon(Service source, string duplicateServiceId)

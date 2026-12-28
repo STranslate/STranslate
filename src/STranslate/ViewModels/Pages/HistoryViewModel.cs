@@ -23,7 +23,10 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private CancellationTokenSource? _listRequest;
     private CancellationTokenSource? _detailRequest;
+    private CancellationTokenSource? _selectAllRequest;
     private CancellationTokenSource? _selectedExport;
+    private List<long>? _selectedMatchIds;
+    private bool _syncingSelection;
     private HistoryModel? _nextCursor;
     private bool _disposed;
     private int _selectionVersion;
@@ -52,7 +55,8 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial long TotalCount { get; set; }
 
-    public bool CanExportHistory => SelectedItems.Count > 0;
+    public int SelectedCount => _selectedMatchIds?.Count ?? SelectedItems.Count;
+    public bool CanExportHistory => _selectAllRequest is null && SelectedCount > 0;
 
     public HistoryViewModel(
         SqlService sqlService,
@@ -107,9 +111,74 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private void OnSelectedItemsCollectionChanged(in NotifyCollectionChangedEventArgs<object> _)
     {
+        if (_syncingSelection) return;
+        // 手动改选后以列表中的实际选择为准，避免继续操作不可见的记录。
+        ResetMatchSelection();
+        NotifySelectionChanged();
+    }
+
+    private void ResetMatchSelection()
+    {
+        _selectAllRequest?.Cancel();
+        _selectAllRequest = null;
+        _selectedMatchIds = null;
+    }
+
+    private void NotifySelectionChanged()
+    {
         _selectionVersion++;
         _selectedExport?.Cancel();
+        OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(CanExportHistory));
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task SelectAllMatchesAsync()
+    {
+        if (_disposed || _items.Count == 0 || string.IsNullOrWhiteSpace(SearchText)) return;
+
+        _selectAllRequest?.Cancel();
+        using var request = _selectAllRequest = new CancellationTokenSource();
+        NotifySelectionChanged();
+        try
+        {
+            var ids = await _sqlService.GetMatchingHistoryIdsAsync(SearchText, request.Token);
+            if (request.IsCancellationRequested || _selectAllRequest != request) return;
+
+            _selectedMatchIds = ids;
+            SelectLoadedMatches(_items, 0);
+        }
+        catch (Exception) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            _snackbar?.ShowError(_i18n.GetTranslation("OperationFailed"));
+        }
+        finally
+        {
+            if (_selectAllRequest == request)
+            {
+                _selectAllRequest = null;
+                NotifySelectionChanged();
+            }
+        }
+    }
+
+    // SelectedItems 只同步已加载的摘要。滚动加载下一页不会改变导出或删除的选集。
+    private void SelectLoadedMatches(IEnumerable<HistoryModel> rows, int offset)
+    {
+        if (_selectedMatchIds is not { } ids) return;
+        _syncingSelection = true;
+        try
+        {
+            if (offset == 0) SelectedItems.Clear();
+            // 通常列表与主键快照顺序一致。查询之间有增删或时间更新时，再按 ID 核对。
+            SelectedItems.AddRange(rows.Where((row, index) =>
+                (offset + index < ids.Count && ids[offset + index] == row.Id) || ids.Contains(row.Id)));
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
     }
 
     [RelayCommand]
@@ -140,7 +209,10 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
             TotalCount = count;
             // 多取的一条仅用于判断是否还有下一页，游标保留最后一条已展示记录的原始时间。
             _nextCursor = rows.Length > PageSize ? rows[PageSize - 1] : null;
-            _items.AddRange(rows.Take(PageSize));
+            var page = rows.Take(PageSize);
+            var offset = _items.Count;
+            _items.AddRange(page);
+            SelectLoadedMatches(page, offset);
         }
         catch (Exception) when (token.IsCancellationRequested) { }
         catch (Exception)
@@ -182,20 +254,42 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task DeleteSelectedHistoryAsync()
     {
-        var selected = GetSelectedItems();
-        if (selected.Count == 0)
+        if (_disposed || _selectAllRequest is not null) return;
+        if (SelectedCount == 0)
         {
             _snackbar.Show(_i18n.GetTranslation("NoHistorySelected"), Severity.Warning);
             return;
         }
 
-        if (!await ConfirmDeleteAsync(selected.Count, "BatchDeleteHistoryConfirm"))
+        try
         {
-            return;
+            var result = await TryDeleteSelectedAsync(count => ConfirmDeleteAsync(count, "BatchDeleteHistoryConfirm"));
+            if (!_disposed && result is { } summary) ShowBatchDeleteSummary(summary.Deleted, summary.Failed);
+        }
+        catch (Exception)
+        {
+            if (!_disposed) _snackbar.ShowError(_i18n.GetTranslation("OperationFailed"));
+        }
+    }
+
+    internal async Task<(int Deleted, int Failed)?> TryDeleteSelectedAsync(Func<int, Task<bool>> confirm)
+    {
+        if (_disposed || !CanExportHistory) return null;
+        var version = _selectionVersion;
+        var ids = _selectedMatchIds;
+        var rows = ids is null ? GetSelectedItems() : null;
+        var count = ids?.Count ?? rows!.Count;
+        if (count == 0 || !await confirm(count) || _disposed || version != _selectionVersion) return null;
+
+        if (ids is null)
+        {
+            var deleted = await DeleteRowsAsync(rows!);
+            return (deleted, count - deleted);
         }
 
-        var successCount = await DeleteRowsAsync(selected);
-        if (!_disposed) ShowBatchDeleteSummary(successCount, selected.Count - successCount);
+        var successCount = await _sqlService.DeleteHistoryIdsAsync(ids, _lifetime.Token);
+        if (!_disposed) await RefreshAsync();
+        return (successCount, count - successCount);
     }
 
     [RelayCommand]
@@ -271,13 +365,15 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     // null 表示取消，false 表示没有可导出的记录。
     internal async Task<bool?> TryExportAsync(bool selectedOnly, Func<string?> choosePath)
     {
-        if (_disposed) return null;
+        if (_disposed || (selectedOnly && _selectAllRequest is not null)) return null;
         if (selectedOnly && !CanExportHistory) return false;
         var version = _selectionVersion;
         var path = choosePath();
         if (path is null || _disposed || (selectedOnly && version != _selectionVersion)) return null;
 
-        var ids = selectedOnly ? SelectedItems.OfType<HistoryModel>().Select(row => row.Id).Distinct().ToArray() : null;
+        IReadOnlyList<long>? ids = selectedOnly
+            ? _selectedMatchIds ?? SelectedItems.OfType<HistoryModel>().Select(row => row.Id).Distinct().ToList()
+            : null;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         if (selectedOnly) _selectedExport = request;
         try
@@ -396,6 +492,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     private void ClearItems()
     {
+        ResetMatchSelection();
         _nextCursor = null;
         SelectedListItem = null;
         _items.Clear();
@@ -418,6 +515,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         {
             _listRequest?.Cancel();
             _detailRequest?.Cancel();
+            ResetMatchSelection();
             _lifetime.Cancel();
             _lifetime.Dispose();
             DialogOwner = null;

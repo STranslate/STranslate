@@ -44,6 +44,7 @@ public sealed class HistoryPageSqlTests : IDisposable
 
         var expected = rows.Where(row => row.SourceText.Contains(query, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(row => row.Time, StringComparer.Ordinal).ThenByDescending(row => row.Id).ToArray();
+        Assert.Equal(expected.Select(row => row.Id), await _sql.GetMatchingHistoryIdsAsync(query, CancellationToken.None));
         HistoryModel? cursor = null;
         for (var offset = 0; offset < expected.Length; offset += 20)
         {
@@ -100,9 +101,28 @@ public sealed class HistoryPageSqlTests : IDisposable
     }
 
     [Fact]
+    public async Task BatchDeleteRollsBackEarlierChunksOnError()
+    {
+        _connection.Execute("""
+            WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM ids WHERE n < 150)
+            INSERT INTO History(Id, Time, SourceText) SELECT n, '2026-01-01', 'match' FROM ids;
+            CREATE TRIGGER block_delete BEFORE DELETE ON History WHEN OLD.Id = 1
+            BEGIN SELECT RAISE(ABORT, 'locked'); END;
+            """);
+        var ids = await _sql.GetMatchingHistoryIdsAsync("match", CancellationToken.None);
+        await Assert.ThrowsAsync<SqliteException>(() => _sql.DeleteHistoryIdsAsync(ids, CancellationToken.None));
+        Assert.Equal(150, await _sql.GetCountAsync());
+        _connection.Execute("DROP TRIGGER block_delete");
+        Assert.Equal(150, await _sql.DeleteHistoryIdsAsync(ids, CancellationToken.None));
+        Assert.Equal(0, await _sql.GetCountAsync());
+    }
+
+    [Fact]
     public async Task CancelledReadsDoNotReturnPagesOrDetails()
     {
         var token = new CancellationToken(canceled: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.GetMatchingHistoryIdsAsync("match", token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.DeleteHistoryIdsAsync([1], token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.GetHistoryPageAsync("", null, 20, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sql.GetHistoryDetailAsync(1, token));
         Assert.ThrowsAny<OperationCanceledException>(() => _sql.ReadHistoryExport([1], _ => Assert.Fail("已取消"), _ => Assert.Fail("已取消"), token));

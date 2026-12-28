@@ -92,6 +92,14 @@
                     </Button>
                 </ikw:SimpleStackPanel>
             </Border>
+            <TextBlock
+                Margin="12,0,0,0"
+                VerticalAlignment="Center"
+                DockPanel.Dock="Left"
+                Visibility="{Binding CanExportHistory, Converter={cnvt:BoolToVisibilityConverter}}">
+                <Run Text="{DynamicResource HistorySelected}" />
+                <Run Text="{Binding SelectedCount, Mode=OneWay}" />
+            </TextBlock>
         </DockPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -114,10 +122,12 @@
                     ui:ControlHelper.PlaceholderText="{DynamicResource HistorySearch}"
                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
                 <ListBox
+                    x:Name="PART_HistoryList"
                     Grid.Row="1"
                     control:ListBoxScrollBehavior.ScrollAtBottomCommand="{Binding LoadMoreCommand}"
                     control:ListBoxSelectedItemsBehavior.SelectedItems="{Binding SelectedItems}"
                     Background="Transparent"
+                    CommandManager.PreviewExecuted="OnHistoryListPreviewExecuted"
                     ItemsSource="{Binding HistoryItems}"
                     SelectedItem="{Binding SelectedListItem}"
                     SelectionMode="Extended">

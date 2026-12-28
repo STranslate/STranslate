@@ -370,6 +370,7 @@
     <sys:String x:Key="DeleteAllHistory">전체 삭제</sys:String>
     <sys:String x:Key="ExportAllHistory">전체 내보내기</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">모두 선택/해제</sys:String>
+    <sys:String x:Key="HistorySelected">선택됨</sys:String>
 
 
     <sys:String x:Key="NoHistorySelected">선택된 기록이 없습니다</sys:String>
@@ -849,7 +850,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">OCR 서비스를 가져올 수 없습니다</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCR 서비스가 설정되어 있지 않거나 활성화되어 있지 않습니다. 이 기능을 사용하기 전에 「설정-서비스-텍스트 인식」에서 설정해 주세요.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">이미지 번역 OCR 서비스를 가져올 수 없습니다</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">이미지 번역 OCR 서비스가 설정되어 있지 않고 사용 가능한 OCR 서비스도 없습니다. 「설정-서비스-텍스트 인식」에서 설정해 주세요.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">이미지 번역용 OCR 서비스를 사용할 수 없습니다. 다시 시도하거나 「설정 → 서비스 → 텍스트 인식」에서 텍스트 좌표를 제공하는 서비스를 선택하세요.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">바꾸기 번역 서비스를 가져올 수 없습니다</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">바꾸기 번역 서비스가 설정되어 있지 않거나 활성화되어 있지 않습니다. 이 기능을 사용하기 전에 「설정-서비스-번역」에서 설정해 주세요.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">언어 감지에 실패했습니다</sys:String>

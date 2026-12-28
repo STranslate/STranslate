@@ -62,9 +62,13 @@ public partial class OcrService : BaseService
     }
 
     internal Service? GetImageTranslateOcrServiceOrDefault()
-        => SupportsBoxPoints(ImageTranslateOcrService)
-            ? ImageTranslateOcrService
-            : Services.FirstOrDefault(s => s.IsEnabled && s != ImageTranslateOcrService && SupportsBoxPoints(s));
+    {
+        // 专用服务可能是本地 OCR。失败时保留选择，避免把图片交给其他提供方。
+        if (ImageTranslateOcrService is { } selected)
+            return SupportsBoxPoints(selected) ? selected : null;
+
+        return Services.FirstOrDefault(s => s.IsEnabled && SupportsBoxPoints(s));
+    }
 
     internal IOcrPlugin? GetImageTranslateOcrSvcOrDefault()
         => GetImageTranslateOcrServiceOrDefault()?.InitializedPlugin as IOcrPlugin;
@@ -91,8 +95,9 @@ public partial class OcrService : BaseService
         if (queryCapabilities)
         {
             var candidates = Services.Where(SupportsBoxPoints).ToList();
-            var selected = candidates.FirstOrDefault(s => s == ImageTranslateOcrService)
-                ?? candidates.FirstOrDefault(s => s.IsEnabled);
+            var selected = ImageTranslateOcrService is { } preferred
+                ? candidates.FirstOrDefault(s => s == preferred)
+                : candidates.FirstOrDefault(s => s.IsEnabled);
             return (selected, candidates);
         }
 

@@ -379,6 +379,7 @@
     <sys:String x:Key="DeleteAllHistory">Видалити все</sys:String>
     <sys:String x:Key="ExportAllHistory">Експортувати все</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">Виділити все / зняти виділення</sys:String>
+    <sys:String x:Key="HistorySelected">Вибрано</sys:String>
     <sys:String x:Key="NoHistorySelected">Не вибрано жодного запису</sys:String>
     <sys:String x:Key="ExportSuccess">Експорт виконано</sys:String>
     <sys:String x:Key="ExportFailed">Не вдалося експортувати</sys:String>
@@ -869,7 +870,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">Сервіс розпізнавання тексту не знайдено</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">Сервіс розпізнавання тексту не налаштовано або вимкнено. Налаштуйте його в розділі «Налаштування → Сервіси → Розпізнавання тексту», перш ніж користуватися цією функцією.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Сервіс розпізнавання для перекладу зображення не знайдено</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Сервіс розпізнавання для перекладу зображення не налаштовано, і жодного доступного сервісу розпізнавання немає. Налаштуйте його в розділі «Налаштування → Сервіси → Розпізнавання тексту».</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Сервіс розпізнавання для перекладу зображень недоступний. Повторіть спробу або виберіть сервіс, що надає координати тексту, у розділі «Налаштування → Сервіси → Розпізнавання тексту».</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Сервіс перекладу із заміною не знайдено</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">Сервіс перекладу із заміною не налаштовано або вимкнено. Налаштуйте його в розділі «Налаштування → Сервіси → Переклад», перш ніж користуватися цією функцією.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">Не вдалося визначити мову</sys:String>

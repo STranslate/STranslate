@@ -379,6 +379,7 @@
     <sys:String x:Key="DeleteAllHistory">刪除全部</sys:String>
     <sys:String x:Key="ExportAllHistory">匯出全部</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">全選/取消</sys:String>
+    <sys:String x:Key="HistorySelected">已選</sys:String>
 
 
     <sys:String x:Key="NoHistorySelected">尚未選擇任何紀錄</sys:String>
@@ -872,7 +873,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">無法取得 OCR 服務</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">目前未配置或啟用 OCR 服務，請先前往「設定-服務-文字識別」配置後再使用此功能</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">無法取得圖片翻譯 OCR 服務</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">目前未配置圖片翻譯 OCR 服務且無可用 OCR 服務，請先前往「設定-服務-文字識別」進行配置</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">圖片翻譯 OCR 服務無法使用。請重試，或前往「設定-服務-文字識別」選擇支援文字座標的服務。</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">無法取得替換翻譯服務</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">目前未配置或啟用替換翻譯服務，請先前往「設定-服務-文字翻譯」配置後再使用此功能</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">語言檢測失敗</sys:String>

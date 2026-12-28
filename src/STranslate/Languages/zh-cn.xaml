@@ -401,6 +401,7 @@
     <sys:String x:Key="DeleteAllHistory">删除全部</sys:String>
     <sys:String x:Key="ExportAllHistory">导出全部</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">全选/取消</sys:String>
+    <sys:String x:Key="HistorySelected">已选</sys:String>
     <sys:String x:Key="NoHistorySelected">未选择任何历史记录</sys:String>
     <sys:String x:Key="ExportSuccess">导出成功</sys:String>
     <sys:String x:Key="ExportFailed">导出失败</sys:String>
@@ -892,7 +893,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">无法获取OCR服务</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">当前未配置或者启用OCR服务，请先前往「设置-服务-文本识别」配置后使用该功能</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">无法获取图片翻译 OCR 服务</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">当前未配置图片翻译 OCR 服务且无可用 OCR 服务，请先前往「设置-服务-文本识别」进行配置</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">图片翻译 OCR 服务不可用。请重试，或前往「设置-服务-文本识别」选择支持文字坐标的服务。</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">无法获取替换翻译服务</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">当前未配置启用替换翻译服务，请先前往「设置-服务-文本翻译」配置后使用该功能</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">语言检测失败</sys:String>

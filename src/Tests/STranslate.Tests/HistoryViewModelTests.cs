@@ -1,10 +1,16 @@
 using STranslate.Core;
 using STranslate.Helpers;
 using STranslate.ViewModels.Pages;
+using STranslate.Views.Pages;
 using System.IO;
+using System.Reflection;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace STranslate.Tests;
 
+[Collection("WPF UI")]
 public class HistoryViewModelTests
 {
     [Fact]
@@ -96,6 +102,151 @@ public class HistoryViewModelTests
         Assert.Equal("latest", model.SearchText);
         Assert.Equal("latest", Assert.Single(model.HistoryItems).SourceText);
         Assert.Equal(0, extraPublications);
+    }
+
+    [Fact]
+    public async Task ListSelectAllExportsEveryMatchWithoutLoadingOtherPagesOrChangingTextBoxSelection()
+    {
+        await using var db = await HistoryDatabase.CreateAsync(
+            Enumerable.Range(1, 50).Select(i => (i <= 45 ? "match " : "other ") + i).ToArray());
+        Task test = null!;
+        WpfUiCollection.Run(() => test = VerifyAsync());
+        await test.WaitAsync(TimeSpan.FromSeconds(15));
+
+        async Task VerifyAsync()
+        {
+            using var model = new ExportViewModel(db.Sql);
+            await model.ListLoadTask;
+            var page = new HistoryPage(model);
+            var list = Assert.IsType<ListBox>(page.FindName("PART_HistoryList"));
+            var search = Assert.IsType<TextBox>(page.FindName("PART_SearchBox"));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            // WPF 为 ListBox 单独注册了 Ctrl+A，和文本框的 ApplicationCommands.SelectAll 不同。
+            var selectAll = Assert.IsAssignableFrom<RoutedCommand>(typeof(ListBox)
+                .GetField("SelectAllCommand", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null));
+            selectAll.Execute(null, list);
+            Assert.Equal(20, model.SelectedCount);
+            model.SearchText = "MATCH";
+            await model.RefreshCommand.ExecuteAsync(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ApplicationCommands.SelectAll.Execute(null, search);
+            Assert.Equal("MATCH", search.SelectedText);
+            Assert.Equal(0, model.SelectedCount);
+
+            selectAll.Execute(null, list);
+            await Assert.IsAssignableFrom<Task>(model.SelectAllMatchesCommand.ExecutionTask);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(50, model.TotalCount);
+            Assert.Equal(45, model.SelectedCount);
+            Assert.Equal(20, list.Items.Count);
+            Assert.Equal(20, list.SelectedItems.Count);
+            Assert.True(model.CanExportHistory);
+            Assert.InRange(db.Sql.DetailReads, 0, 2);
+            Assert.All(model.HistoryItems, row => Assert.Empty(row.Data));
+
+            await model.LoadMoreCommand.ExecuteAsync(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(40, list.SelectedItems.Count);
+            Assert.Equal(45, model.SelectedCount);
+            Assert.True(await model.TryExportAsync(true, () => db.ExportPath));
+            Assert.Equal(Enumerable.Range(1, 45).Reverse().Select(i => i.ToString()),
+                File.ReadLines(db.ExportPath).Skip(1).Select(line => line.Split(',')[1]));
+            Assert.Equal(0, model.SelectedCount);
+            Assert.Empty(list.SelectedItems);
+            Assert.Equal(40, list.Items.Count);
+            Assert.True(await model.TryExportAsync(false, () => db.ExportPath));
+            Assert.Equal(51, File.ReadLines(db.ExportPath).Count());
+        }
+    }
+
+    [Fact]
+    public async Task DeleteAllMatchesUsesTheConfirmedIdsAndKeepsNewRowsAndOtherKeywords()
+    {
+        await using var db = await HistoryDatabase.CreateAsync(
+            Enumerable.Range(1, 45).Select(i => $"match {i}").Append("other").ToArray());
+        using var model = new HistoryViewModel(db.Sql, null!, null!);
+        model.SearchText = "match";
+        await model.RefreshCommand.ExecuteAsync(null);
+        await model.SelectAllMatchesCommand.ExecuteAsync(null);
+        Assert.Equal(45, model.SelectedCount);
+        Assert.Equal(20, model.SelectedItems.Count);
+        Assert.Equal(0, db.Sql.DetailReads);
+        Assert.Null(await model.TryDeleteSelectedAsync(_ => Task.FromResult(false)));
+        Assert.Equal(45, model.SelectedCount);
+        var summary = await model.TryDeleteSelectedAsync(async count =>
+        {
+            Assert.Equal(45, count);
+            await db.AddAsync("match new");
+            return true;
+        });
+
+        Assert.Equal((45, 0), summary);
+        Assert.Equal("match", model.SearchText);
+        Assert.Equal(2, model.TotalCount);
+        Assert.Equal("match new", Assert.Single(model.HistoryItems).SourceText);
+        Assert.Equal(0, model.SelectedCount);
+        Assert.Empty(model.SelectedItems);
+        Assert.False(model.CanExportHistory);
+    }
+
+    [Fact]
+    public async Task ManualReselectionAndRefreshDropTheCrossPageSelection()
+    {
+        await using var db = await HistoryDatabase.CreateAsync(
+            Enumerable.Range(1, 25).Select(i => $"match {i}").ToArray());
+        using var model = new ExportViewModel(db.Sql);
+        model.SearchText = "match";
+        await model.RefreshCommand.ExecuteAsync(null);
+        await model.SelectAllMatchesCommand.ExecuteAsync(null);
+        Assert.Null(await model.TryDeleteSelectedAsync(_ =>
+        {
+            model.SelectedItems.Clear();
+            model.SelectedItems.Add(model.HistoryItems.First());
+            return Task.FromResult(true);
+        }));
+        Assert.Equal(1, model.SelectedCount);
+        Assert.True(await model.TryExportAsync(true, () => db.ExportPath));
+        Assert.Equal(2, File.ReadLines(db.ExportPath).Count());
+        await model.SelectAllMatchesCommand.ExecuteAsync(null);
+        Assert.Equal(25, model.SelectedCount);
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(0, model.SelectedCount);
+        Assert.Equal(25, model.TotalCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PendingSelectAllBlocksPartialOperationsAndCannotOverwriteNewerSelection(bool dispose)
+    {
+        await using var db = await HistoryDatabase.CreateAsync("match", "another");
+        using var model = new ExportViewModel(db.Sql);
+        model.SearchText = "match";
+        await model.RefreshCommand.ExecuteAsync(null);
+        model.SelectedItems.Add(model.HistoryItems.First());
+        var query = db.Sql.PauseSelection();
+        var pending = model.SelectAllMatchesCommand.ExecuteAsync(null);
+        Assert.False(model.CanExportHistory);
+        Assert.Null(await model.TryExportAsync(true, () => throw new InvalidOperationException()));
+        Assert.Null(await model.TryDeleteSelectedAsync(_ => throw new InvalidOperationException()));
+
+        if (dispose) model.Dispose();
+        else
+        {
+            model.SearchText = "another";
+            await model.RefreshCommand.ExecuteAsync(null);
+            model.SelectedItems.Add(model.HistoryItems.First());
+            Assert.True(model.CanExportHistory);
+        }
+        Assert.True(query.Token.IsCancellationRequested);
+        query.Completion.SetResult([1, 2]);
+        await pending;
+        if (!dispose)
+        {
+            Assert.Equal(1, model.SelectedCount);
+            Assert.Same(model.HistoryItems.First(), Assert.Single(model.SelectedItems));
+        }
+        Assert.Equal(0, model.ExportCalls);
     }
 
     [Fact]
@@ -359,11 +510,20 @@ public class HistoryViewModelTests
     private sealed class TestSqlService(string connectionString) : SqlService(connectionString)
     {
         private DelayedRead<HistoryModel[]>? _page;
+        private DelayedRead<List<long>>? _selection;
         private DelayedRead<HistoryModel?>? _detail;
         public int DetailReads { get; private set; }
 
         public DelayedRead<HistoryModel[]> PausePage() => _page = new();
+        public DelayedRead<List<long>> PauseSelection() => _selection = new();
         public DelayedRead<HistoryModel?> PauseDetail() => _detail = new();
+
+        internal override Task<List<long>> GetMatchingHistoryIdsAsync(string query, CancellationToken token)
+        {
+            var delay = _selection;
+            _selection = null;
+            return delay?.Start(token) ?? base.GetMatchingHistoryIdsAsync(query, token);
+        }
 
         internal override Task<HistoryModel[]> GetHistoryPageAsync(
             string query, HistoryModel? cursor, int pageSize, CancellationToken token)

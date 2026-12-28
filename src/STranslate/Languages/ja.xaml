@@ -370,6 +370,7 @@
     <sys:String x:Key="DeleteAllHistory">すべて削除</sys:String>
     <sys:String x:Key="ExportAllHistory">すべてエクスポート</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">すべて選択/解除</sys:String>
+    <sys:String x:Key="HistorySelected">選択中</sys:String>
 
 
     <sys:String x:Key="NoHistorySelected">履歴が選択されていません</sys:String>
@@ -849,7 +850,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">OCRサービスを取得できません</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCRサービスが設定または有効化されていません。「設定-サービス-文字認識」で設定してからこの機能を使用してください。</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">画像翻訳 OCR サービスを取得できません</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">画像翻訳 OCR サービスが設定されておらず、利用可能な OCR サービスもありません。「設定-サービス-文字認識」で設定してください。</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">画像翻訳用の OCR サービスを利用できません。もう一度試すか、「設定 → サービス → 文字認識」で文字の座標を取得できるサービスを選択してください。</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">置換翻訳サービスを取得できません</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">置換翻訳サービスが設定または有効化されていません。「設定-サービス-翻訳」で設定してからこの機能を使用してください。</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">言語検出に失敗しました</sys:String>

@@ -386,6 +386,7 @@ localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
     <sys:String x:Key="DeleteAllHistory">حذف همه</sys:String>
     <sys:String x:Key="ExportAllHistory">خروجی گرفتن از همه</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">انتخاب همه / پاک‌سازی</sys:String>
+    <sys:String x:Key="HistorySelected">انتخاب‌شده</sys:String>
     <sys:String x:Key="NoHistorySelected">هیچ تاریخچه‌ای انتخاب نشده است</sys:String>
     <sys:String x:Key="ExportSuccess">خروجی با موفقیت گرفته شد</sys:String>
     <sys:String x:Key="ExportFailed">خطا در گرفتن خروجی</sys:String>
@@ -884,7 +885,7 @@ Alt+کلیک چپ -> تنظیمات ترجمه متن</sys:String>
     <sys:String x:Key="OcrServiceNotFoundTitle">امکان دریافت سرویس OCR وجود ندارد</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">سرویس OCR پیکربندی یا فعال نشده است. پیش از استفاده به «تنظیمات-سرویس‌ها-تشخیص متن» مراجعه کنید.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">امکان دریافت سرویس OCR ترجمه تصویر وجود ندارد</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">سرویس OCR ترجمه تصویر پیکربندی نشده و هیچ سرویس OCRی در دسترس نیست. به «تنظیمات-سرویس‌ها-تشخیص متن» مراجعه کنید.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">سرویس OCR ترجمه تصویر در دسترس نیست. دوباره تلاش کنید یا در «تنظیمات-سرویس‌ها-تشخیص متن» سرویسی را انتخاب کنید که مختصات متن را ارائه می‌دهد.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">امکان دریافت سرویس ترجمه جایگزین وجود ندارد</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">سرویس ترجمه جایگزین پیکربندی یا فعال نشده است. پیش از استفاده به «تنظیمات-سرویس‌ها-ترجمه متن» مراجعه کنید.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">تشخیص زبان ناموفق بود</sys:String>
