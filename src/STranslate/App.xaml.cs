@@ -18,6 +18,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Velopack;
 
 namespace STranslate;
@@ -39,6 +40,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
     private Notification? _notification;
     private AutoUpdateCheckerService? _autoUpdateCheckerService;
     private MouseSelectionService? _mouseSelectionService;
+    private IdleMemoryReclaimer? _idleMemory;
     private static bool _disposed;
     private AppShutdownReason? _shutdownReason;
 
@@ -241,6 +243,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
         _hotkeySettings?.LazyInitialize();
         UpdateToolTip();
         CheckAndShowInfo();
+        StartIdleMemoryReclamation();
         RemoteBackupOperation();
         _autoUpdateCheckerService.Start();
 
@@ -248,6 +251,50 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
             _mainWindow.PrepareHiddenLayout();
         else
             _mainWindowViewModel.Show();
+    }
+
+    internal static IDisposable? BeginActivity() => (Current as App)?._idleMemory?.BeginActivity();
+
+    private void StartIdleMemoryReclamation()
+    {
+        _idleMemory = new IdleMemoryReclaimer(Ioc.Default.GetRequiredService<ILogger<IdleMemoryReclaimer>>(),
+            () => !Dispatcher.HasShutdownStarted && Dispatcher.Invoke(
+                () => !IsShutdownRequested && !HasVisibleWindows(), DispatcherPriority.ApplicationIdle));
+
+        // 包含不激活的贴图和插件窗口。全局处理器不捕获窗口，窗口关闭后也无需保留窗口列表。
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler(static (sender, _) =>
+            {
+                if (Current is App app) app.ObserveWindow((Window)sender);
+            }));
+        foreach (Window window in Windows) ObserveWindow(window);
+        _idleMemory.SetWindowsVisible(HasVisibleWindows());
+    }
+
+    private bool HasVisibleWindows() => Windows.Cast<Window>().Any(BlocksIdleReclamation);
+
+    internal static bool BlocksIdleReclamation(Window window) =>
+        window.IsVisible && window is not TopEdgeAutoHideController.StripWindow;
+
+    private void ObserveWindow(Window window)
+    {
+        if (window.Dispatcher != Dispatcher || window is TopEdgeAutoHideController.StripWindow) return;
+        window.IsVisibleChanged -= OnWindowVisibilityChanged;
+        window.IsVisibleChanged += OnWindowVisibilityChanged;
+        window.Closed -= OnWindowClosed;
+        window.Closed += OnWindowClosed;
+        if (window.IsVisible) _idleMemory?.SetWindowsVisible(true);
+    }
+
+    private void OnWindowVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        _idleMemory?.SetWindowsVisible(HasVisibleWindows());
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        if (sender is not Window window) return;
+        window.IsVisibleChanged -= OnWindowVisibilityChanged;
+        window.Closed -= OnWindowClosed;
+        _idleMemory?.SetWindowsVisible(HasVisibleWindows());
     }
 
     private void UpdateToolTip()
@@ -563,6 +610,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
         }
 
         _disposed = true;
+        _idleMemory?.Dispose();
 
         _logger?.LogInformation("Begin STranslate dispose ----------------------------------------------------");
 

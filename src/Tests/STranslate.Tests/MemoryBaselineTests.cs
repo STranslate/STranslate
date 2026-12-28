@@ -190,6 +190,39 @@ public class MemoryBaselineTests
     }
 
     [Fact]
+    public void IdleMeasurementsRequireFullWaitAndExcludeReopeningFromOperationPeak()
+    {
+        const int mib = 1024 * 1024;
+        foreach (var scenario in new[] { "IdleB", "IdleC", "Idle4K" })
+        {
+            ScenarioReport.CheckArguments("natural", scenario);
+            Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("diagnostic", scenario));
+            Assert.Throws<ArgumentException>(() => ScenarioReport.CheckArguments("natural", scenario, "minimal"));
+        }
+
+        ScenarioReport Run(int before = 55, int boundary = 60, int after = 70)
+        {
+            string[] names = ["start", "beforeResources", "resources", "services", "tray", "firstFrame", "closed",
+                "idle55", "idle60", "idle70", "secondFrame"];
+            int[] seconds = [1, 2, 3, 4, 5, 6, 7, 7 + before, 7 + boundary, 7 + after, 78];
+            var points = names.Select((name, i) => NaturalPoint(name, seconds[i] * Stopwatch.Frequency, (i + 1) * mib)).ToArray();
+            var intervals = points.Zip(points.Skip(1), (a, b) => Interval.Between(a, b, [])).ToArray();
+            return new ScenarioReport("natural", "IdleC", 1, "sample", "package", Stopwatch.Frequency, 5, 1, points, intervals);
+        }
+
+        var report = Run();
+        var summary = ScenarioReport.Summarize([report, report with { Pid = 2 }, report with { Pid = 3 }]);
+        Assert.Equal(7, summary["操作峰值 PrivateWS MiB"].Median);
+        Assert.Equal(10, summary["idle70 PrivateWS MiB"].Median);
+        Assert.Equal(1000, summary["secondFrame 区间耗时 ms"].Median);
+        Assert.Throws<InvalidDataException>(() => Run(before: 54).Validate());
+        Assert.Throws<InvalidDataException>(() => Run(boundary: 59).Validate());
+        Assert.Throws<InvalidDataException>(() => Run(after: 69).Validate());
+        Assert.Throws<InvalidDataException>(() => (report with { Scenario = "IdleB" }).Validate());
+        Assert.Throws<InvalidDataException>(() => (report with { Scenario = "Idle4K" }).Validate());
+    }
+
+    [Fact]
     public void ProcessCountersReadTheRequestedProcess()
     {
         using var process = Process.GetCurrentProcess();

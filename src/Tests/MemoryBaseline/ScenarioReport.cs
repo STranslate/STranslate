@@ -15,6 +15,8 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         JsonSerializer.Deserialize<ScenarioReport>(File.ReadAllText(path), JsonSerializerOptions.Web)
         ?? throw new InvalidDataException();
 
+    internal static bool IsIdleScenario(string scenario) => scenario is "IdleB" or "IdleC" or "Idle4K";
+
     public static void CheckArguments(string mode, string scenario, string? warmup = null)
     {
         if (mode is "native" or "va")
@@ -26,6 +28,7 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         if (warmup != null && (scenario is not ("A" or "B") || warmup is not ("full" or "minimal" or "deferred")))
             throw new ArgumentException();
         var supported = scenario is "A" or "B" or "BOnline" or "C" or "D" or "E1080" or "E4K" ||
+            mode == "natural" && IsIdleScenario(scenario) ||
             mode != "natural" && SettingsLifetime.IsSettings(scenario);
         if (mode is not ("natural" or "diagnostic" or "trace") || !supported)
             throw new ArgumentException();
@@ -46,8 +49,25 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
             throw new InvalidDataException();
 
         var boundary = Array.FindIndex(Points, p => p.Name == "idle60");
-        if (boundary < 1 || (decimal)Points[boundary].Timestamp - Points[boundary - 1].Timestamp < 60m * ClockFrequency)
+        var idle = IsIdleScenario(Scenario);
+        var start = boundary - (idle ? 2 : 1);
+        if (start < 0 || (decimal)Points[boundary].Timestamp - Points[start].Timestamp < 60m * ClockFrequency)
             throw new InvalidDataException();
+        if (idle)
+        {
+            string[] operation = Scenario switch
+            {
+                "IdleB" => ["show", "firstFrame", "firstText", "translated", "hidden"],
+                "IdleC" => ["firstFrame", "closed"],
+                "Idle4K" => ["firstFrame", "imageReady", "ocr", "imageTranslated", "retryOcr", "retried", "pinOnly", "closed"],
+                _ => throw new InvalidDataException()
+            };
+            ValidateTimeline(["start", "beforeResources", "resources", "services", "tray", .. operation,
+                "idle55", "idle60", "idle70", "secondFrame"]);
+            if ((decimal)Points[boundary - 1].Timestamp - Points[start].Timestamp < 55m * ClockFrequency ||
+                (decimal)Points[boundary + 1].Timestamp - Points[start].Timestamp < 70m * ClockFrequency)
+                throw new InvalidDataException();
+        }
 
         if (native) ValidateNative();
         // 旧版 C 报告仅有窗口计数，仍可单独汇总，但不能用于新的回收验收。
@@ -136,7 +156,7 @@ internal sealed record ScenarioReport(string Mode, string Scenario, int Pid, str
         var values = new Dictionary<string, double>();
         var start = Scenario switch { "A" => "start", "B" or "BOnline" => "show", _ => "tray" };
         var first = Array.FindIndex(Points, p => p.Name == start);
-        var last = Array.FindIndex(Points, p => p.Name == "idle60") - 1;
+        var last = Array.FindIndex(Points, p => p.Name == (IsIdleScenario(Scenario) ? "idle55" : "idle60")) - 1;
         if (first < 0 || first >= last) throw new InvalidDataException();
         var operation = Intervals[first..last];
         if (Mode == "natural")

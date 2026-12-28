@@ -314,6 +314,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanTranslate))]
     private async Task TranslateAsync(object? force, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         try
         {
             await ExecuteAutomaticTranslationAsync(force, cancellationToken);
@@ -478,6 +479,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanSingleTranslate))]
     private async Task SingleTranslateAsync(Service service)
     {
+        using var activity = App.BeginActivity();
         if (!TryStartManualTranslation(service, out var cancellationTokenSource))
             return;
 
@@ -642,6 +644,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanSingleTransBack))]
     private async Task SingleTransBackAsync(Service service)
     {
+        using var activity = App.BeginActivity();
         if (!TryStartManualTranslation(service, out var cancellationTokenSource))
             return;
 
@@ -1275,6 +1278,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public async Task ScreenshotTranslateHandlerAsync(Bitmap? bitmap, IOcrPlugin? ocrPlugin = default, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         if (bitmap == null) return;
 
         ocrPlugin ??= GetOcrSvcAndNotify();
@@ -1432,6 +1436,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public async Task SilentOcrHandlerAsync(Bitmap? bitmap, IOcrPlugin? ocrPlugin = default, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         if (bitmap == null) return;
 
         ocrPlugin ??= GetOcrSvcAndNotify();
@@ -1530,6 +1535,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task PlayAudioAsync(string text, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         var ttsSvc = TtsService.GetActiveSvc<ITtsPlugin>();
         if (ttsSvc == null)
         {
@@ -1576,6 +1582,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task SilentTtsAsync(CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         var (success, text) = await GetTextAsync();
         if (!success || string.IsNullOrWhiteSpace(text))
             return;
@@ -1584,6 +1591,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public async Task SilentTtsHandlerAsync(string text, ITtsPlugin? ttsSvc = default, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         ttsSvc ??= TtsService.GetActiveSvc<ITtsPlugin>();
         if (ttsSvc == null)
         {
@@ -1616,6 +1624,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task SaveToVocabularyAsync(string text, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         var vocabularySvc = VocabularyService.GetActiveSvc<IVocabularyPlugin>();
         if (vocabularySvc == null)
         {
@@ -1636,6 +1645,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task SaveToVocabularyWithNoteAsync(Service service, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         var vocabularySvc = VocabularyService.GetActiveSvc<IVocabularyPlugin>();
         if (vocabularySvc == null)
         {
@@ -1902,6 +1912,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task CrosswordTranslateAsync()
     {
+        using var activity = App.BeginActivity();
         var (success, text) = await GetTextAsync(showFailureFeedback: false);
         if (!success || string.IsNullOrWhiteSpace(text))
         {
@@ -1980,6 +1991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task ReplaceTranslateAsync(CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         if (TranslateService.GetReplacePlugin() is not { } transPlugin)
         {
             Helper.PromptConfigureService(

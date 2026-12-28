@@ -439,6 +439,7 @@ public class HttpService : IHttpService
 
     public async Task<string> DownloadFileAsync(string serviceName, string url, string savePath, string fileName, Options? options = null, IProgress<DownloadProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         var diagnostics = new HttpLogRedactor(url, options);
         try
         {
@@ -485,6 +486,7 @@ public class HttpService : IHttpService
 
     public async Task<string> DownloadFileAsync(string serviceName, string url, object content, string savePath, string fileName, Options? options = null, IProgress<DownloadProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         var diagnostics = new HttpLogRedactor(url, options);
         try
         {

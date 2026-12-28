@@ -159,14 +159,15 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         var settings = Get<Settings>();
         var plugins = Get<PluginManager>();
         var check = scenario is "plugins-eager" or "plugins-deferred" ? new PluginLoadCheck(_process) : null;
-        if (!Program.LoadAndCheck(settings, Get<ServiceSettings>(), plugins, Get<ServiceManager>(), check))
+        var measureIdle = ScenarioReport.IsIdleScenario(scenario);
+        if (!Program.LoadAndCheck(settings, Get<ServiceSettings>(), plugins, Get<ServiceManager>(), check, measureIdle))
             throw new InvalidDataException();
         Mark("services");
         if (mode == "layout" && scenario is "services-eager" or "services-lazy" or "services-upgraded")
             CheckServiceCount(scenario, "services");
         Get<SqlService>().InitializeDB();
         _ = Get<PinnedWindowController>();
-        if (scenario == "B")
+        if (scenario is "B" or "IdleB")
             OfflineServices.PrepareTranslation(Get<TranslateService>(), settings, samples);
         if (scenario == "service-views")
             OfflineServices.UseLocalPlugins(Get<TranslateService>().Services.Where(s => s.IsEnabled));
@@ -179,7 +180,7 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
             settings.SourceLang = LangEnum.English;
             settings.TargetLang = LangEnum.ChineseSimplified;
         }
-        if (scenario is "E1080" or "E4K")
+        if (scenario is "E1080" or "E4K" or "Idle4K")
             OfflineServices.PrepareImageTranslation(Get<TranslateService>(), Get<OcrService>(), settings, Mark);
         var main = new MainWindow { Title = Constant.AppName };
         app.MainWindow = main;
@@ -192,6 +193,11 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         if (main.IsVisible || main.FindName("PART_NotifyIcon") is not FrameworkElement { Visibility: Visibility.Visible })
             throw new InvalidOperationException();
         Mark("tray");
+        if (measureIdle)
+        {
+            await MeasureIdleAsync(app, main);
+            return;
+        }
         if (mode == "render")
         {
             await RunRenderAsync();
@@ -259,11 +265,53 @@ internal sealed partial class ScenarioRun(string mode, string scenario, string s
         }
     }
 
-    private static async Task WaitIdleMinuteAsync(long start)
+    private async Task MeasureIdleAsync(App app, MainWindow main)
     {
-        // Windows 计时器可能略早唤醒，按采样使用的同一时钟确认已等满 60 秒。
-        var idle = TimeSpan.FromSeconds(60);
-        await Task.Delay(idle);
+        // 隔离进程跳过了 OnStartup。用同一探针测量尚无回收服务的旧包和启用服务的新包。
+        var startService = typeof(App).GetMethod("StartIdleMemoryReclamation", BindingFlags.NonPublic | BindingFlags.Instance);
+        startService?.Invoke(app, null);
+        if (scenario == "IdleB")
+            await TranslateAsync(main);
+        else
+        {
+            await ShowMainAsync(main);
+            Mark("firstFrame");
+            Get<MainWindowViewModel>().Hide();
+            if (scenario == "IdleC")
+            {
+                for (var i = 0; i < SettingsLifetime.Rounds; i++)
+                    await SettingsAsync("C");
+            }
+            else await ImageAsync();
+            await Idle();
+            Mark("closed");
+        }
+
+        var start = _points[^1].Timestamp;
+        var gen2 = GC.CollectionCount(2);
+        var lastBlockingGc = GC.GetGCMemoryInfo(GCKind.FullBlocking).Index;
+        foreach (var seconds in new[] { 55, 60, 70 })
+        {
+            await WaitIdleAsync(start, TimeSpan.FromSeconds(seconds));
+            if (app.Windows.Cast<Window>().Any(w => w.IsVisible)) throw new InvalidDataException();
+            Mark($"idle{seconds}");
+        }
+        await ShowMainAsync(main);
+        Mark("secondFrame");
+        if (!main.IsVisible || (scenario == "IdleB" && Get<MainWindowViewModel>().InputText != BaselineSamples.Input))
+            throw new InvalidDataException();
+        var gc = GC.GetGCMemoryInfo(GCKind.FullBlocking);
+        var pause = gc.Index == lastBlockingGc ? TimeSpan.Zero : gc.PauseDurations[0] + gc.PauseDurations[1];
+        Console.WriteLine($"空闲服务已接入 {startService != null}，最近一次完整阻塞 GC 暂停 {pause.TotalMilliseconds:F2} ms，等待至唤起期间二代回收次数 {GC.CollectionCount(2) - gen2}");
+    }
+
+    private static Task WaitIdleMinuteAsync(long start) => WaitIdleAsync(start, TimeSpan.FromSeconds(60));
+
+    private static async Task WaitIdleAsync(long start, TimeSpan idle)
+    {
+        // Windows 计时器可能略早唤醒，按采样使用的同一时钟确认已到采样时点。
+        var delay = idle - Stopwatch.GetElapsedTime(start);
+        if (delay > TimeSpan.Zero) await Task.Delay(delay);
         while (Stopwatch.GetElapsedTime(start) < idle)
             await Task.Delay(1);
         await Idle();

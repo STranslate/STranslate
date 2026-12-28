@@ -14,6 +14,9 @@ namespace STranslate.Helpers;
 /// <summary>用独立感应条收起贴顶窗口，避免负坐标污染记忆位置或露到上方显示器。</summary>
 internal sealed class TopEdgeAutoHideController : IDisposable
 {
+    // 主窗口隐藏后仅留下感应条，不阻止空闲内存回收。
+    internal sealed class StripWindow : Window { }
+
     private const double StripHeight = 6;
     private readonly Window _window;
     private readonly Func<bool> _enabled;
@@ -191,7 +194,7 @@ internal sealed class TopEdgeAutoHideController : IDisposable
 
     private Window CreateStripWindow()
     {
-        var strip = new Window
+        var strip = new StripWindow
         {
             // 全局现代窗口样式会为标题栏预留高度，将 6 DIP 感应条的内容挤出窗口。
             Style = null,

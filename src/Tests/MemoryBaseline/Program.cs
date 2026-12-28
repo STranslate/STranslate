@@ -100,7 +100,8 @@ internal static class Program
             if (args is ["--measure", var mode, var scenario, var inputs, var settings, var package, var output, ..] && args.Length <= 8)
             {
                 // 复核按快照原文件匹配。加密快照只计算密文指纹，读取期间禁止改写。
-                using var source = mode == "natural" && scenario is "A" or "B" or "BOnline" ? File.OpenRead(settings) : null;
+                using var source = mode == "natural" && (scenario is "A" or "B" or "BOnline" || ScenarioReport.IsIdleScenario(scenario))
+                    ? File.OpenRead(settings) : null;
                 var snapshotHash = source == null ? null : Convert.ToHexString(SHA256.HashData(source));
                 using var config = OpenSnapshot(settings);
                 var capture = new ProcessCapture(mode, scenario, Path.GetFullPath(output), args.ElementAtOrDefault(7), snapshotHash);
@@ -257,6 +258,7 @@ internal static class Program
                 Console.Error.WriteLine("      MemoryBaseline --prepare <空样本目录>");
                 Console.Error.WriteLine("      MemoryBaseline --compare <样本目录> <配置快照> <原版 ZIP> <上次验收 ZIP> <候选 ZIP>");
                 Console.Error.WriteLine("      MemoryBaseline --measure <natural|diagnostic|trace|native|va> <A|B|BOnline|C|D|E1080|E4K> <样本目录> <配置快照> <便携包> <新报告.json> [full|minimal|deferred 仅 A/B]");
+                Console.Error.WriteLine("      MemoryBaseline --measure natural <IdleB|IdleC|Idle4K> <样本目录> <配置快照> <便携包> <新报告.json>");
                 Console.Error.WriteLine("      native 与 va 仅测默认预热的 A、B、C、E1080、E4K。native 生成堆 ETL 和转储，va 记录时点和驻留页，需另外录制 WPR。原始文件仅限本机。");
                 Console.Error.WriteLine("      BOnline 在独立桌面测试唤起，向内置翻译服务发送固定样本。B 仍为离线回放。");
                 Console.Error.WriteLine("      diagnostic 和 trace 另支持 COcr、COcrPeers、CPeers、CLegacy、CLegacyPeers，Peers 表示遍历自动化树。");
@@ -469,7 +471,7 @@ internal static class Program
     }
 
     internal static bool LoadAndCheck(Settings settings, ServiceSettings config, PluginManager plugins, ServiceManager manager,
-        PluginLoadCheck? check = null)
+        PluginLoadCheck? check = null, bool allowBuiltInProfile = false)
     {
         var configured = config.TranSvcDatas.Concat(config.OcrSvcDatas)
             .Concat(config.TtsSvcDatas).Concat(config.VocabularySvcDatas)
@@ -506,7 +508,8 @@ internal static class Program
         Console.WriteLine($"工具栏 {actions.Count}：{string.Join(", ", actions)}");
 
         // 对应内存优化清单 0.1。操作数相同但顺序或功能变化时，也需重新建立对照。
-        return build == "Release" && loaded.Length == 46 && builtIn == 21 && legacy &&
+        var matchingPlugins = loaded.Length == 46 && legacy || allowBuiltInProfile && loaded.Length == 21;
+        return build == "Release" && builtIn == 21 && matchingPlugins &&
             configured.Count == 49 && services.Count == 49 && matched == 49 &&
             translation.Length == 35 && enabled == 7 && actions.SequenceEqual([
                 MainHeaderActions.ClipboardMonitor, MainHeaderActions.AutoTranslate, MainHeaderActions.Ocr,

@@ -52,6 +52,7 @@ public class AudioPlayer : IAudioPlayer
 
     public async Task PlayAsync(AudioData audioData, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         ArgumentNullException.ThrowIfNull(audioData);
 
         if (audioData.Content == null || audioData.Content.Length == 0)
@@ -98,6 +99,7 @@ public class AudioPlayer : IAudioPlayer
 
     public async Task PlayAsync(string audioUrl, CancellationToken cancellationToken = default)
     {
+        using var activity = App.BeginActivity();
         if (string.IsNullOrWhiteSpace(audioUrl))
         {
             _logger.LogWarning("音频URL为空");

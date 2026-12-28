@@ -274,6 +274,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
 
     internal async Task<(int Deleted, int Failed)?> TryDeleteSelectedAsync(Func<int, Task<bool>> confirm)
     {
+        using var activity = App.BeginActivity();
         if (_disposed || !CanExportHistory) return null;
         var version = _selectionVersion;
         var ids = _selectedMatchIds;
@@ -365,6 +366,7 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
     // null 表示取消，false 表示没有可导出的记录。
     internal async Task<bool?> TryExportAsync(bool selectedOnly, Func<string?> choosePath)
     {
+        using var activity = App.BeginActivity();
         if (_disposed || (selectedOnly && _selectAllRequest is not null)) return null;
         if (selectedOnly && !CanExportHistory) return false;
         var version = _selectionVersion;

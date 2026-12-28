@@ -139,6 +139,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task ExecuteAsync(Bitmap bitmap, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         if (_disposed || IsExecuting) return;
 
         IsExecuting = true;
@@ -306,6 +307,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task PlayAudioAsync(string text, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         var ttsSvc = _ttsService.GetActiveSvc<ITtsPlugin>();
         if (ttsSvc == null)
         {

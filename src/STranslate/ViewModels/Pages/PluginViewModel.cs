@@ -275,6 +275,7 @@ public partial class PluginViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadPluginsAsync()
     {
+        using var activity = App.BeginActivity();
         IsLoading = true;
         LoadingStatus = _i18n.GetTranslation("PluginMarketLoading");
 
@@ -529,6 +530,7 @@ public partial class PluginViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task DownloadPluginAsync(PluginMarketInfo plugin)
     {
+        using var activity = App.BeginActivity();
         if (plugin.IsDownloading || plugin.ActionStatus == PluginActionStatus.Installed) return;
 
         // 创建新的取消令牌源
