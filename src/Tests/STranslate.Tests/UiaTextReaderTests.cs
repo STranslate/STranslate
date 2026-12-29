@@ -91,4 +91,46 @@ public class UiaTextReaderTests
             () => reader.TryGetSelectedTextAsync(500, cancellation.Token));
         Assert.Equal(0, calls);
     }
+
+    [Fact]
+    public void FindSelectionSourceWalksUpToTextPatternAncestor()
+    {
+        var document = new FakeNode("document", null, HasText: true, HasOwnSelection: false);
+        var container = new FakeNode("container", document, HasText: false, HasOwnSelection: false);
+        var button = new FakeNode("button", container, HasText: false, HasOwnSelection: false);
+
+        var source = UiaTextReader.FindSelectionSource(
+            button, n => n.Parent, n => n.HasText, n => n.HasOwnSelection);
+
+        Assert.Same(document, source);
+    }
+
+    [Fact]
+    public void FindSelectionSourceStopsAtOwnSelectionContainer()
+    {
+        var document = new FakeNode("document", null, HasText: true, HasOwnSelection: false);
+        var list = new FakeNode("list", document, HasText: false, HasOwnSelection: true);
+        var item = new FakeNode("item", list, HasText: false, HasOwnSelection: false);
+
+        var source = UiaTextReader.FindSelectionSource(
+            item, n => n.Parent, n => n.HasText, n => n.HasOwnSelection);
+
+        Assert.Null(source);
+    }
+
+    [Fact]
+    public void FindFirstNonEmptySelectionSkipsEmptyChildTextPatternAndFindsDocumentSelection()
+    {
+        var document = new SelectionNode("document", null, "selected in codex");
+        var container = new SelectionNode("container", document, null);
+        var childText = new SelectionNode("childText", container, "");
+
+        var result = UiaTextReader.FindFirstNonEmptySelection(
+            childText, n => n.Parent, n => n.SelectionText);
+
+        Assert.Equal("selected in codex", result);
+    }
+
+    private sealed record FakeNode(string Name, FakeNode? Parent, bool HasText, bool HasOwnSelection);
+    private sealed record SelectionNode(string Name, SelectionNode? Parent, string? SelectionText);
 }

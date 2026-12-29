@@ -324,11 +324,138 @@ public class MouseSelectionServiceTests
         Assert.Null(await captureTask.WaitAsync(TimeSpan.FromSeconds(2)));
     }
 
+    [Fact]
+    public void GestureDetectorReportsNonIBeamDragAndDoubleClickWithHasIBeamFalse()
+    {
+        var detector = CreateGestureDetector();
+
+        detector.OnLeftButtonDown(new Point(10, 10), timestamp: 100, isIBeam: false);
+        detector.OnMouseMove(new Point(20, 10), isIBeam: false);
+        Assert.True(detector.TryComplete(new Point(20, 10), isIBeam: false, out var dragPoint, out var dragHasIBeam));
+        Assert.Equal(new Point(20, 10), dragPoint);
+        Assert.False(dragHasIBeam);
+
+        detector.OnLeftButtonDown(new Point(10, 10), timestamp: 300, isIBeam: false);
+        Assert.False(detector.TryComplete(new Point(10, 10), isIBeam: false, out _, out _));
+        detector.OnLeftButtonDown(new Point(11, 10), timestamp: 400, isIBeam: false);
+        Assert.True(detector.TryComplete(new Point(11, 10), isIBeam: false, out var dblPoint, out var dblHasIBeam));
+        Assert.Equal(new Point(11, 10), dblPoint);
+        Assert.False(dblHasIBeam);
+    }
+
+    [Fact]
+    public async Task IconModeShowsIconForNonIBeamSelectionWhenUiaFindsTextAndReusesCachedText()
+    {
+        var hook = new FakeMouseHookService();
+        var captureCount = 0;
+        var probeCount = 0;
+        var iconShown = new TaskCompletionSource<Point>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var service = CreateService(
+            hook,
+            new Settings(),
+            _ =>
+            {
+                captureCount++;
+                return Task.FromResult<string?>("fallback");
+            },
+            (point, _) =>
+            {
+                probeCount++;
+                Assert.Equal(new Point(50, 60), point);
+                return Task.FromResult<string?>("electron selected text");
+            });
+        service.IconRequested += (_, point) => iconShown.TrySetResult(point);
+
+        Assert.True(service.ApplyPersistentFeatures(directTranslationEnabled: false, iconEnabled: true));
+        hook.RaiseSelectionCompleted(new Point(50, 60), hasIBeam: false);
+
+        Assert.Equal(new Point(50, 60), await iconShown.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(1, probeCount);
+        Assert.Equal("electron selected text", await service.CaptureIconSelectedTextAsync());
+        Assert.Equal(0, captureCount);
+        Assert.Equal("fallback", await service.CaptureIconSelectedTextAsync());
+        Assert.Equal(1, captureCount);
+    }
+
+    [Fact]
+    public async Task IconModeIgnoresNonIBeamDragWhenUiaFindsNoText()
+    {
+        var hook = new FakeMouseHookService();
+        var probeDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var iconRequestCount = 0;
+        using var service = CreateService(
+            hook,
+            new Settings(),
+            _ => Task.FromResult<string?>(null),
+            (_, _) =>
+            {
+                probeDone.SetResult();
+                return Task.FromResult<string?>(null);
+            });
+        service.IconRequested += (_, _) => iconRequestCount++;
+
+        Assert.True(service.ApplyPersistentFeatures(directTranslationEnabled: false, iconEnabled: true));
+        hook.RaiseSelectionCompleted(new Point(80, 90), hasIBeam: false);
+
+        await probeDone.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await Task.Delay(50);
+        Assert.Equal(0, iconRequestCount);
+    }
+
+    [Fact]
+    public async Task IconModeDropsStaleNonIBeamProbeResultAfterNewMouseDown()
+    {
+        var hook = new FakeMouseHookService();
+        var probeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseProbe = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var iconRequestCount = 0;
+        using var service = CreateService(
+            hook,
+            new Settings(),
+            _ => Task.FromResult<string?>(null),
+            async (_, _) =>
+            {
+                probeStarted.SetResult();
+                await releaseProbe.Task;
+                return "stale";
+            });
+        service.IconRequested += (_, _) => iconRequestCount++;
+
+        Assert.True(service.ApplyPersistentFeatures(directTranslationEnabled: false, iconEnabled: true));
+        hook.RaiseSelectionCompleted(new Point(10, 20), hasIBeam: false);
+        await probeStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        hook.RaiseSelectionStarted(new Point(30, 40));
+        releaseProbe.SetResult();
+        await Task.Delay(50);
+
+        Assert.Equal(0, iconRequestCount);
+    }
+
+    [Fact]
+    public async Task DirectModeIgnoresNonIBeamSelection()
+    {
+        var hook = new FakeMouseHookService();
+        var captureCount = 0;
+        using var service = CreateService(hook, new Settings(), _ =>
+        {
+            captureCount++;
+            return Task.FromResult<string?>("should-not-run");
+        });
+
+        Assert.True(service.ApplyPersistentFeatures(directTranslationEnabled: true, iconEnabled: false));
+        hook.RaiseSelectionCompleted(new Point(20, 30), hasIBeam: false);
+        await Task.Delay(50);
+
+        Assert.Equal(0, captureCount);
+    }
+
     private static MouseSelectionService CreateService(
         IMouseHookService hook,
         Settings settings,
-        Func<int, Task<string?>> getSelectedTextAsync) =>
-        new(hook, settings, NullLogger<MouseSelectionService>.Instance, getSelectedTextAsync);
+        Func<int, Task<string?>> getSelectedTextAsync,
+        Func<Point, int, Task<string?>>? probeSelectedTextAtPointAsync = null) =>
+        new(hook, settings, NullLogger<MouseSelectionService>.Instance, getSelectedTextAsync, probeSelectedTextAtPointAsync);
 
     private static MouseSelectionGestureDetector CreateGestureDetector(uint doubleClickTime = 500) =>
         new(4, 4, 8, 8, doubleClickTime);
@@ -376,8 +503,8 @@ public class MouseSelectionServiceTests
 
         public void RaiseSelectionStarted(Point point) => SelectionStarted?.Invoke(this, point);
 
-        public void RaiseSelectionCompleted(Point point) =>
-            SelectionCompleted?.Invoke(this, new MouseSelectionCompletedEventArgs(point));
+        public void RaiseSelectionCompleted(Point point, bool hasIBeam = true) =>
+            SelectionCompleted?.Invoke(this, new MouseSelectionCompletedEventArgs(point, hasIBeam));
 
         public void Dispose() => Stop();
     }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -26,6 +27,8 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     private HCURSOR _iBeamCursor;
     private uint _hookThreadId;
     private bool _startupSucceeded;
+    private bool _shouldRun;
+    private bool _systemEventsSubscribed;
     private bool _disposed;
 
     /// <summary>
@@ -61,6 +64,8 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         lock (_stateLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            _shouldRun = true;
+            SubscribeSystemEvents();
 
             if (_hookThread is { IsAlive: true })
             {
@@ -96,6 +101,14 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     /// 停止全局鼠标监听。
     /// </summary>
     public void Stop()
+    {
+        lock (_stateLock)
+            _shouldRun = false;
+
+        StopHookCore();
+    }
+
+    private void StopHookCore()
     {
         Thread? hookThread;
         uint hookThreadId;
@@ -213,9 +226,9 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
                 _gestureDetector.OnMouseMove(point, IsIBeamCursor());
         }
         else if (message == PInvoke.WM_LBUTTONUP &&
-                 _gestureDetector.TryComplete(point, IsIBeamCursor(), out var completedPoint))
+                 _gestureDetector.TryComplete(point, IsIBeamCursor(), out var completedPoint, out var hasIBeam))
         {
-            var args = new MouseSelectionCompletedEventArgs(completedPoint);
+            var args = new MouseSelectionCompletedEventArgs(completedPoint, hasIBeam);
             QueueEvent(() => SelectionCompleted?.Invoke(this, args));
         }
 
@@ -253,6 +266,74 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         }
     }
 
+    private void SubscribeSystemEvents()
+    {
+        if (_systemEventsSubscribed)
+            return;
+
+        _systemEventsSubscribed = true;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+    }
+
+    private void UnsubscribeSystemEvents()
+    {
+        if (!_systemEventsSubscribed)
+            return;
+
+        _systemEventsSubscribed = false;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+            ScheduleHookRestart("PowerResume");
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionUnlock)
+            ScheduleHookRestart("SessionUnlock");
+    }
+
+    private void ScheduleHookRestart(string reason)
+    {
+        lock (_stateLock)
+        {
+            if (_disposed || !_shouldRun)
+                return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(1000).ConfigureAwait(false);
+                lock (_stateLock)
+                {
+                    if (_disposed || !_shouldRun)
+                        return;
+                }
+
+                logger.LogInformation("Refreshing global mouse hook after {Reason}.", reason);
+                StopHookCore();
+                lock (_stateLock)
+                {
+                    if (_disposed || !_shouldRun)
+                        return;
+                }
+
+                Start();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to refresh global mouse hook after {Reason}.", reason);
+            }
+        });
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -262,9 +343,11 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
                 return;
 
             _disposed = true;
+            _shouldRun = false;
+            UnsubscribeSystemEvents();
         }
 
-        Stop();
+        StopHookCore();
         try
         {
             _eventDispatchTask.Wait(ThreadTransitionTimeout);
@@ -289,7 +372,8 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
 /// 描述一次全局鼠标文本选中操作。
 /// </summary>
 /// <param name="ScreenPoint">选中操作完成时的物理屏幕坐标。</param>
-public sealed record MouseSelectionCompletedEventArgs(Point ScreenPoint);
+/// <param name="HasIBeam">本次手势期间是否检测到系统标准工字光标。</param>
+public sealed record MouseSelectionCompletedEventArgs(Point ScreenPoint, bool HasIBeam = true);
 
 internal sealed class MouseSelectionGestureDetector(
     int horizontalThreshold,
@@ -306,6 +390,7 @@ internal sealed class MouseSelectionGestureDetector(
     private bool _isDragging;
     private bool _hasSeenIBeam;
     private bool _hasPendingClick;
+    private bool _pendingClickHadIBeam;
     private bool _isPotentialSecondClick;
 
     internal bool IsTracking => _isLeftButtonDown;
@@ -335,23 +420,32 @@ internal sealed class MouseSelectionGestureDetector(
 
     internal bool TryComplete(Point point, bool isIBeam, out Point completedPoint)
     {
+        if (!TryComplete(point, isIBeam, out completedPoint, out var hasIBeam))
+            return false;
+
+        return hasIBeam;
+    }
+
+    internal bool TryComplete(Point point, bool isIBeam, out Point completedPoint, out bool hasIBeam)
+    {
         completedPoint = point;
+        hasIBeam = false;
         if (!_isLeftButtonDown)
             return false;
 
         _hasSeenIBeam |= isIBeam;
         if (_isDragging)
         {
-            var isTextDrag = _hasSeenIBeam;
+            hasIBeam = _hasSeenIBeam;
             Reset();
-            return isTextDrag;
+            return true;
         }
 
         if (_isPotentialSecondClick)
         {
-            var isTextDoubleClick = _hasSeenIBeam;
+            hasIBeam = _pendingClickHadIBeam && _hasSeenIBeam;
             Reset();
-            return isTextDoubleClick;
+            return true;
         }
 
         StorePendingClick();
@@ -363,12 +457,9 @@ internal sealed class MouseSelectionGestureDetector(
         _isLeftButtonDown = false;
         _isDragging = false;
         _isPotentialSecondClick = false;
-        _hasPendingClick = _hasSeenIBeam;
+        _hasPendingClick = true;
+        _pendingClickHadIBeam = _hasSeenIBeam;
         _hasSeenIBeam = false;
-
-        if (!_hasPendingClick)
-            return;
-
         _firstClickPoint = _startPoint;
         _firstClickTime = _startTime;
     }
@@ -388,6 +479,7 @@ internal sealed class MouseSelectionGestureDetector(
         _isDragging = false;
         _hasSeenIBeam = false;
         _hasPendingClick = false;
+        _pendingClickHadIBeam = false;
         _isPotentialSecondClick = false;
     }
 }
