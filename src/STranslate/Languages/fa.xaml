@@ -791,6 +791,7 @@ localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">ارتقای افزونه ناموفق بود</sys:String>
     <sys:String x:Key="RestartNow">راه‌اندازی مجدد اکنون</sys:String>
     <sys:String x:Key="RestartLater">راه‌اندازی مجدد بعداً</sys:String>
+    <sys:String x:Key="PluginRestartFailed">راه‌اندازی مجدد خودکار ناموفق بود. برای اعمال تغییرات افزونه، STranslate را به‌صورت دستی دوباره راه‌اندازی کنید.</sys:String>
     <sys:String x:Key="PendingRestart">در انتظار راه‌اندازی مجدد</sys:String>
     <sys:String x:Key="BatchOperation">عملیات گروهی</sys:String>
     <sys:String x:Key="DeleteSelected">حذف موارد انتخابی</sys:String>

@@ -779,6 +779,7 @@
     <sys:String x:Key="PluginUpgradeFailed">Не вдалося оновити плагін</sys:String>
     <sys:String x:Key="RestartNow">Перезапустити зараз</sys:String>
     <sys:String x:Key="RestartLater">Перезапустити пізніше</sys:String>
+    <sys:String x:Key="PluginRestartFailed">Не вдалося автоматично перезапустити STranslate. Перезапустіть програму вручну, щоб застосувати зміни плагінів.</sys:String>
     <sys:String x:Key="PendingRestart">Потрібен перезапуск</sys:String>
     <sys:String x:Key="BatchOperation">Масові операції</sys:String>
     <sys:String x:Key="DeleteSelected">Видалити вибрані</sys:String>

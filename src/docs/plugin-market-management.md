@@ -36,12 +36,17 @@
    - 新安装成功：立即生效并刷新状态。
    - 返回 `RequiredUpgrade`：弹窗确认升级，调用 `_pluginService.UpgradePlugin()`。
 5. 升级成功后进入重启策略：
-   - 立即重启：`UACHelper.Run(_settings.StartMode)` + `App.Current.Shutdown()`。
-   - 稍后重启：标记 `plugin.IsPendingRestart = true`。
+   - 立即重启时调用 `RestartAfterPluginChange()`。
+   - 选择稍后重启或 Host 启动失败时，市场条目保留待重启状态。
 
 ### 从入口到结果：本地导入与卸载
 - 本地导入：文件选择或拖拽 `.spkg` 后走与市场同一安装流程。
 - 卸载：`DeletePluginAsync()` 先确认，再调用 `_pluginService.UninstallPlugin()`，并提示重启使目录标记删除生效。
+
+### 插件变更后的重启
+市场升级、本地升级和卸载确认重启后，`RestartAfterPluginChange()` 调用 `UACHelper.Restart(_settings.StartMode)`。Host 启动成功后，应用通过 `App.RequestShutdown(AppShutdownReason.PluginChange)` 退出。若 Host 进程无法启动，应用保留当前窗口，记录错误并提示用户手动重启。
+
+Host 根据 `--wait-pid` 等待旧进程退出，再按原启动模式拉起新实例。这样可避免新实例被单实例互斥量拦截，也可避免跳过 UAC 的计划任务因 `IgnoreNew` 忽略重启请求。
 
 ## 关键数据结构/配置
 - `PluginMarketInfo`

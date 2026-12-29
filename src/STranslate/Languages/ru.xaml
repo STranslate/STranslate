@@ -779,6 +779,7 @@
     <sys:String x:Key="PluginUpgradeFailed">Не удалось обновить плагин</sys:String>
     <sys:String x:Key="RestartNow">Перезапустить сейчас</sys:String>
     <sys:String x:Key="RestartLater">Перезапустить позже</sys:String>
+    <sys:String x:Key="PluginRestartFailed">Автоматический перезапуск не удался. Перезапустите STranslate вручную, чтобы применить изменения плагинов.</sys:String>
     <sys:String x:Key="PendingRestart">Требуется перезапуск</sys:String>
     <sys:String x:Key="BatchOperation">Массовые операции</sys:String>
     <sys:String x:Key="DeleteSelected">Удалить выбранные</sys:String>

@@ -12,42 +12,27 @@ namespace STranslate.Helpers;
 internal class UACHelper
 {
     /// <summary>
-    /// 使用 Host 进程按指定模式拉起程序，可选等待旧进程退出后再启动。
+    /// 启动 Host，由它等待当前进程退出后按指定模式重新启动应用。
     /// </summary>
-    /// <param name="mode">启动模式。</param>
-    /// <param name="delay">启动延时（秒）。</param>
-    /// <param name="waitPid">等待退出的旧进程 PID。</param>
-    /// <param name="waitTimeoutSec">等待旧进程退出超时时间（秒）。</param>
-    public static void Run(StartMode mode, int delay = 0, int? waitPid = null, int waitTimeoutSec = 6)
+    public static (bool Success, int? ExitCode, string ErrorMessage) Restart(StartMode mode)
+        => Utilities.ExecuteProgram(DataLocation.HostExePath, BuildRestartArguments(mode));
+
+    internal static string[] BuildRestartArguments(StartMode mode)
     {
-        var modeStr = mode switch
+        var (hostMode, target) = mode switch
         {
-            StartMode.Normal => "direct",
-            StartMode.Admin => "elevated",
-            StartMode.SkipUACAdmin => "task",
-            _ => throw new InvalidOperationException("Unsupported start mode for admin")
-        };
-        var target = mode switch
-        {
-            StartMode.Normal => DataLocation.AppExePath,
-            StartMode.Admin => DataLocation.AppExePath,
-            StartMode.SkipUACAdmin => Constant.TaskName,
-            _ => throw new InvalidOperationException("Unsupported start mode for admin")
+            StartMode.Normal => ("direct", DataLocation.AppExePath),
+            StartMode.Admin => ("elevated", DataLocation.AppExePath),
+            StartMode.SkipUACAdmin => ("task", Constant.TaskName),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
         };
 
-        string[] args = ["start", "-m", modeStr, "-t", target];
-        if (delay > 0)
-        {
-            args = [.. args, "-d", delay.ToString()];
-        }
-
-        if (waitPid is > 0)
-        {
-            var normalizedTimeoutSec = waitTimeoutSec > 0 ? waitTimeoutSec : 1;
-            args = [.. args, "--wait-pid", waitPid.Value.ToString(), "--wait-timeout", normalizedTimeoutSec.ToString()];
-        }
-
-        Utilities.ExecuteProgram(DataLocation.HostExePath, args);
+        // 旧实例尚未退出时，计划任务的 IgnoreNew 策略或单实例互斥量会拦下这次启动。
+        return
+        [
+            "start", "-m", hostMode, "-t", target,
+            "--wait-pid", Environment.ProcessId.ToString(), "--wait-timeout", "6"
+        ];
     }
 
     public static void Create()

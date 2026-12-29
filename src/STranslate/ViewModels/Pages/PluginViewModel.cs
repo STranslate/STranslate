@@ -681,16 +681,25 @@ public partial class PluginViewModel : ObservableObject
             DefaultButton = ContentDialogButton.Primary,
         }.ShowAsync();
 
+        // 升级已暂存，选择稍后重启或 Host 启动失败时都应显示待重启状态。
+        plugin.IsPendingRestart = true;
         if (restartResult == ContentDialogResult.Primary)
         {
-            UACHelper.Run(_settings.StartMode);
-            App.RequestShutdown(AppShutdownReason.PluginChange);
+            RestartAfterPluginChange();
         }
-        else
+    }
+
+    private void RestartAfterPluginChange()
+    {
+        var result = UACHelper.Restart(_settings.StartMode);
+        if (!result.Success)
         {
-            // 用户选择稍后重启，标记为待重启状态
-            plugin.IsPendingRestart = true;
+            Serilog.Log.Error("插件变更后无法启动重启程序，{ErrorMessage}", result.ErrorMessage);
+            _snackbar.ShowError(_i18n.GetTranslation("PluginRestartFailed"));
+            return;
         }
+
+        App.RequestShutdown(AppShutdownReason.PluginChange);
     }
 
     #endregion
@@ -830,8 +839,7 @@ public partial class PluginViewModel : ObservableObject
 
             if (restartResult == ContentDialogResult.Primary)
             {
-                UACHelper.Run(_settings.StartMode);
-                App.RequestShutdown(AppShutdownReason.PluginChange);
+                RestartAfterPluginChange();
             }
         }
     }
@@ -881,8 +889,7 @@ public partial class PluginViewModel : ObservableObject
             Content = _i18n.GetTranslation("PluginDeleteForRestart"),
         }.ShowAsync() == ContentDialogResult.Primary)
         {
-            UACHelper.Run(_settings.StartMode);
-            App.RequestShutdown(AppShutdownReason.PluginChange);
+            RestartAfterPluginChange();
         }
     }
 

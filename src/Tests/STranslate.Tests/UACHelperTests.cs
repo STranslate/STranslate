@@ -1,3 +1,4 @@
+using STranslate.Core;
 using STranslate.Helpers;
 using System.Xml.Linq;
 
@@ -6,6 +7,23 @@ namespace STranslate.Tests;
 public class UACHelperTests
 {
     private const string AppPath = @"C:\翻译 & Tools\STranslate.exe";
+
+    [Theory]
+    [InlineData(StartMode.Normal, "direct")]
+    [InlineData(StartMode.Admin, "elevated")]
+    [InlineData(StartMode.SkipUACAdmin, "task")]
+    public void RestartWaitsForCurrentProcessBeforeLaunchingSelectedTarget(StartMode mode, string hostMode)
+    {
+        var target = mode == StartMode.SkipUACAdmin ? Constant.TaskName : DataLocation.AppExePath;
+
+        var args = UACHelper.BuildRestartArguments(mode);
+
+        Assert.Equal(new[]
+        {
+            "start", "-m", hostMode, "-t", target,
+            "--wait-pid", Environment.ProcessId.ToString(), "--wait-timeout", "6"
+        }, args);
+    }
 
     [Theory]
     [InlineData(null, true)]

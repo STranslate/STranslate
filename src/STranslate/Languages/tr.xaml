@@ -781,6 +781,7 @@
     <sys:String x:Key="PluginUpgradeFailed">Eklenti yükseltmesi başarısız</sys:String>
     <sys:String x:Key="RestartNow">Şimdi Yeniden Başlat</sys:String>
     <sys:String x:Key="RestartLater">Daha Sonra Yeniden Başlat</sys:String>
+    <sys:String x:Key="PluginRestartFailed">Otomatik yeniden başlatma başarısız oldu. Eklenti değişikliklerini uygulamak için STranslate uygulamasını elle yeniden başlatın.</sys:String>
     <sys:String x:Key="PendingRestart">Yeniden Başlatma Bekleniyor</sys:String>
     <sys:String x:Key="BatchOperation">Toplu İşlem</sys:String>
     <sys:String x:Key="DeleteSelected">Seçilenleri Sil</sys:String>
