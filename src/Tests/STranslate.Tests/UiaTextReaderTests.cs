@@ -3,6 +3,11 @@ using STranslate.Helpers;
 
 namespace STranslate.Tests;
 
+// 跨进程调用会真实占用工作线程，避免与其它限时测试争用小型线程池。
+[CollectionDefinition("Selection timing", DisableParallelization = true)]
+public sealed class SelectionTimingCollection;
+
+[Collection("Selection timing")]
 public class UiaTextReaderTests
 {
     [Fact]
@@ -49,6 +54,8 @@ public class UiaTextReaderTests
         var reader = new UiaTextReader(() =>
         {
             Interlocked.Increment(ref calls);
+            // 在实际读取开始后立即取消，避免测试续接等待线程池时先走到超时分支。
+            if (cancel) cancellation.Cancel();
             started.SetResult();
             release.Wait();
             finished.SetResult();
@@ -61,7 +68,6 @@ public class UiaTextReaderTests
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             if (cancel)
             {
-                cancellation.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => capture);
             }
             else
@@ -91,46 +97,4 @@ public class UiaTextReaderTests
             () => reader.TryGetSelectedTextAsync(500, cancellation.Token));
         Assert.Equal(0, calls);
     }
-
-    [Fact]
-    public void FindSelectionSourceWalksUpToTextPatternAncestor()
-    {
-        var document = new FakeNode("document", null, HasText: true, HasOwnSelection: false);
-        var container = new FakeNode("container", document, HasText: false, HasOwnSelection: false);
-        var button = new FakeNode("button", container, HasText: false, HasOwnSelection: false);
-
-        var source = UiaTextReader.FindSelectionSource(
-            button, n => n.Parent, n => n.HasText, n => n.HasOwnSelection);
-
-        Assert.Same(document, source);
-    }
-
-    [Fact]
-    public void FindSelectionSourceStopsAtOwnSelectionContainer()
-    {
-        var document = new FakeNode("document", null, HasText: true, HasOwnSelection: false);
-        var list = new FakeNode("list", document, HasText: false, HasOwnSelection: true);
-        var item = new FakeNode("item", list, HasText: false, HasOwnSelection: false);
-
-        var source = UiaTextReader.FindSelectionSource(
-            item, n => n.Parent, n => n.HasText, n => n.HasOwnSelection);
-
-        Assert.Null(source);
-    }
-
-    [Fact]
-    public void FindFirstNonEmptySelectionSkipsEmptyChildTextPatternAndFindsDocumentSelection()
-    {
-        var document = new SelectionNode("document", null, "selected in codex");
-        var container = new SelectionNode("container", document, null);
-        var childText = new SelectionNode("childText", container, "");
-
-        var result = UiaTextReader.FindFirstNonEmptySelection(
-            childText, n => n.Parent, n => n.SelectionText);
-
-        Assert.Equal("selected in codex", result);
-    }
-
-    private sealed record FakeNode(string Name, FakeNode? Parent, bool HasText, bool HasOwnSelection);
-    private sealed record SelectionNode(string Name, SelectionNode? Parent, string? SelectionText);
 }

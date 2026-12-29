@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -27,14 +26,19 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     private HCURSOR _iBeamCursor;
     private uint _hookThreadId;
     private bool _startupSucceeded;
-    private bool _shouldRun;
-    private bool _systemEventsSubscribed;
+    private MouseOrigin _origin;
+    private bool _hasPreviewGesture;
+    private long _pressedAt;
+    private volatile nint _iconWindow;
     private bool _disposed;
+
+    public nint IconWindow { get => _iconWindow; set => _iconWindow = value; }
 
     /// <summary>
     /// 鼠标左键开始操作时触发，用于清理上一次未完成的交互。
     /// </summary>
     public event EventHandler<Point>? SelectionStarted;
+    public event EventHandler? PreviewCanceled;
 
     /// <summary>
     /// 检测到可能的文本选中操作时触发。
@@ -64,8 +68,6 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         lock (_stateLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _shouldRun = true;
-            SubscribeSystemEvents();
 
             if (_hookThread is { IsAlive: true })
             {
@@ -101,14 +103,6 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     /// 停止全局鼠标监听。
     /// </summary>
     public void Stop()
-    {
-        lock (_stateLock)
-            _shouldRun = false;
-
-        StopHookCore();
-    }
-
-    private void StopHookCore()
     {
         Thread? hookThread;
         uint hookThreadId;
@@ -217,8 +211,29 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
 
         if (message == PInvoke.WM_LBUTTONDOWN)
         {
+            _pressedAt = Stopwatch.GetTimestamp();
+            _origin = MouseOrigin.Capture(point);
+            if (_origin.Window != 0 && _origin.Window == IconWindow)
+            {
+                _gestureDetector.Reset();
+                return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
+            }
+            _hasPreviewGesture = false;
             _gestureDetector.OnLeftButtonDown(point, data.time, IsIBeamCursor());
             QueueEvent(() => SelectionStarted?.Invoke(this, point));
+        }
+        else if (message == PInvoke.WM_MOUSEWHEEL || message == PInvoke.WM_MOUSEHWHEEL || message == PInvoke.WM_RBUTTONDOWN)
+        {
+            // 只对一次有效手势的首次滚动/右键清理预览，避免滚动时逐帧安排 UI 工作。
+            if (!_gestureDetector.IsTracking)
+            {
+                _gestureDetector.Reset();
+                if (_hasPreviewGesture)
+                {
+                    _hasPreviewGesture = false;
+                    QueueEvent(() => PreviewCanceled?.Invoke(this, EventArgs.Empty));
+                }
+            }
         }
         else if (message == PInvoke.WM_MOUSEMOVE)
         {
@@ -228,8 +243,18 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         else if (message == PInvoke.WM_LBUTTONUP &&
                  _gestureDetector.TryComplete(point, IsIBeamCursor(), out var completedPoint, out var hasIBeam))
         {
-            var args = new MouseSelectionCompletedEventArgs(completedPoint, hasIBeam);
-            QueueEvent(() => SelectionCompleted?.Invoke(this, args));
+            _hasPreviewGesture = true;
+            var origin = _origin;
+            var pressedAt = _pressedAt;
+            // 非标准光标双击以触发选词的第二次按下为准，松手的轻微抖动可能已经落在字形外。
+            var anchor = _gestureDetector.CompletedDoubleClick && !hasIBeam ? origin.Down : completedPoint;
+            var down = _gestureDetector.CompletedDoubleClick ? anchor : origin.Down;
+            var released = Environment.TickCount64;
+            QueueEvent(() => SelectionCompleted?.Invoke(this, new(anchor, hasIBeam)
+            {
+                DownPoint = down, Window = origin.Window, ReleasedAt = released, PressedAt = pressedAt,
+                Blocked = !origin.StillValid(completedPoint, hasIBeam)
+            }));
         }
 
         return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
@@ -266,74 +291,6 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         }
     }
 
-    private void SubscribeSystemEvents()
-    {
-        if (_systemEventsSubscribed)
-            return;
-
-        _systemEventsSubscribed = true;
-        SystemEvents.PowerModeChanged += OnPowerModeChanged;
-        SystemEvents.SessionSwitch += OnSessionSwitch;
-    }
-
-    private void UnsubscribeSystemEvents()
-    {
-        if (!_systemEventsSubscribed)
-            return;
-
-        _systemEventsSubscribed = false;
-        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        SystemEvents.SessionSwitch -= OnSessionSwitch;
-    }
-
-    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
-    {
-        if (e.Mode == PowerModes.Resume)
-            ScheduleHookRestart("PowerResume");
-    }
-
-    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
-    {
-        if (e.Reason == SessionSwitchReason.SessionUnlock)
-            ScheduleHookRestart("SessionUnlock");
-    }
-
-    private void ScheduleHookRestart(string reason)
-    {
-        lock (_stateLock)
-        {
-            if (_disposed || !_shouldRun)
-                return;
-        }
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(1000).ConfigureAwait(false);
-                lock (_stateLock)
-                {
-                    if (_disposed || !_shouldRun)
-                        return;
-                }
-
-                logger.LogInformation("Refreshing global mouse hook after {Reason}.", reason);
-                StopHookCore();
-                lock (_stateLock)
-                {
-                    if (_disposed || !_shouldRun)
-                        return;
-                }
-
-                Start();
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Failed to refresh global mouse hook after {Reason}.", reason);
-            }
-        });
-    }
-
     /// <inheritdoc />
     public void Dispose()
     {
@@ -343,11 +300,9 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
                 return;
 
             _disposed = true;
-            _shouldRun = false;
-            UnsubscribeSystemEvents();
         }
 
-        StopHookCore();
+        Stop();
         try
         {
             _eventDispatchTask.Wait(ThreadTransitionTimeout);
@@ -373,7 +328,42 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
 /// </summary>
 /// <param name="ScreenPoint">选中操作完成时的物理屏幕坐标。</param>
 /// <param name="HasIBeam">本次手势期间是否检测到系统标准工字光标。</param>
-public sealed record MouseSelectionCompletedEventArgs(Point ScreenPoint, bool HasIBeam = true);
+public sealed record MouseSelectionCompletedEventArgs(Point ScreenPoint)
+{
+    public MouseSelectionCompletedEventArgs(Point ScreenPoint, bool HasIBeam) : this(ScreenPoint)
+        => this.HasIBeam = HasIBeam;
+
+    public bool HasIBeam { get; init; } = true;
+    internal Point DownPoint { get; init; } = ScreenPoint;
+    internal nint Window { get; init; }
+    internal bool Blocked { get; init; }
+    internal long ReleasedAt { get; init; } = Environment.TickCount64;
+    internal long PressedAt { get; init; } = Stopwatch.GetTimestamp();
+}
+
+/// <summary>按下时只记录原生窗口几何信息；不在 Hook 中调用 UIA 或等待其他进程响应。</summary>
+internal readonly record struct MouseOrigin(Point Down, nint Window, RECT Bounds, bool Client)
+{
+    internal static MouseOrigin Capture(Point point)
+    {
+        var hwnd = PInvoke.GetAncestor(PInvoke.WindowFromPoint(point), GET_ANCESTOR_FLAGS.GA_ROOT);
+        if (hwnd == HWND.Null || !PInvoke.GetWindowRect(hwnd, out var bounds)) return default;
+        var local = point;
+        var client = PInvoke.ScreenToClient(hwnd, ref local) && PInvoke.GetClientRect(hwnd, out var area) &&
+                     local.X >= area.left && local.X < area.right && local.Y >= area.top && local.Y < area.bottom;
+        return new(point, (nint)hwnd, bounds, client);
+    }
+
+    internal bool StillValid(Point up, bool hasIBeam)
+    {
+        if (!Client || Window == 0 || Window != Helpers.Win32Helper.GetForegroundWindow() ||
+            Window == (nint)PInvoke.GetShellWindow() || Window == (nint)PInvoke.GetDesktopWindow()) return false;
+        // 反向拖选允许在标题栏或窗口边缘松开。起点仍须在客户区内。
+        if (hasIBeam) return true;
+        var end = Capture(up);
+        return end.Client && end.Window == Window && end.Bounds.Equals(Bounds);
+    }
+}
 
 internal sealed class MouseSelectionGestureDetector(
     int horizontalThreshold,
@@ -394,6 +384,7 @@ internal sealed class MouseSelectionGestureDetector(
     private bool _isPotentialSecondClick;
 
     internal bool IsTracking => _isLeftButtonDown;
+    internal bool CompletedDoubleClick { get; private set; }
 
     internal void OnLeftButtonDown(Point point, uint timestamp, bool isIBeam)
     {
@@ -418,32 +409,36 @@ internal sealed class MouseSelectionGestureDetector(
         }
     }
 
-    internal bool TryComplete(Point point, bool isIBeam, out Point completedPoint)
-    {
-        if (!TryComplete(point, isIBeam, out completedPoint, out var hasIBeam))
-            return false;
-
-        return hasIBeam;
-    }
+    internal bool TryComplete(Point point, bool isIBeam, out Point completedPoint) =>
+        TryComplete(point, isIBeam, out completedPoint, out var hasIBeam) && hasIBeam;
 
     internal bool TryComplete(Point point, bool isIBeam, out Point completedPoint, out bool hasIBeam)
     {
         completedPoint = point;
+        CompletedDoubleClick = false;
         hasIBeam = false;
         if (!_isLeftButtonDown)
             return false;
 
-        _hasSeenIBeam |= isIBeam;
+        // 极短的拖动可能没有独立的移动消息，以抬起点补齐最后一次采样。
+        OnMouseMove(point, isIBeam);
         if (_isDragging)
         {
+            if (point == _startPoint)
+            {
+                Reset();
+                return false;
+            }
             hasIBeam = _hasSeenIBeam;
             Reset();
             return true;
         }
 
-        if (_isPotentialSecondClick)
+        // 混合光标的两次单击不能消耗第二击。它可能是紧接着双击选词的第一击。
+        if (_isPotentialSecondClick && _pendingClickHadIBeam == _hasSeenIBeam)
         {
-            hasIBeam = _pendingClickHadIBeam && _hasSeenIBeam;
+            CompletedDoubleClick = true;
+            hasIBeam = _hasSeenIBeam;
             Reset();
             return true;
         }
@@ -489,6 +484,11 @@ internal sealed class MouseSelectionGestureDetector(
 /// </summary>
 public interface IMouseHookService : IDisposable
 {
+    nint IconWindow { get => 0; set { } }
+
+    /// <summary>滚动或右击仅撤销划词预览，不影响已确认的取词。</summary>
+    event EventHandler? PreviewCanceled { add { } remove { } }
+
     /// <summary>
     /// 鼠标左键开始操作时触发。
     /// </summary>

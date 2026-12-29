@@ -1,13 +1,10 @@
 using STranslate.Helpers;
 using System.Drawing;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.UI.WindowsAndMessaging;
 
 using DrawingPoint = System.Drawing.Point;
 
@@ -19,10 +16,17 @@ namespace STranslate.Views;
 public partial class MouseSelectionIconWindow : Window
 {
     private const int IconOffset = 10;
+    private static readonly TimeSpan SourceCheckInterval = TimeSpan.FromMilliseconds(100);
     private const double InitialIconScale = 0.86;
     private static readonly Duration ShowAnimationDuration = TimeSpan.FromMilliseconds(140);
     private readonly DispatcherTimer _hideTimer;
     private int _showRequestId;
+    private bool _clickReady;
+    private readonly DispatcherTimer _sourceTimer;
+    internal long SelectionId { get; private set; }
+    internal event EventHandler<long>? Dismissed;
+    internal Func<long, bool>? IsSelectionCurrent { get; set; }
+    private bool IsStale => SelectionId != 0 && IsSelectionCurrent?.Invoke(SelectionId) == false;
 
     /// <summary>
     /// 用户点击翻译图标时触发。
@@ -35,12 +39,20 @@ public partial class MouseSelectionIconWindow : Window
     public MouseSelectionIconWindow()
     {
         InitializeComponent();
+        TranslateBtn.Focusable = false;
 
         _hideTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(3)
         };
         _hideTimer.Tick += (_, _) => HideWindow();
+
+        _sourceTimer = new DispatcherTimer { Interval = SourceCheckInterval };
+        _sourceTimer.Tick += (_, _) =>
+        {
+            if (IsStale)
+                HideWindow();
+        };
 
         MouseEnter += (_, _) => _hideTimer.Stop();
         MouseLeave += (_, _) => RestartHideTimer();
@@ -49,22 +61,29 @@ public partial class MouseSelectionIconWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var hwnd = new HWND(new WindowInteropHelper(this).Handle);
-        var extendedStyle = (WINDOW_EX_STYLE)(uint)PInvoke.GetWindowLongPtr(
-            hwnd,
-            WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-        PInvoke.SetWindowLongPtr(
-            hwnd,
-            WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE,
-            (nint)(extendedStyle | WINDOW_EX_STYLE.WS_EX_NOACTIVATE));
+        Win32Helper.DisableWindowActivation(this);
+        Win32Helper.AddWndProcHook(this, KeepSourceActive);
+    }
+
+    // 同进程窗口仍可能在鼠标按下前请求激活。保留点击消息，让按钮正常完成来源校验。
+    private static nint KeepSourceActive(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3;
+        if (message != WM_MOUSEACTIVATE) return 0;
+        handled = true;
+        return MA_NOACTIVATE;
     }
 
     /// <summary>
     /// 仅显示图标，不传递文本
     /// </summary>
     /// <param name="point">鼠标的物理屏幕坐标</param>
-    public void ShowAt(System.Windows.Point point)
+    public void ShowAt(System.Windows.Point point) => ShowAt(point, 0);
+
+    internal void ShowAt(System.Windows.Point point, long selectionId)
     {
+        _clickReady = false;
+        SelectionId = selectionId;
         var physicalPoint = new DrawingPoint((int)Math.Round(point.X), (int)Math.Round(point.Y));
         var monitor = MonitorInfo.GetDisplayMonitors()
             .FirstOrDefault(item => item.Bounds.Contains(point)) ?? MonitorInfo.GetCursorDisplayMonitor();
@@ -97,10 +116,22 @@ public partial class MouseSelectionIconWindow : Window
         Top = top / dpi.DpiScaleY;
         Win32Helper.SetWindowPhysicalBounds(this, left, top, physicalWidth, physicalHeight, showWindow: false);
         Show();
+        if (selectionId != 0 && IsSelectionCurrent != null) _sourceTimer.Start();
+        else _sourceTimer.Stop();
         RestartHideTimer();
         // Render 优先级本身不保证画面已经提交；Loaded 可确保透明初始帧先完成布局和渲染。
         _ = Dispatcher.InvokeAsync(
-            () => RevealAndAnimate(showRequestId),
+            () =>
+            {
+                if (showRequestId != _showRequestId || !IsVisible)
+                    return;
+                if (IsStale)
+                {
+                    HideWindow();
+                    return;
+                }
+                RevealAndAnimate(showRequestId);
+            },
             DispatcherPriority.Loaded);
     }
 
@@ -138,12 +169,17 @@ public partial class MouseSelectionIconWindow : Window
     /// <summary>
     /// 隐藏当前悬浮图标。
     /// </summary>
-    public void HideWindow()
+    public void HideWindow() => HideWindow(dismiss: true);
+
+    private void HideWindow(bool dismiss)
     {
+        _clickReady = false;
         _showRequestId++;
+        _sourceTimer.Stop();
         _hideTimer.Stop();
         if (!IsVisible)
             return;
+        if (dismiss) Dismissed?.Invoke(this, SelectionId);
 
         Win32Helper.SetWindowCloaked(this, cloaked: true);
         StopShowAnimation();
@@ -160,7 +196,7 @@ public partial class MouseSelectionIconWindow : Window
         if (!IsVisible)
             return false;
 
-        var hwnd = new HWND(new WindowInteropHelper(this).Handle);
+        var hwnd = Win32Helper.GetWindowHandle(this);
         return PInvoke.GetWindowRect(hwnd, out var bounds) &&
                point.X >= bounds.left &&
                point.X < bounds.right &&
@@ -170,7 +206,15 @@ public partial class MouseSelectionIconWindow : Window
 
     private void TranslateBtn_Click(object sender, RoutedEventArgs e)
     {
-        HideWindow();
+        // 只消费已完成显示的本次请求，隐藏、过期和重复派发的点击都不能取词。
+        if (!IsVisible || !_clickReady) return;
+        _clickReady = false;
+        if (!(IsSelectionCurrent?.Invoke(SelectionId) ?? SelectionId == 0))
+        {
+            HideWindow();
+            return;
+        }
+        HideWindow(dismiss: false);
         TranslateRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -189,6 +233,7 @@ public partial class MouseSelectionIconWindow : Window
         Win32Helper.FlushDesktopComposition();
         StartShowAnimation();
         Win32Helper.SetWindowCloaked(this, cloaked: false);
+        _clickReady = true;
     }
 
     private void PrepareContentForShow()

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using STranslate.Core;
 using STranslate.Helpers;
+using System.Diagnostics;
 using System.Drawing;
 
 namespace STranslate.Services;
@@ -8,23 +9,35 @@ namespace STranslate.Services;
 /// <summary>
 /// 协调常驻鼠标划词和增量翻译对全局鼠标 Hook 的共享使用。
 /// </summary>
-public sealed class MouseSelectionService : IDisposable
+public sealed partial class MouseSelectionService : IDisposable
 {
-    private const int UiaProbeTimeoutMs = 800;
-    private static readonly UiaTextReader _uiaProbeReader = new(maxWaitMs: UiaProbeTimeoutMs);
     private readonly IMouseHookService _mouseHookService;
     private readonly Settings _settings;
     private readonly ILogger<MouseSelectionService> _logger;
-    private readonly Func<int, Task<string?>> _getSelectedTextAsync;
-    private readonly Func<Point, int, Task<string?>> _probeSelectedTextAtPointAsync;
+    private readonly Func<int, CancellationToken, Task<string?>> _getSelectedTextAsync;
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _captureLock = new(1, 1);
     private bool _directTranslationEnabled;
     private bool _iconEnabled;
     private bool _incrementalEnabled;
     private bool _disposed;
-    private int _probeVersion;
-    private string? _pendingIconText;
+    private long _modeChangedAt;
+    private readonly MouseSelectionIcon _icon;
+    private CancellationTokenSource? _captureSession;
+    private int _captureCount;
+    private TaskCompletionSource? _capturesIdle;
+
+    internal Task WhenIdle
+    {
+        get
+        {
+            lock (_stateLock)
+                return _capturesIdle == null ? _icon.WhenIdle : Task.WhenAll(_icon.WhenIdle, _capturesIdle.Task);
+        }
+    }
+    internal long CurrentIconId { get { lock (_stateLock) return _icon.VisibleId; } }
+    internal nint IconWindow { set => _mouseHookService.IconWindow = value; }
+    internal event EventHandler<MouseSelectionIconRequest>? IconReady;
 
     /// <summary>
     /// 初始化鼠标划词协调服务。
@@ -40,8 +53,8 @@ public sealed class MouseSelectionService : IDisposable
             mouseHookService,
             settings,
             logger,
-            timeout => ClipboardHelper.GetSelectedTextAsync(timeout, settings.PreferUiaForSelectedText),
-            (point, timeout) => _uiaProbeReader.TryGetSelectedTextAtPointAsync(point.X, point.Y, timeout))
+            (timeout, cancellation) => ClipboardHelper.GetSelectedTextAsync(timeout, settings.PreferUiaForSelectedText, cancellation),
+            MouseSelectionProbe.InspectAsync)
     {
     }
 
@@ -50,13 +63,25 @@ public sealed class MouseSelectionService : IDisposable
         Settings settings,
         ILogger<MouseSelectionService> logger,
         Func<int, Task<string?>> getSelectedTextAsync,
-        Func<Point, int, Task<string?>>? probeSelectedTextAtPointAsync = null)
+        Func<SelectionGesture, SelectionProof?, CancellationToken, Task<SelectionMatch?>>? inspect = null)
+        : this(mouseHookService, settings, logger, (timeout, _) => getSelectedTextAsync(timeout), inspect)
+    {
+    }
+
+    internal MouseSelectionService(
+        IMouseHookService mouseHookService,
+        Settings settings,
+        ILogger<MouseSelectionService> logger,
+        Func<int, CancellationToken, Task<string?>> getSelectedTextAsync,
+        Func<SelectionGesture, SelectionProof?, CancellationToken, Task<SelectionMatch?>>? inspect)
     {
         _mouseHookService = mouseHookService;
         _settings = settings;
         _logger = logger;
         _getSelectedTextAsync = getSelectedTextAsync;
-        _probeSelectedTextAtPointAsync = probeSelectedTextAtPointAsync ?? ((_, _) => Task.FromResult<string?>(null));
+        _icon = new(this, inspect ?? MouseSelectionProbe.InspectAsync);
+        _settings.PropertyChanged += OnSettingsChanged;
+        _mouseHookService.PreviewCanceled += OnPreviewCanceled;
         _mouseHookService.SelectionStarted += OnSelectionStarted;
         _mouseHookService.SelectionCompleted += OnSelectionCompleted;
     }
@@ -109,10 +134,9 @@ public sealed class MouseSelectionService : IDisposable
             if (shouldRun && !_mouseHookService.IsRunning && !_mouseHookService.Start())
                 return false;
 
+            ResetSelection();
             _directTranslationEnabled = directTranslationEnabled;
             _iconEnabled = iconEnabled;
-            _probeVersion++;
-            _pendingIconText = null;
             if (!shouldRun)
                 StopHookWhenIdle();
         }
@@ -137,9 +161,8 @@ public sealed class MouseSelectionService : IDisposable
             if (!_mouseHookService.IsRunning && !_mouseHookService.Start())
                 return false;
 
+            ResetSelection();
             _incrementalEnabled = true;
-            _probeVersion++;
-            _pendingIconText = null;
         }
 
         IconDismissRequested?.Invoke(this, EventArgs.Empty);
@@ -156,6 +179,7 @@ public sealed class MouseSelectionService : IDisposable
             if (!_incrementalEnabled)
                 return;
 
+            ResetSelection();
             _incrementalEnabled = false;
             StopHookWhenIdle();
         }
@@ -165,125 +189,136 @@ public sealed class MouseSelectionService : IDisposable
     /// 用户点击悬浮图标后获取当前选中文本。
     /// </summary>
     /// <returns>选中的文本；取词失败时返回 null。</returns>
-    public async Task<string?> CaptureIconSelectedTextAsync()
+    public Task<string?> CaptureIconSelectedTextAsync() => _icon.CaptureAsync(null);
+
+    internal Task<string?> CaptureIconSelectedTextAsync(long id) => _icon.CaptureAsync(id);
+
+    internal bool IsCurrentIcon(long id)
     {
-        string? cachedText;
-        lock (_stateLock)
-        {
-            if (_disposed || _incrementalEnabled || _directTranslationEnabled || !_iconEnabled)
-                return null;
-
-            cachedText = _pendingIconText;
-            _pendingIconText = null;
-        }
-
-        if (!string.IsNullOrWhiteSpace(cachedText))
-            return cachedText;
-
-        var text = await CaptureSelectedTextAsync();
-        return CanTranslateFromIcon() ? text : null;
+        lock (_stateLock) return _icon.IsVisible(id);
     }
 
-    private async Task<string?> CaptureSelectedTextAsync()
+    internal void DismissIcon(long id)
     {
-        await _captureLock.WaitAsync();
+        lock (_stateLock)
+            if (id != 0 && _icon.VisibleId == id) _icon.Reset();
+    }
+
+    private void RequestIcon(MouseSelectionIconRequest request)
+    {
+        if (!IsCurrentIcon(request.Id)) return;
         try
         {
-            var timeout = Math.Max(1, _settings.SelectedTextFetchTimeoutMs);
-            return await _getSelectedTextAsync(timeout);
+            IconReady?.Invoke(this, request);
+            IconRequested?.Invoke(this, request.Point);
         }
-        finally
+        catch (Exception ex)
         {
-            _captureLock.Release();
+            _logger.LogError(ex, "Failed to request the selection icon.");
         }
+    }
+
+    private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(Settings.PreferUiaForSelectedText)) return;
+        lock (_stateLock) ResetSelection();
+        IconDismissRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ResetSelection()
+    {
+        _modeChangedAt = Stopwatch.GetTimestamp();
+        _icon.Reset();
+        // 取消等待中的取词和读取失败后的模拟复制。重新开启也不能复用上一次的结果。
+        var old = _captureSession;
+        _captureSession = null;
+        old?.Cancel();
+        old?.Dispose();
+    }
+
+    private void OnPreviewCanceled(object? sender, EventArgs e)
+    {
+        lock (_stateLock)
+            if (!_icon.CancelPreview()) return;
+        IconDismissRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnSelectionStarted(object? sender, Point point)
     {
         lock (_stateLock)
-            _probeVersion++;
-
+        {
+            _icon.CancelPreview();
+        }
         SelectionStarted?.Invoke(this, point);
     }
 
     private void OnSelectionCompleted(object? sender, MouseSelectionCompletedEventArgs e)
     {
-        bool incrementalEnabled;
-        bool directTranslationEnabled;
-        bool iconEnabled;
-        int probeVersion;
-
+        MouseSelectionIconRequest? icon = null;
+        EventHandler<string>? publish = null;
+        CancellationToken cancellation = default;
         lock (_stateLock)
         {
-            incrementalEnabled = _incrementalEnabled;
-            directTranslationEnabled = _directTranslationEnabled;
-            iconEnabled = _iconEnabled;
-            probeVersion = ++_probeVersion;
-            _pendingIconText = null;
-        }
-
-        if (incrementalEnabled)
-        {
-            if (e.HasIBeam)
-                _ = CaptureAndPublishAsync(IncrementalTextSelected);
-            return;
-        }
-
-        if (directTranslationEnabled)
-        {
-            if (e.HasIBeam)
-                _ = CaptureAndPublishAsync(TextSelected);
-            return;
-        }
-
-        if (!iconEnabled)
-            return;
-
-        if (e.HasIBeam)
-        {
-            IconRequested?.Invoke(this, e.ScreenPoint);
-            return;
-        }
-
-        _ = ProbeAndRequestIconAsync(e.ScreenPoint, probeVersion);
-    }
-
-    private async Task ProbeAndRequestIconAsync(Point screenPoint, int probeVersion)
-    {
-        try
-        {
-            var timeout = Math.Max(UiaProbeTimeoutMs, _settings.SelectedTextFetchTimeoutMs);
-            var text = await _probeSelectedTextAtPointAsync(screenPoint, timeout);
-            if (string.IsNullOrWhiteSpace(text))
-                return;
-
-            lock (_stateLock)
+            // 已进入派发队列的手势不能被新的模式或取词偏好接管。
+            if (_disposed || e.PressedAt < _modeChangedAt || !_mouseHookService.IsRunning) return;
+            if (_incrementalEnabled || _directTranslationEnabled)
             {
-                if (_disposed || _probeVersion != probeVersion || _incrementalEnabled || _directTranslationEnabled || !_iconEnabled)
-                    return;
-
-                _pendingIconText = text;
+                if (!e.HasIBeam || e.Blocked || !IsSourceWindow(e.Window) || IsExpired(e.ReleasedAt)) return;
+                cancellation = (_captureSession ??= new()).Token;
+                if (_captureCount++ == 0) _capturesIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                publish = _incrementalEnabled ? IncrementalTextSelected : TextSelected;
             }
+            else if (_iconEnabled)
+                icon = _icon.Begin(e);
+        }
 
-            IconRequested?.Invoke(this, screenPoint);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Ignored error while probing selected text via UIA for non-IBeam cursor.");
-        }
+        if (cancellation.CanBeCanceled) _ = CaptureAndPublishAsync(e.Window, publish, cancellation);
+        if (icon is { } request) RequestIcon(request);
     }
 
-    private async Task CaptureAndPublishAsync(EventHandler<string>? handler)
+    private static bool IsSourceWindow(nint window) => window == 0 || Win32Helper.GetForegroundWindow() == window;
+
+    private bool IsExpired(long releasedAt) =>
+        Environment.TickCount64 - releasedAt > Math.Max(SelectionGesture.StartLimitMs, _settings.SelectedTextFetchTimeoutMs);
+
+    private async Task<string?> CaptureSelectedTextAsync(nint window, CancellationToken cancellation)
+    {
+        using var activity = App.BeginActivity();
+        await _captureLock.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (!IsSourceWindow(window)) return null;
+            var timeout = Math.Max(1, _settings.SelectedTextFetchTimeoutMs);
+            var text = await _getSelectedTextAsync(timeout, cancellation).ConfigureAwait(false);
+            return !cancellation.IsCancellationRequested && IsSourceWindow(window) ? text : null;
+        }
+        finally { _captureLock.Release(); }
+    }
+
+    private async Task CaptureAndPublishAsync(nint window, EventHandler<string>? handler, CancellationToken cancellation)
     {
         try
         {
-            var text = await CaptureSelectedTextAsync();
-            if (!string.IsNullOrWhiteSpace(text))
+            var text = await CaptureSelectedTextAsync(window, cancellation).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(text) && !cancellation.IsCancellationRequested)
                 handler?.Invoke(this, text);
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to capture selected text from the mouse selection workflow.");
+        }
+        finally
+        {
+            lock (_stateLock)
+            {
+                if (--_captureCount == 0)
+                {
+                    _capturesIdle!.TrySetResult();
+                    _capturesIdle = null;
+                }
+            }
         }
     }
 
@@ -291,12 +326,6 @@ public sealed class MouseSelectionService : IDisposable
     {
         if (!_directTranslationEnabled && !_iconEnabled && !_incrementalEnabled)
             _mouseHookService.Stop();
-    }
-
-    private bool CanTranslateFromIcon()
-    {
-        lock (_stateLock)
-            return !_incrementalEnabled && !_directTranslationEnabled && _iconEnabled;
     }
 
     /// <inheritdoc />
@@ -308,13 +337,14 @@ public sealed class MouseSelectionService : IDisposable
                 return;
 
             _disposed = true;
+            ResetSelection();
             _directTranslationEnabled = false;
             _iconEnabled = false;
             _incrementalEnabled = false;
-            _probeVersion++;
-            _pendingIconText = null;
         }
 
+        _settings.PropertyChanged -= OnSettingsChanged;
+        _mouseHookService.PreviewCanceled -= OnPreviewCanceled;
         _mouseHookService.SelectionStarted -= OnSelectionStarted;
         _mouseHookService.SelectionCompleted -= OnSelectionCompleted;
         _mouseHookService.Dispose();

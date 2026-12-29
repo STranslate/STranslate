@@ -25,6 +25,9 @@ WM_SYSKEYUP
 WM_LBUTTONDOWN
 WM_LBUTTONUP
 WM_MOUSEMOVE
+WM_MOUSEWHEEL
+WM_MOUSEHWHEEL
+WM_RBUTTONDOWN
 WM_QUIT
 WM_CLIPBOARDUPDATE
 IDC_IBEAM
@@ -38,6 +41,10 @@ GetForegroundWindow
 GetLastInputInfo
 SetForegroundWindow
 GetWindowRect
+GetAncestor
+WindowFromPoint
+GetClientRect
+ScreenToClient
 GetShellWindow
 GetDesktopWindow
 GetClassName
