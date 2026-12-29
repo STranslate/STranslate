@@ -13,6 +13,9 @@ public class LanguageResourcesTests : IDisposable
 
     public void Dispose() => _root.Delete(true);
 
+    // 通过 WPF 元素初始化 XAML 加载环境，确保单独运行时也能读取文件词典。
+    private static ResourceDictionary CreateResources() => new FrameworkElement().Resources;
+
     [Fact]
     public void CompleteTranslationKeepsOnePluginEntryAndRefreshesDynamicResource()
     {
@@ -53,7 +56,7 @@ public class LanguageResourcesTests : IDisposable
             var app = Write("App", "en", ("AppLabel", "App"));
             var plugin = Write("Plugin", "en", ("Title", "Title"), ("Help", "Help"));
             Write("Plugin", "zh-cn", ("Title", "标题"), ("help", "帮助"));
-            var resources = new ResourceDictionary();
+            var resources = CreateResources();
             var languages = new LanguageResources(resources, NullLogger.Instance);
             languages.Initialize(app, [plugin], "zh-cn");
 
@@ -82,7 +85,7 @@ public class LanguageResourcesTests : IDisposable
             var second = Write("Second", "en", ("Shared", "Second"), ("Missing", "Second"), ("AppWins", "Second"));
             Write("Second", "zh-cn", ("PluginWins", "第二"));
             var third = Write("Third", "en", ("WholeFile", "Third"));
-            var resources = new ResourceDictionary();
+            var resources = CreateResources();
             var languages = new LanguageResources(resources, NullLogger.Instance);
             languages.Initialize(app, [first, second, third], "zh-cn");
 
@@ -101,7 +104,7 @@ public class LanguageResourcesTests : IDisposable
         {
             var app = Write("App", "zh-cn", ("AppLabel", "应用"));
             var original = Write("Original", "en", ("Title", "Original"));
-            var resources = new ResourceDictionary();
+            var resources = CreateResources();
             var languages = new LanguageResources(resources, NullLogger.Instance);
             languages.Initialize(app, [original], "en");
             Assert.Equal("Original", resources["Title"]);
@@ -144,7 +147,7 @@ public class LanguageResourcesTests : IDisposable
                 <SolidColorBrush x:Key="Accent" Color="Red" />
                 <Border x:Key="Sample" Background="{StaticResource Accent}" />
                 """);
-            var resources = new ResourceDictionary();
+            var resources = CreateResources();
             var languages = new LanguageResources(resources, NullLogger.Instance);
             languages.Initialize(app, [plugin], "zh-cn");
 

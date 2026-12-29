@@ -31,4 +31,11 @@
     <Compile Include="..\..\Plugins\STranslate.Plugin.Translate.Youdao\TranslationResponse.cs" Link="Youdao\TranslationResponse.cs" />
   </ItemGroup>
 
+  <!-- 显式指定主程序词典，优先于项目引用传入的同名文件。内置插件按各自目录保留语言资源。 -->
+  <ItemGroup>
+    <None Include="..\..\STranslate\Languages\*.xaml" Link="Languages\%(Filename)%(Extension)" CopyToOutputDirectory="IfDifferent" />
+    <None Include="..\..\Plugins\**\Languages\*.xaml" Exclude="..\..\Plugins\ThirdPlugins\**"
+          Link="Plugins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

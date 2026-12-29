@@ -902,6 +902,12 @@
     <sys:String x:Key="ImageTranslatePinnedCopyAll">전체 텍스트 복사</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">원본 이미지 표시</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">번역 표시</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">이미지 번역: OCR 서비스 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">이미지 번역: 번역 서비스 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">이미지 번역: 언어 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">이미지 번역: 텍스트 분할 방식 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">OCR 창: 서비스 변경 시 즉시 텍스트 인식</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">OCR 창: 언어 변경 시 즉시 텍스트 인식</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">번역 전 치환</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">메인 창 번역, 사전 조회, 대체 번역 및 이미지 번역에서 전송 전에 텍스트를 치환합니다.</sys:String>

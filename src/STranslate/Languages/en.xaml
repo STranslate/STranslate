@@ -796,7 +796,7 @@
     <sys:String x:Key="PluginDeleteForRestart">The plugin has been marked for deletion. Restart to take effect.</sys:String>
     <sys:String x:Key="Ok">Ok</sys:String>
     <sys:String x:Key="PluginUpgrade">Plugin Upgrade</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">Plugin {0} is already installed with version {1}. Upgrade?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">Plugin {0} is already installed with version {1}. Upgrade to version {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Plugin upgrade is ready, will take effect after restart</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Plugin upgrade failed</sys:String>
     <sys:String x:Key="RestartNow">Restart Now</sys:String>

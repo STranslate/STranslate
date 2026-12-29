@@ -774,7 +774,7 @@
     <sys:String x:Key="PluginDeleteForRestart">Плагин помечен для удаления. Изменения вступят в силу после перезапуска.</sys:String>
     <sys:String x:Key="Ok">ОК</sys:String>
     <sys:String x:Key="PluginUpgrade">Обновление плагина</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">Плагин {0} уже установлен, версия {1}. Обновить?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">Плагин {0} уже установлен, версия {1}. Обновить до версии {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Обновление плагина подготовлено, вступит в силу после перезапуска</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Не удалось обновить плагин</sys:String>
     <sys:String x:Key="RestartNow">Перезапустить сейчас</sys:String>
@@ -926,6 +926,12 @@
     <sys:String x:Key="ImageTranslatePinnedCopyAll">Копировать весь текст</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">Показать оригинал</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">Показать перевод</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">Перевод изображения: сразу переводить при смене сервиса OCR</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">Перевод изображения: сразу переводить при смене сервиса перевода</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">Перевод изображения: сразу переводить при смене языка</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">Перевод изображения: сразу переводить при смене способа разбиения текста</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">Окно OCR: сразу распознавать текст при смене сервиса</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">Окно OCR: сразу распознавать текст при смене языка</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">Замена перед переводом</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">Замена текста перед переводом в главном окне, поиском в словаре, переводом с заменой и переводом изображений.</sys:String>

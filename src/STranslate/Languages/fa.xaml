@@ -786,7 +786,7 @@ localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
     <sys:String x:Key="PluginDeleteForRestart">افزونه برای حذف علامت‌گذاری شد. پس از راه‌اندازی مجدد اعمال می‌شود.</sys:String>
     <sys:String x:Key="Ok">تأیید</sys:String>
     <sys:String x:Key="PluginUpgrade">ارتقای افزونه</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">افزونه {0} قبلاً با نسخه {1} نصب شده است. ارتقا داده شود؟</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">نسخه {1} افزونه {0} نصب شده است. به نسخه {2} ارتقا داده شود؟</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">ارتقای افزونه آماده است و پس از راه‌اندازی مجدد اعمال می‌شود</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">ارتقای افزونه ناموفق بود</sys:String>
     <sys:String x:Key="RestartNow">راه‌اندازی مجدد اکنون</sys:String>
@@ -943,6 +943,12 @@ Alt+کلیک چپ -> تنظیمات ترجمه متن</sys:String>
     <sys:String x:Key="ImageTranslatePinnedCopyAll">کپی تمام متن</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">نمایش تصویر اصلی</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">نمایش ترجمه</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">ترجمه تصویر: ترجمه فوری پس از تغییر سرویس OCR</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">ترجمه تصویر: ترجمه فوری پس از تغییر سرویس ترجمه</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">ترجمه تصویر: ترجمه فوری پس از تغییر زبان</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">ترجمه تصویر: ترجمه فوری پس از تغییر روش بخش‌بندی</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">پنجره OCR: تشخیص فوری متن پس از تغییر سرویس</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">پنجره OCR: تشخیص فوری متن پس از تغییر زبان</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">جایگزینی پیش از ترجمه</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">جایگزینی متن پیش از ترجمه در پنجره اصلی، جست‌وجوی واژه‌نامه، ترجمه جایگزین و ترجمه تصویر.</sys:String>

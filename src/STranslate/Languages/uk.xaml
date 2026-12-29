@@ -774,7 +774,7 @@
     <sys:String x:Key="PluginDeleteForRestart">Плагін позначено для видалення. Зміни наберуть чинності після перезапуску.</sys:String>
     <sys:String x:Key="Ok">ОК</sys:String>
     <sys:String x:Key="PluginUpgrade">Оновлення плагіна</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">Плагін {0} уже встановлено, версія {1}. Оновити?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">Плагін {0} уже встановлено, версія {1}. Оновити до версії {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Оновлення плагіна підготовлено, набере чинності після перезапуску</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Не вдалося оновити плагін</sys:String>
     <sys:String x:Key="RestartNow">Перезапустити зараз</sys:String>

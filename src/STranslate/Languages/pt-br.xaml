@@ -268,6 +268,7 @@
     <sys:String x:Key="AsImTranSvc">Tradução de imagem</sys:String>
     <sys:String x:Key="ImTranOcrService">OCR de imagem</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">OCR de imagem</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">A tradução de imagem requer um serviço de OCR que forneça as coordenadas do texto.</sys:String>
     <sys:String x:Key="TransExecMode">Modo de tradução</sys:String>
     <sys:String x:Key="TransExecAutomatic">Execução automática</sys:String>
     <sys:String x:Key="TransExecManual">Execução manual</sys:String>
@@ -401,6 +402,7 @@
     <sys:String x:Key="DeleteAllHistory">Excluir tudo</sys:String>
     <sys:String x:Key="ExportAllHistory">Exportar tudo</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">Selecionar tudo / Limpar</sys:String>
+    <sys:String x:Key="HistorySelected">Selecionados</sys:String>
     <sys:String x:Key="NoHistorySelected">Nenhum registro selecionado</sys:String>
     <sys:String x:Key="ExportSuccess">Exportado com sucesso</sys:String>
     <sys:String x:Key="ExportFailed">Falha ao exportar</sys:String>
@@ -794,7 +796,7 @@
     <sys:String x:Key="PluginDeleteForRestart">O plugin foi marcado para exclusão. Reinicie para aplicar.</sys:String>
     <sys:String x:Key="Ok">OK</sys:String>
     <sys:String x:Key="PluginUpgrade">Atualização de plugin</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">O plugin {0} já está instalado na versão {1}. Atualizar?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">O plugin {0} já está instalado na versão {1}. Atualizar para a versão {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">A atualização do plugin está pronta e será aplicada após reiniciar</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Falha ao atualizar o plugin</sys:String>
     <sys:String x:Key="RestartNow">Reiniciar agora</sys:String>
@@ -891,7 +893,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">Serviço de OCR indisponível</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">O serviço de OCR não está configurado ou ativado. Vá em "Configurações-Serviços-OCR" para configurá-lo antes de usar este recurso.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Serviço de OCR da tradução de imagem indisponível</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">O serviço de OCR da tradução de imagem não está configurado e não há outro serviço de OCR disponível. Vá em "Configurações-Serviços-OCR" para configurar um.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">O OCR para tradução de imagem está indisponível. Tente novamente ou selecione um serviço que forneça as coordenadas do texto em Configurações → Serviços → OCR.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Serviço de substituição pela tradução indisponível</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">O serviço de substituição pela tradução não está configurado ou ativado. Vá em "Configurações-Serviços-Tradução" para configurá-lo antes de usar este recurso.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">Falha na detecção do idioma</sys:String>
