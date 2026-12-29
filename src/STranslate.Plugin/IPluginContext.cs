@@ -35,6 +35,18 @@ public interface IPluginContext : IDisposable
     IAudioPlayer AudioPlayer { get; }
 
     /// <summary>
+    /// 使用宿主当前配置的语种检测器识别文本。在线检测器会将文本发送给对应的服务。
+    /// </summary>
+    /// <param name="text">待识别语种的文本。</param>
+    /// <param name="cancellationToken">取消当前识别任务的令牌。</param>
+    /// <returns>识别到的语种。文本为空白、未识别出语种或上下文未提供检测能力时返回 <see cref="LangEnum.Auto"/>。</returns>
+    /// <exception cref="OperationCanceledException">识别任务已取消。</exception>
+    Task<LangEnum> DetectLanguageAsync(string text, CancellationToken cancellationToken = default) =>
+        cancellationToken.IsCancellationRequested
+            ? Task.FromCanceled<LangEnum>(cancellationToken)
+            : Task.FromResult(LangEnum.Auto);
+
+    /// <summary>
     /// 消息弹窗
     /// </summary>
     ISnackbar Snackbar { get; }
