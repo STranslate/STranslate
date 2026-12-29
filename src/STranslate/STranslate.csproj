@@ -8,7 +8,8 @@
         <UseWPF>true</UseWPF>
         <StartupObject>STranslate.App</StartupObject>
         <!--// Avoid generating redundant assembly attributes //-->
-        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <!--// Defaults to win-x64; the ARM64 build overrides it, e.g. `dotnet build -r win-arm64` //-->
+        <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
         <ApplicationIcon>Resources\app.ico</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>

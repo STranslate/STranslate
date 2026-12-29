@@ -1,6 +1,8 @@
 # 从命令行参数获取版本号,如果未提供则使用默认值
 param(
-    [string]$Version = "2.0.0"
+    [string]$Version = "2.0.0",
+    # Optional target runtime, e.g. "win-arm64". Empty keeps the project default (win-x64).
+    [string]$RuntimeIdentifier = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -67,17 +69,26 @@ if (Test-Path $src) {
 
 # 构建解决方案
 Log "正在重新生成解决方案..."
+$ridArgs = @()
+# -m:1 avoids a race on the shared .artifacts output (STranslate.Plugin.deps.json) seen on the CI runner when a RID is set
+if ($RuntimeIdentifier) { $ridArgs = @("-r", $RuntimeIdentifier, "-m:1") }
 dotnet build .\src\STranslate.slnx `
   --configuration Release `
   --no-incremental `
+  @ridArgs `
   /p:Version=$CleanVersion `
   /p:PackageVersion=$CleanVersion `
   /p:InformationalVersion=$CleanVersion
+$buildExit = $LASTEXITCODE
 
 
 # 还原 FodyWeavers.xml
 Log "正在还原 FodyWeavers.xml SolutionAssemblyInfo.cs..."
 git restore $dst $asmInfo
+if ($buildExit -ne 0) {
+    Log "构建失败 (exit code $buildExit)" "Red"
+    exit $buildExit
+}
 
 # 清理插件目录中多余文件
 Log "正在清理多余的 STranslate.Plugin 文件..."

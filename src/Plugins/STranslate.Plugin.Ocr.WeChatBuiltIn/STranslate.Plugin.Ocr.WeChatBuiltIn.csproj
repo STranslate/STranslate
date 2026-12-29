@@ -12,6 +12,18 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
 
+    <!--// WeChatOcr only ships x64 native binaries (WeChatOCR.exe / mmmojo_64.dll), no win-arm64 build exists.
+         On ARM64 the plugin is compiled empty and emits no plugin.json, so the host never discovers it. //-->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-arm64' Or '$(Platform)' == 'ARM64'">
+        <WeChatOcrUnsupported>true</WeChatOcrUnsupported>
+        <UseWPF>false</UseWPF>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(WeChatOcrUnsupported)' == 'true'">
+        <Compile Remove="**/*.cs" />
+    </ItemGroup>
+
     <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
         <DebugSymbols>true</DebugSymbols>
         <DebugType>portable</DebugType>
@@ -33,7 +45,7 @@
         <Prefer32Bit>false</Prefer32Bit>
     </PropertyGroup>
 
-    <ItemGroup>
+    <ItemGroup Condition="'$(WeChatOcrUnsupported)' != 'true'">
         <Content Include="Languages\*.*">
             <Generator>MSBuild:Compile</Generator>
             <SubType>Designer</SubType>
@@ -47,7 +59,7 @@
         </Content>
     </ItemGroup>
 
-    <ItemGroup>
+    <ItemGroup Condition="'$(WeChatOcrUnsupported)' != 'true'">
         <PackageReference Include="WeChatOcr" />
     </ItemGroup>
 
@@ -59,7 +71,12 @@
         <ProjectReference Include="..\..\STranslate.Plugin\STranslate.Plugin.csproj" />
     </ItemGroup>
 
-    <Target Name="CleanExtraDlls" AfterTargets="Build">
+    <Target Name="SkipWeChatOcrOnArm64" AfterTargets="Build" Condition="'$(WeChatOcrUnsupported)' == 'true'">
+        <Message Text="WeChat OCR has no win-arm64 build; plugin skipped on ARM64." Importance="high" />
+        <RemoveDir Directories="$(OutputPath)" />
+    </Target>
+
+    <Target Name="CleanExtraDlls" AfterTargets="Build" Condition="'$(WeChatOcrUnsupported)' != 'true'">
         <Message Text="Cleaning redundant DLLs in $(OutputPath)" Importance="high" />
         <ItemGroup>
             <RedundantDlls Include="$(OutputPath)CommunityToolkit.Mvvm.dll" />
