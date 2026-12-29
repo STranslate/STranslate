@@ -26,6 +26,7 @@ public partial class MouseSelectionIconWindow : Window
     internal long SelectionId { get; private set; }
     internal event EventHandler<long>? Dismissed;
     internal Func<long, bool>? IsSelectionCurrent { get; set; }
+    private readonly System.Windows.Size _designSize;
     private bool IsStale => SelectionId != 0 && IsSelectionCurrent?.Invoke(SelectionId) == false;
 
     /// <summary>
@@ -40,6 +41,8 @@ public partial class MouseSelectionIconWindow : Window
     {
         InitializeComponent();
         TranslateBtn.Focusable = false;
+        // 跨屏后 WPF 会按新旧 DPI 换算并回写窗口宽高。始终从 XAML 的逻辑尺寸开始。
+        _designSize = new System.Windows.Size(Width, Height);
 
         _hideTimer = new DispatcherTimer
         {
@@ -86,10 +89,11 @@ public partial class MouseSelectionIconWindow : Window
         SelectionId = selectionId;
         var physicalPoint = new DrawingPoint((int)Math.Round(point.X), (int)Math.Round(point.Y));
         var monitor = MonitorInfo.GetDisplayMonitors()
-            .FirstOrDefault(item => item.Bounds.Contains(point)) ?? MonitorInfo.GetCursorDisplayMonitor();
+            .FirstOrDefault(item => physicalPoint.X >= item.Bounds.Left && physicalPoint.X < item.Bounds.Right &&
+                                    physicalPoint.Y >= item.Bounds.Top && physicalPoint.Y < item.Bounds.Bottom) ?? MonitorInfo.GetCursorDisplayMonitor();
         var dpi = Win32Helper.GetDpiScaleForPhysicalPoint(physicalPoint.X, physicalPoint.Y);
-        var physicalWidth = Math.Max(1, (int)Math.Round(Width * dpi.DpiScaleX));
-        var physicalHeight = Math.Max(1, (int)Math.Round(Height * dpi.DpiScaleY));
+        var physicalWidth = Math.Max(1, (int)Math.Round(_designSize.Width * dpi.DpiScaleX));
+        var physicalHeight = Math.Max(1, (int)Math.Round(_designSize.Height * dpi.DpiScaleY));
         var offsetX = (int)Math.Round(IconOffset * dpi.DpiScaleX);
         var offsetY = (int)Math.Round(IconOffset * dpi.DpiScaleY);
         var workArea = new Rectangle(
@@ -112,8 +116,7 @@ public partial class MouseSelectionIconWindow : Window
         StopShowAnimation();
         PrepareContentForShow();
         Win32Helper.SetWindowCloaked(this, cloaked: true);
-        Left = left / dpi.DpiScaleX;
-        Top = top / dpi.DpiScaleY;
+        WindowStartupLocation = WindowStartupLocation.Manual;
         Win32Helper.SetWindowPhysicalBounds(this, left, top, physicalWidth, physicalHeight, showWindow: false);
         Show();
         if (selectionId != 0 && IsSelectionCurrent != null) _sourceTimer.Start();
@@ -130,6 +133,11 @@ public partial class MouseSelectionIconWindow : Window
                     HideWindow();
                     return;
                 }
+                // 第一次定位可能同步触发 WM_DPICHANGED；目标屏完成布局后校准一次。
+                Width = _designSize.Width;
+                Height = _designSize.Height;
+                UpdateLayout();
+                Win32Helper.SetWindowPhysicalBounds(this, left, top, physicalWidth, physicalHeight, showWindow: false);
                 RevealAndAnimate(showRequestId);
             },
             DispatcherPriority.Loaded);

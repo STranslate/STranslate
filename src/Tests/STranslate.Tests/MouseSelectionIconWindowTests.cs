@@ -110,4 +110,41 @@ public class MouseSelectionIconWindowTests
         }
         finally { WpfUiCollection.Run(() => window?.Close()); }
     }
+
+    [Fact]
+    public void RepeatedShowKeepsDesignSizeOnEveryMonitor()
+    {
+        MouseSelectionIconWindow? icon = null;
+        try
+        {
+            WpfUiCollection.Run(() => icon = new MouseSelectionIconWindow { Opacity = 0 });
+            var screens = MonitorInfo.GetDisplayMonitors();
+            Assert.NotEmpty(screens);
+            for (int round = 0; round < 3; round++)
+            foreach (var screen in screens)
+            {
+                var x = (int)screen.WorkingArea.Left + 120;
+                var y = (int)screen.WorkingArea.Top + 120;
+                WpfUiCollection.Run(() =>
+                {
+                    // 模拟跨屏后 WPF 将原生窗口尺寸回写到 Width / Height。
+                    icon!.Width = icon.Height = 8;
+                    icon.ShowAt(new Point(x, y));
+                });
+                icon!.Dispatcher.Invoke(() =>
+                {
+                    var dpi = Win32Helper.GetDpiScaleForPhysicalPoint(x, y);
+                    Assert.InRange(icon.ActualWidth, 39, 41);
+                    Assert.InRange(icon.ActualHeight, 39, 41);
+                    Assert.True(icon.ContainsPhysicalPoint(new System.Drawing.Point(
+                        x + (int)(30 * dpi.DpiScaleX), y + (int)(30 * dpi.DpiScaleY))));
+                    icon.HideWindow();
+                }, DispatcherPriority.ApplicationIdle);
+            }
+        }
+        finally
+        {
+            WpfUiCollection.Run(() => icon?.Close());
+        }
+    }
 }
