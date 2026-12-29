@@ -14,7 +14,7 @@ public partial class HistoryPage
 
         InitializeComponent();
         Loaded += (_, _) => ViewModel.DialogOwner = Window.GetWindow(this);
-        Unloaded += (_, _) => ViewModel.DialogOwner = null;
+        Unloaded += (_, _) => ViewModel.OnPageUnloaded();
     }
 
     public HistoryViewModel ViewModel { get; }

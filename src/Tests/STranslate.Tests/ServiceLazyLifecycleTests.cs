@@ -19,7 +19,7 @@ public class ServiceLazyLifecycleTests : IDisposable
     public ServiceLazyLifecycleTests()
     {
         TestPlugin.Reset();
-        _settings.SetStorage(new NoOpStorage());
+        _settings.SetStorage(new TestStorage(_root, _settings));
         _library = new PromptLibrary(Path.Combine(_root.FullName, "library.json"));
         _manager = new ServiceManager(null!, _settings, NullLogger<ServiceManager>.Instance, _library);
         _meta = new PluginMetaData
@@ -211,6 +211,50 @@ public class ServiceLazyLifecycleTests : IDisposable
         Assert.Equal(0, TestPlugin.Constructed);
     }
 
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "")]
+    [InlineData(false, ".bak")]
+    [InlineData(true, ".bak")]
+    [InlineData(false, ".tmp")]
+    [InlineData(true, ".tmp")]
+    public void FailedRemovalKeepsServiceUsableAndRetryPersistsDeletion(bool initialized, string lockedSuffix)
+    {
+        var service = Restore();
+        var icon = Path.Combine(_root.FullName, "source.png");
+        File.WriteAllText(icon, "icon");
+        service.IconPath = icon;
+        File.WriteAllText(Config + ".bak", "backup");
+        File.WriteAllText(Config + ".tmp", "temp");
+        _settings.Save();
+        var storage = new StorageBase<ServiceSettings>(Path.Combine(_root.FullName, "ServiceSettings.json"));
+        if (initialized) service.Initialize();
+        var plugin = service.InitializedPlugin;
+
+        using (File.Open(Config + lockedSuffix, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Throws<IOException>(() => _manager.RemoveService(service, ServiceType.Translation));
+
+        Assert.Same(service, Assert.Single(_manager.AllServices));
+        Assert.Equal(service.ServiceID, Assert.Single(storage.Load().TranSvcDatas).SvcID);
+        Assert.True(File.Exists(icon));
+        Assert.Equal("""{"Value":"original"}""", File.ReadAllText(Config));
+        Assert.Equal("backup", File.ReadAllText(Config + ".bak"));
+        Assert.Same(plugin, service.InitializedPlugin);
+        Assert.Equal(0, TestPlugin.Disposals);
+        if (initialized) Assert.True(service.TryInitialize());
+
+        _manager.RemoveService(service, ServiceType.Translation);
+        Assert.Empty(_manager.AllServices);
+        Assert.Empty(_settings.TranSvcDatas);
+        var restored = storage.Load();
+        Assert.Empty(restored.TranSvcDatas);
+        Assert.False(Directory.Exists(_meta.PluginSettingsDirectoryPath));
+        Assert.False(File.Exists(icon));
+        Assert.False(service.TryInitialize());
+        Assert.Equal(initialized ? 1 : 0, TestPlugin.Constructed);
+        Assert.Equal(TestPlugin.Constructed, TestPlugin.Disposals);
+    }
+
     [Fact]
     public void RemovalDuringInitCannotRecreateDeletedService()
     {
@@ -342,9 +386,14 @@ public class ServiceLazyLifecycleTests : IDisposable
         Assert.Equal(0, TestPlugin.Initializations);
     }
 
-    private sealed class NoOpStorage : AppStorage<ServiceSettings>
+    private sealed class TestStorage : AppStorage<ServiceSettings>
     {
-        public override void Save() { }
+        internal TestStorage(DirectoryInfo root, ServiceSettings settings)
+        {
+            DirectoryPath = root.FullName;
+            FilePath = Path.Combine(DirectoryPath, "ServiceSettings.json");
+            Data = settings;
+        }
     }
 
     private sealed class TestSettings

@@ -32,7 +32,8 @@ public class SqlService
         """;
 
     private readonly string _connectionString;
-    private readonly SemaphoreSlim _translationWriteLock = new(1, 1);
+    // 回滚日志模式下，导出的读快照会阻塞写事务提交。先在连接外排队，避免占住数据库锁和阻挡后续读请求。
+    private readonly SemaphoreSlim _historyWriteLock = new(1, 1);
 
     public SqlService() : this(DataLocation.DbConnectionString) { }
 
@@ -58,17 +59,12 @@ public class SqlService
     /// </summary>
     /// <param name="history"></param>
     /// <returns></returns>
-    public async Task<bool> DeleteDataAsync(HistoryModel history)
-    {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
-
-        return await connection.DeleteAsync(history);
-    }
+    public Task<bool> DeleteDataAsync(HistoryModel history) =>
+        DeleteHistoryAsync(() => DeleteData(history));
 
     // 只删除确认时的选集，不能按关键词重新匹配期间新增的记录。
     internal Task<int> DeleteHistoryIdsAsync(IReadOnlyList<long> ids, CancellationToken token) =>
-        Task.Run(() =>
+        DeleteHistoryAsync(() =>
         {
             using var connection = new SqliteConnection(_connectionString);
             connection.Open();
@@ -89,12 +85,17 @@ public class SqlService
     ///     删除所有记录
     /// </summary>
     /// <returns></returns>
-    public async Task<bool> DeleteAllDataAsync()
-    {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
+    public Task<bool> DeleteAllDataAsync() => DeleteHistoryAsync(DeleteAllData);
 
-        return await connection.DeleteAllAsync<HistoryModel>();
+    private async Task<T> DeleteHistoryAsync<T>(Func<T> delete, CancellationToken token = default)
+    {
+        await _historyWriteLock.WaitAsync(token).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            return delete();
+        }
+        finally { _historyWriteLock.Release(); }
     }
 
     /// <summary>
@@ -148,9 +149,11 @@ public class SqlService
         Func<HistoryData, int>? sortOrder = null)
     {
         if (count <= 0 || updates.Data.Count == 0) return;
-        await _translationWriteLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        // Microsoft.Data.Sqlite 同步执行数据库操作，即使立即获得信号量也要在线程池继续。
+        await _historyWriteLock.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             await using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             var pending = updates.Data.ToList();
@@ -210,7 +213,7 @@ public class SqlService
                 return;
             }
         }
-        finally { _translationWriteLock.Release(); }
+        finally { _historyWriteLock.Release(); }
     }
 
     /// <summary>
@@ -437,6 +440,14 @@ public class SqlService
         token.ThrowIfCancellationRequested();
         if (ids is { Count: 0 }) return false;
 
+        _historyWriteLock.Wait(token);
+        try { return ReadHistorySnapshot(ids, writeHeader, writeRow, token); }
+        finally { _historyWriteLock.Release(); }
+    }
+
+    private bool ReadHistorySnapshot(IReadOnlyList<long>? ids, Action<int> writeHeader,
+        Action<HistoryModel> writeRow, CancellationToken token)
+    {
         const int pageSize = HistoryBatchSize;
         const string summary = "SELECT COUNT(*), COALESCE(MAX(json_array_length(NULLIF(RawData, ''))), 0)";
         const string selected = " FROM json_each(@Ids) AS s JOIN History AS h ON h.Id = s.value";

@@ -51,13 +51,11 @@ public class StorageBase<T> : ISavable where T : new()
 
     public void Delete()
     {
-        foreach (var path in new[] { FilePath, BackupFilePath, TempFilePath })
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
+        // 先确认主文件未被读写占用，再清理辅助文件。启动时按主文件恢复服务，最后才删除它。
+        using var primary = File.Exists(FilePath) ? File.OpenHandle(FilePath, share: FileShare.Delete) : null;
+        if (File.Exists(TempFilePath)) File.Delete(TempFilePath);
+        if (File.Exists(BackupFilePath)) File.Delete(BackupFilePath);
+        if (primary != null) File.Delete(FilePath);
     }
 
     public async Task<T> LoadAsync()

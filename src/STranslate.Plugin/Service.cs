@@ -184,7 +184,7 @@ public partial class Service : ObservableObject, IDisposable
                     // 插件初始化期间可能打开模态窗口，嵌套的消息循环允许用户删除服务。
                     if (_disposed)
                     {
-                        DisposeRuntime(runtime.Plugin, runtime.Context);
+                        using (runtime.Context) DisposePlugin(runtime.Plugin);
                         throw new ObjectDisposedException(nameof(Service));
                     }
                     _context = runtime.Context;
@@ -237,21 +237,24 @@ public partial class Service : ObservableObject, IDisposable
         lock (_lifecycle)
         {
             if (_disposed) return;
+            // 配置文件被占用时保留完整运行时，允许继续使用服务或重试删除。
+            if (_context != null) _context.Dispose();
+            else DeleteSettings?.Invoke(this);
+
             _disposed = true;
             Options?.PropertyChanged -= OnOptionsPropertyChanged;
 
             var plugin = _plugin;
-            var context = _context;
             _plugin = null;
             _context = null;
             IsInitialized = false;
-            DisposeRuntime(plugin, context);
+            DisposePlugin(plugin);
         }
 
         GC.SuppressFinalize(this);
     }
 
-    private void DisposeRuntime(IPlugin? plugin, IPluginContext? context)
+    private void DisposePlugin(IPlugin? plugin)
     {
         try
         {
@@ -260,11 +263,6 @@ public partial class Service : ObservableObject, IDisposable
         catch (Exception ex) when (Logger != null)
         {
             Logger.LogWarning(ex, "释放服务 {ServiceID} 的插件时发生异常。", ServiceID);
-        }
-        finally
-        {
-            if (context != null) context.Dispose();
-            else DeleteSettings?.Invoke(this);
         }
     }
 }

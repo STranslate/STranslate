@@ -120,10 +120,12 @@ public class PluginContext(PluginMetaData metaData, string serviceId) : IPluginC
     public void Dispose()
     {
         if (_released) return;
-        var storage = _storage ?? new PluginStorage<object>(metaData, serviceId);
+        if (!DeferSaves)
+        {
+            var storage = _storage ?? new PluginStorage<object>(metaData, serviceId);
+            storage.Delete();
+            storage.Clean();
+        }
         Release();
-        if (DeferSaves) return;
-        storage.Delete();
-        storage.Clean();
     }
 }

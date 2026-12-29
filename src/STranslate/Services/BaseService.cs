@@ -4,10 +4,12 @@ using Microsoft.Win32;
 using STranslate.Controls;
 using STranslate.Core;
 using STranslate.Plugin;
+using STranslate.Views;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
+using System.Windows;
 
 namespace STranslate.Services;
 
@@ -65,6 +67,7 @@ public abstract partial class BaseService : ObservableObject, IDisposable
 
     public async Task<Service?> AddAsync()
     {
+        if (Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault() is not { } owner) return null;
         var titleKey = ServiceType switch
         {
             ServiceType.Translation => "AddTranslationService",
@@ -74,7 +77,7 @@ public abstract partial class BaseService : ObservableObject, IDisposable
             _ => "AddService"
         };
         var contentDialog = new ServiceContentDialog(_i18n.GetTranslation(titleKey), Plugins);
-        if (await contentDialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await contentDialog.ShowAsync(owner) == ContentDialogResult.Primary)
         {
             if (contentDialog.Result is PluginMetaData metaData)
             {
@@ -97,6 +100,7 @@ public abstract partial class BaseService : ObservableObject, IDisposable
 
     public virtual async Task<bool> DeleteAsync(Service service)
     {
+        if (Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault() is not { } owner) return false;
         var dialog = new ContentDialog
         {
             Title = _i18n.GetTranslation("ConfirmDelete"),
@@ -106,16 +110,21 @@ public abstract partial class BaseService : ObservableObject, IDisposable
             Content = string.Format(_i18n.GetTranslation("ConfirmDeleteService"), service.DisplayName),
         };
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary)
+        if (await dialog.ShowAsync(owner) != ContentDialogResult.Primary) return false;
+
+        try
         {
             _serviceManager.RemoveService(service, ServiceType);
-            Services.Remove(service);
-
-            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var message = string.Format(_i18n.GetTranslation("DeleteFailed"), service.DisplayName, ex.Message);
+            AppMessageBox.Show(message, Constant.AppName, MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
         }
 
-        return false;
+        Services.Remove(service);
+        return true;
     }
 
     public Service? Duplicate(Service service)

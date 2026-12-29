@@ -124,6 +124,16 @@ public partial class HistoryViewModel : ObservableObject, IDisposable
         _selectedMatchIds = null;
     }
 
+    internal void OnPageUnloaded()
+    {
+        DialogOwner = null;
+        // 设置窗口会复用页面。离开时取消尚未完成的全选，清除跨页选集和对应的列表高亮。
+        if (_disposed || (_selectAllRequest is null && _selectedMatchIds is null)) return;
+        ResetMatchSelection();
+        SelectedListItem = null;
+        SelectedItems.Clear();
+    }
+
     private void NotifySelectionChanged()
     {
         _selectionVersion++;

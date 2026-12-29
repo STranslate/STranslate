@@ -4,6 +4,7 @@ using STranslate.ViewModels.Pages;
 using STranslate.Views.Pages;
 using System.IO;
 using System.Reflection;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -13,6 +14,58 @@ namespace STranslate.Tests;
 [Collection("WPF UI")]
 public class HistoryViewModelTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SlowExportAllowsDispatcherToReturnAndTranslationToCancelOrCommit(bool cancel)
+    {
+        // 使用应用默认的 SQLite 日志模式。保持读快照，直到 UI 发起写入并交还控制权。
+        await using var db = await HistoryDatabase.CreateAsync("original");
+        using var cancellation = new CancellationTokenSource();
+        using var finishExport = new ManualResetEventSlim();
+        var writingRow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var export = Task.Run(() => db.Sql.ReadHistoryExport(null, _ => { }, row =>
+        {
+            Assert.Equal("original", row.SourceText);
+            writingRow.SetResult();
+            Assert.True(finishExport.Wait(TimeSpan.FromSeconds(10)));
+        }, CancellationToken.None));
+
+        var update = new HistoryModel
+        {
+            SourceText = "new", Time = DateTime.Now,
+            Data = [new() { ServiceID = "test", TransResult = new() { Text = "译文" } }]
+        };
+        Task write = null!;
+        try
+        {
+            await writingRow.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            WpfUiCollection.Run(() =>
+            {
+                var dispatcher = Dispatcher.CurrentDispatcher;
+                write = db.Sql.MergeTranslationDataAsync(update, 10, _ =>
+                {
+                    Assert.False(dispatcher.CheckAccess());
+                    return true;
+                }, cancellation.Token);
+            });
+            Assert.False(write.IsCompleted);
+            if (cancel)
+            {
+                cancellation.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => write.WaitAsync(TimeSpan.FromSeconds(5)));
+            }
+        }
+        finally
+        {
+            finishExport.Set();
+            Assert.True(await export);
+        }
+
+        if (!cancel) await write;
+        Assert.Equal(cancel ? 1 : 2, await db.Sql.GetCountAsync());
+    }
+
     [Fact]
     public async Task RefreshKeepsTheKeywordAndRequeriesMatchingRecords()
     {
@@ -212,6 +265,49 @@ public class HistoryViewModelTests
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(0, model.SelectedCount);
         Assert.Equal(25, model.TotalCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeavingHistoryPageDropsCompletedAndPendingCrossPageSelections(bool pending)
+    {
+        await using var db = await HistoryDatabase.CreateAsync(
+            Enumerable.Range(1, 45).Select(i => $"match {i}").ToArray());
+        Task test = null!;
+        WpfUiCollection.Run(() => test = VerifyAsync());
+        await test.WaitAsync(TimeSpan.FromSeconds(15));
+
+        async Task VerifyAsync()
+        {
+            using var model = new HistoryViewModel(db.Sql, null!, null!);
+            var page = new HistoryPage(model);
+            model.SearchText = "match";
+            await model.RefreshCommand.ExecuteAsync(null);
+            var delayed = pending ? db.Sql.PauseSelection() : null;
+            var selectAll = model.SelectAllMatchesCommand.ExecuteAsync(null);
+            if (!pending)
+            {
+                await selectAll;
+                Assert.Equal(45, model.SelectedCount);
+                Assert.Equal(20, model.SelectedItems.Count);
+            }
+
+            page.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+            if (delayed != null)
+            {
+                Assert.True(delayed.Token.IsCancellationRequested);
+                delayed.Completion.SetResult([1, 2]);
+                await selectAll;
+            }
+            Assert.Equal(0, model.SelectedCount);
+            Assert.Null(model.SelectedListItem);
+            Assert.False(model.CanExportHistory);
+            Assert.Null(await model.TryDeleteSelectedAsync(_ => throw new InvalidOperationException()));
+            Assert.Equal("match", model.SearchText);
+            Assert.Equal(20, model.HistoryItems.Count());
+            await model.DetailLoadTask;
+        }
     }
 
     [Theory]

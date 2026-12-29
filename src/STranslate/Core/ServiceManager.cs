@@ -237,6 +237,9 @@ public class ServiceManager
     /// <param name="type">服务类型</param>
     public void RemoveService(Service service, ServiceType type)
     {
+        var serviceDataCollection = GetServiceDataCollection(type);
+        service.Dispose();
+
         // 清理服务自定义图标文件（不影响插件默认图标）
         if (!string.IsNullOrEmpty(service.IconPath) &&
             service.IconPath != service.MetaData.IconPath)
@@ -245,16 +248,16 @@ public class ServiceManager
             PluginIconCache.Shared.Invalidate(service.IconPath);
         }
 
-        service.Dispose();
         _services.Remove(service);
-        _promptLibrary.ForgetService(service.ServiceID);
-
-        var serviceDataCollection = GetServiceDataCollection(type);
-        var serviceData = serviceDataCollection.FirstOrDefault(s => s.SvcID == service.ServiceID);
-
-        if (serviceData != null)
+        if (serviceDataCollection.RemoveAll(data => data.SvcID == service.ServiceID) > 0)
+            _serviceSettings.Save();
+        try
         {
-            serviceDataCollection.Remove(serviceData);
+            _promptLibrary.ForgetService(service.ServiceID);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "服务 {ServiceID} 已删除，清理提示词关联失败。", service.ServiceID);
         }
     }
 
