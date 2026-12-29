@@ -23,18 +23,9 @@ public sealed partial class MouseSelectionService : IDisposable
     private bool _disposed;
     private long _modeChangedAt;
     private readonly MouseSelectionIcon _icon;
-    private CancellationTokenSource? _captureSession;
-    private int _captureCount;
-    private TaskCompletionSource? _capturesIdle;
+    private readonly MouseSelectionAutomatic _automatic;
 
-    internal Task WhenIdle
-    {
-        get
-        {
-            lock (_stateLock)
-                return _capturesIdle == null ? _icon.WhenIdle : Task.WhenAll(_icon.WhenIdle, _capturesIdle.Task);
-        }
-    }
+    internal Task WhenIdle { get { lock (_stateLock) return Task.WhenAll(_icon.WhenIdle, _automatic.WhenIdle); } }
     internal long CurrentIconId { get { lock (_stateLock) return _icon.VisibleId; } }
     internal nint IconWindow { set => _mouseHookService.IconWindow = value; }
     internal event EventHandler<MouseSelectionIconRequest>? IconReady;
@@ -80,6 +71,7 @@ public sealed partial class MouseSelectionService : IDisposable
         _logger = logger;
         _getSelectedTextAsync = getSelectedTextAsync;
         _icon = new(this, inspect ?? MouseSelectionProbe.InspectAsync);
+        _automatic = new(this);
         _settings.PropertyChanged += OnSettingsChanged;
         _mouseHookService.PreviewCanceled += OnPreviewCanceled;
         _mouseHookService.SelectionStarted += OnSelectionStarted;
@@ -229,11 +221,7 @@ public sealed partial class MouseSelectionService : IDisposable
     {
         _modeChangedAt = Stopwatch.GetTimestamp();
         _icon.Reset();
-        // 取消等待中的取词和读取失败后的模拟复制。重新开启也不能复用上一次的结果。
-        var old = _captureSession;
-        _captureSession = null;
-        old?.Cancel();
-        old?.Dispose();
+        _automatic.Reset();
     }
 
     private void OnPreviewCanceled(object? sender, EventArgs e)
@@ -248,6 +236,7 @@ public sealed partial class MouseSelectionService : IDisposable
         lock (_stateLock)
         {
             _icon.CancelPreview();
+            _automatic.OnPress();
         }
         SelectionStarted?.Invoke(this, point);
     }
@@ -255,24 +244,18 @@ public sealed partial class MouseSelectionService : IDisposable
     private void OnSelectionCompleted(object? sender, MouseSelectionCompletedEventArgs e)
     {
         MouseSelectionIconRequest? icon = null;
-        EventHandler<string>? publish = null;
-        CancellationToken cancellation = default;
+        bool startCapture = false;
         lock (_stateLock)
         {
             // 已进入派发队列的手势不能被新的模式或取词偏好接管。
             if (_disposed || e.PressedAt < _modeChangedAt || !_mouseHookService.IsRunning) return;
             if (_incrementalEnabled || _directTranslationEnabled)
-            {
-                if (!e.HasIBeam || e.Blocked || !IsSourceWindow(e.Window) || IsExpired(e.ReleasedAt)) return;
-                cancellation = (_captureSession ??= new()).Token;
-                if (_captureCount++ == 0) _capturesIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                publish = _incrementalEnabled ? IncrementalTextSelected : TextSelected;
-            }
+                startCapture = _automatic.Enqueue(e, _incrementalEnabled ? IncrementalTextSelected : TextSelected);
             else if (_iconEnabled)
                 icon = _icon.Begin(e);
         }
 
-        if (cancellation.CanBeCanceled) _ = CaptureAndPublishAsync(e.Window, publish, cancellation);
+        if (startCapture) _ = _automatic.DrainAsync();
         if (icon is { } request) RequestIcon(request);
     }
 
@@ -281,45 +264,22 @@ public sealed partial class MouseSelectionService : IDisposable
     private bool IsExpired(long releasedAt) =>
         Environment.TickCount64 - releasedAt > Math.Max(SelectionGesture.StartLimitMs, _settings.SelectedTextFetchTimeoutMs);
 
-    private async Task<string?> CaptureSelectedTextAsync(nint window, CancellationToken cancellation)
+    private async Task<string?> CaptureSelectedTextAsync(nint window, CancellationToken cancellation,
+        MouseSelectionAutomatic.Request? automatic = null)
     {
         using var activity = App.BeginActivity();
         await _captureLock.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
             cancellation.ThrowIfCancellationRequested();
-            if (!IsSourceWindow(window)) return null;
+            if (!IsSourceWindow(window) || (automatic != null && IsExpired(automatic.ReleasedAt))) return null;
             var timeout = Math.Max(1, _settings.SelectedTextFetchTimeoutMs);
-            var text = await _getSelectedTextAsync(timeout, cancellation).ConfigureAwait(false);
+            var read = _getSelectedTextAsync(timeout, cancellation);
+            if (automatic != null) automatic.Read = read;
+            var text = await read.ConfigureAwait(false);
             return !cancellation.IsCancellationRequested && IsSourceWindow(window) ? text : null;
         }
         finally { _captureLock.Release(); }
-    }
-
-    private async Task CaptureAndPublishAsync(nint window, EventHandler<string>? handler, CancellationToken cancellation)
-    {
-        try
-        {
-            var text = await CaptureSelectedTextAsync(window, cancellation).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(text) && !cancellation.IsCancellationRequested)
-                handler?.Invoke(this, text);
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to capture selected text from the mouse selection workflow.");
-        }
-        finally
-        {
-            lock (_stateLock)
-            {
-                if (--_captureCount == 0)
-                {
-                    _capturesIdle!.TrySetResult();
-                    _capturesIdle = null;
-                }
-            }
-        }
     }
 
     private void StopHookWhenIdle()
