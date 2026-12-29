@@ -1,6 +1,6 @@
 use clap::{ArgMatches, ValueEnum};
 use std::error::Error;
-use std::fs;
+use std::io::Write;
 use std::path::Path;
 use std::process::Command as ProcessCommand;
 #[cfg(target_os = "windows")]
@@ -130,23 +130,17 @@ fn create_task(
 
     let xml_content = generate_task_xml(task_name, program, &work_dir, description, run_level)?;
 
-    let temp_xml_path = format!("temp_task_{}.xml", task_name);
-    fs::write(&temp_xml_path, xml_content)?;
+    let temp_xml_path = write_task_xml(&xml_content)?;
 
     if verbose {
-        println!("📄 已生成临时XML文件: {}", temp_xml_path);
+        println!("📄 已生成临时XML文件: {}", temp_xml_path.display());
     }
-
-    let create_args = vec!["/Create", "/XML", &temp_xml_path, "/TN", task_name, "/F"];
 
     let output = ProcessCommand::new("schtasks")
-        .args(&create_args)
+        .args(["/Create", "/XML"])
+        .arg(&temp_xml_path)
+        .args(["/TN", task_name, "/F"])
         .output()?;
-
-    let _ = fs::remove_file(&temp_xml_path);
-    if verbose {
-        println!("🗑️ 已删除临时XML文件: {}", temp_xml_path);
-    }
 
     if output.status.success() {
         println!("✅ 任务计划创建成功: {}", task_name);
@@ -213,6 +207,25 @@ fn list_tasks(verbose: bool) -> Result<(), Box<dyn Error>> {
 }
 
 #[cfg(target_os = "windows")]
+fn write_task_xml(xml: &str) -> std::io::Result<tempfile::TempPath> {
+    // schtasks 会按系统代码页读取无 BOM 的文件，按声明写入带 BOM 的 UTF-16LE。
+    let bytes: Vec<u8> = std::iter::once(0xfeff)
+        .chain(xml.encode_utf16())
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let mut file = tempfile::Builder::new().suffix(".xml").tempfile()?;
+    file.write_all(&bytes)?;
+    Ok(file.into_temp_path())
+}
+
+#[cfg(target_os = "windows")]
+fn escape_xml_text(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+#[cfg(target_os = "windows")]
 fn generate_task_xml(
     task_name: &str,
     program: &str,
@@ -274,7 +287,13 @@ fn generate_task_xml(
     </Exec>
   </Actions>
 </Task>"#,
-        current_time, description, task_name, user_sid, run_level_value, program, working_dir
+        current_time,
+        escape_xml_text(description),
+        escape_xml_text(task_name),
+        user_sid,
+        run_level_value,
+        escape_xml_text(program),
+        escape_xml_text(working_dir),
     );
 
     Ok(xml_content)
@@ -299,7 +318,30 @@ fn get_current_user_sid() -> Result<String, Box<dyn Error>> {
 
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
-    use super::generate_task_xml;
+    use super::{generate_task_xml, write_task_xml};
+
+    #[test]
+    fn task_file_preserves_unicode_paths_and_escapes_xml() {
+        let xml = generate_task_xml(
+            "STranslateSkipUAC",
+            r"C:\翻译 & Tools\STranslate.exe",
+            r"C:\翻译 & Tools",
+            "<STranslate>",
+            "highest",
+        )
+        .unwrap();
+        let path = write_task_xml(&xml).unwrap();
+        let bytes = std::fs::read(path).unwrap();
+        assert!(bytes.starts_with(&[0xff, 0xfe]));
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        let decoded = String::from_utf16(&units).unwrap();
+        assert!(decoded.contains(r"<Command>C:\翻译 &amp; Tools\STranslate.exe</Command>"));
+        assert!(decoded.contains(r"<WorkingDirectory>C:\翻译 &amp; Tools</WorkingDirectory>"));
+        assert!(decoded.contains("<Description>&lt;STranslate&gt;</Description>"));
+    }
 
     // 跳过 UAC 的任务要一直开着，不能带 72 小时的运行上限。
     #[test]

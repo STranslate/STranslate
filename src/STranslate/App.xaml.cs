@@ -481,7 +481,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
             if (UACHelper.IsUserAdministrator())
                 return false;
 
-            // 如果是跳过UAC管理员模式,则检查,如果缺失则先创建计划任务
+            // 启动前补建或更新计划任务，让本次启动就使用新的运行时限。
             if (mode == StartMode.SkipUACAdmin)
             {
                 UACHelper.Create();
