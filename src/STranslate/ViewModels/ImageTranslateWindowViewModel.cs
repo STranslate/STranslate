@@ -365,7 +365,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
             return;
         }
 
-        await ttsSvc.PlayAudioAsync(text, cancellationToken);
+        await TtsService.TryPlayAsync(ttsSvc, text, cancellationToken);
     }
 
     [RelayCommand]

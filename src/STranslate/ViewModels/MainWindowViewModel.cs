@@ -1548,11 +1548,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         try
         {
-            await ttsSvc.PlayAudioAsync(text, cancellationToken);
-        }
-        catch (TaskCanceledException)
-        {
-            _snackbar.ShowInfo(_i18n.GetTranslation("TtsCancelled"));
+            if (!await TtsService.TryPlayAsync(ttsSvc, text, cancellationToken))
+                _snackbar.ShowInfo(_i18n.GetTranslation("TtsCancelled"));
         }
         catch (Exception ex)
         {
@@ -1605,11 +1602,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             CursorHelper.Execute();
-            await ttsSvc.PlayAudioAsync(text, cancellationToken);
+            await TtsService.TryPlayAsync(ttsSvc, text, cancellationToken);
         }
-        catch (TaskCanceledException)
+        catch (TaskCanceledException ex)
         {
-            // Ignore
+            _logger.LogError(ex, "静默朗读请求超时或被服务取消");
         }
         finally
         {

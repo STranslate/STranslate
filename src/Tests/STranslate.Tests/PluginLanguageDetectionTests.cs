@@ -1,6 +1,8 @@
 using STranslate.Core;
 using STranslate.Helpers;
 using STranslate.Plugin;
+using STranslate.Services;
+using System.Windows.Controls;
 
 namespace STranslate.Tests;
 
@@ -52,6 +54,51 @@ public class PluginLanguageDetectionTests
             () => context.DetectLanguageAsync("Sample text", cancellationToken));
 
         Assert.Equal(cancellationToken, exception.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CancelDuringDetectionStopsTtsEvenWhenDetectorReturnsAuto()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var response = new TaskCompletionSource<LangEnum>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var options = CreateOptions(LanguageDetectorType.Baidu);
+        Task<LangEnum> Detect(string text, LangDetectOptions settings, CancellationToken token)
+        {
+            Assert.Equal("Sample text", text);
+            Assert.Equal(options, settings);
+            Assert.Equal(cancellation.Token, token);
+            return response.Task;
+        }
+
+        using var plugin = new TtsPlugin((text, token) =>
+            LanguageDetector.DetectSourceLanguageAsync(text, token, options, Detect));
+        var playback = TtsService.TryPlayAsync(plugin, "Sample text", cancellation.Token);
+        Assert.False(playback.IsCompleted);
+
+        cancellation.Cancel();
+        response.SetResult(LangEnum.Auto);
+
+        Assert.False(await playback);
+    }
+
+    [Fact]
+    public async Task TtsDoesNotTreatPluginTimeoutAsUserCancellation()
+    {
+        var timeout = new TaskCanceledException("模拟插件请求超时");
+        using var plugin = new TtsPlugin((_, _) => Task.FromException(timeout));
+
+        var exception = await Assert.ThrowsAsync<TaskCanceledException>(() =>
+            TtsService.TryPlayAsync(plugin, "Sample text", CancellationToken.None));
+
+        Assert.Same(timeout, exception);
+    }
+
+    private sealed class TtsPlugin(Func<string, CancellationToken, Task> play) : ITtsPlugin
+    {
+        public Task PlayAudioAsync(string text, CancellationToken cancellationToken = default) => play(text, cancellationToken);
+        public void Init(IPluginContext context) { }
+        public Control GetSettingUI() => throw new NotSupportedException();
+        public void Dispose() { }
     }
 
     private static LangDetectOptions CreateOptions(LanguageDetectorType detector) =>

@@ -318,7 +318,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await ttsSvc.PlayAudioAsync(text, cancellationToken);
+        await TtsService.TryPlayAsync(ttsSvc, text, cancellationToken);
     }
 
     [RelayCommand]

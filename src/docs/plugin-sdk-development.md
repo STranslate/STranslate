@@ -145,7 +145,9 @@ public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
 
 `ForSettings` 监听 ViewModel 的 `Url` 和 `ApiKey` 属性通知，在来源变化时取消请求并清空远程候选。ViewModel 的 `Dispose()` 中调用 `_modelPicker?.Dispose()`。OCR 在请求中传入 `requireVision: true`。自定义供应商在同一处传入自己的目录方法即可。
 
-### 文本语种检测
+### 文本语种检测（SDK 1.0.17）
+
+编译插件和运行插件的宿主都需要使用 `STranslate.Plugin` 1.0.17 或更高版本。宿主加载自己的 SDK，在旧宿主上直接调用此方法会抛出 `MissingMethodException`。
 
 ```csharp
 LangEnum language = await context.DetectLanguageAsync(text, cancellationToken);
@@ -154,7 +156,7 @@ LangEnum language = await context.DetectLanguageAsync(text, cancellationToken);
 - `IPluginContext.DetectLanguageAsync` 使用宿主当前的文本语种检测设置，独立于翻译的源语种、目标语种和失败回退设置。
 - 空白文本或识别失败返回 `LangEnum.Auto`，调用方取消时抛出 `OperationCanceledException`。
 - 宿主选择在线检测器时，传入的文本会发送给对应的检测服务。本地检测器只按字符比例区分简体中文和英文。
-- 调用此接口需要包含该 API 的 SDK 和宿主版本。`ITtsPlugin.PlayAudioAsync` 仍接收原有的文本和取消令牌，TTS 插件可在需要识别语种时调用此接口。
+- TTS 插件可根据检测结果选择音色。将 `ITtsPlugin.PlayAudioAsync` 收到的取消令牌传给检测和播放操作，用户停止朗读时让取消异常传回宿主。
 
 ### 音频播放接口
 - 新插件优先调用 `AudioPlayer.PlayAsync(AudioData, cancellationToken)` 并显式声明 `AudioFormat`。

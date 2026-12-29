@@ -1,5 +1,10 @@
 Reference this package to develop a plugin for [STranslate](https://github.com/STranslate/STranslate).
 
+## v1.0.17
+
+- 新增 `IPluginContext.DetectLanguageAsync(text, cancellationToken)`，插件可使用宿主配置的检测器识别文本语种。选择在线检测器时，宿主会将文本发送给对应服务。
+- 调用该接口需要宿主内置 SDK 1.0.17 或更高版本。空白文本或识别失败返回 `LangEnum.Auto`，调用方取消时抛出 `OperationCanceledException`。
+
 ## v1.0.16
 
 - 新增可取消的 WPF 模型选择器、供应商目录预设和自定义目录委托。

@@ -104,13 +104,15 @@ public class LanguageDetector
     internal static async Task<LangEnum> DetectSourceLanguageAsync(
         string text,
         CancellationToken cancellationToken = default,
-        LangDetectOptions? options = null)
+        LangDetectOptions? options = null,
+        Func<string, LangDetectOptions, CancellationToken, Task<LangEnum>>? detect = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(text))
             return LangEnum.Auto;
 
-        var detected = await DetectAsync(text, options ?? GetDefaultOptions(), cancellationToken).ConfigureAwait(false);
+        detect ??= DetectAsync;
+        var detected = await detect(text, options ?? GetDefaultOptions(), cancellationToken).ConfigureAwait(false);
 
         // 在线检测器可能将请求取消视为识别失败，插件仍应收到调用方的取消信号。
         cancellationToken.ThrowIfCancellationRequested();
