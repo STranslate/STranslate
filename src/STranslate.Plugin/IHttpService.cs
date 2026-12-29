@@ -131,7 +131,8 @@ public interface IHttpService
     /// Post请求
     /// </summary>
     /// <param name="url"></param>
-    /// <param name="content"></param>
+    /// <param name="content">字符串原样发送，其他对象序列化为 JSON。传入 <see cref="System.Net.Http.HttpContent"/>
+    /// 时保留其内容头并直接发送，由宿主在本次请求结束时释放。宿主日志省略请求体和响应体，HTTP 错误不附带响应正文。</param>
     /// <param name="options"></param>
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
@@ -142,7 +143,7 @@ public interface IHttpService
     /// </summary>
     /// <typeparam name="T"></typeparam>
     /// <param name="url"></param>
-    /// <param name="content"></param>
+    /// <param name="content">同非泛型 PostAsync，传入的 <see cref="System.Net.Http.HttpContent"/> 由宿主发送并释放。</param>
     /// <param name="options"></param>
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
@@ -267,7 +268,8 @@ public interface IHttpService
     /// </summary>
     /// <param name="serviceName"></param>
     /// <param name="url"></param>
-    /// <param name="content"></param>
+    /// <param name="content">命名客户端将对象和字符串序列化为 JSON。传入 <see cref="System.Net.Http.HttpContent"/>
+    /// 时保留其内容头并直接发送，由宿主在本次请求结束时释放。宿主日志省略请求体和响应体，HTTP 错误不附带响应正文。</param>
     /// <param name="options"></param>
     /// <param name="cancellationToken"></param>
     /// <returns></returns>

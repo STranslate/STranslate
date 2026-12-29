@@ -247,6 +247,7 @@
     <sys:String x:Key="AsImTranSvc">Görsel Çeviri Olarak</sys:String>
     <sys:String x:Key="ImTranOcrService">Görsel OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">Görsel OCR Olarak</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">Görsel çevirisi için metin koordinatlarını döndürebilen bir OCR hizmeti gerekir.</sys:String>
     <sys:String x:Key="TransExecMode">Çeviri Modu</sys:String>
     <sys:String x:Key="TransExecAutomatic">Otomatik Yürüt</sys:String>
     <sys:String x:Key="TransExecManual">Manuel Yürüt</sys:String>
@@ -380,6 +381,7 @@
     <sys:String x:Key="DeleteAllHistory">Tümünü Sil</sys:String>
     <sys:String x:Key="ExportAllHistory">Tümünü Dışa Aktar</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">Tümünü Seç / Temizle</sys:String>
+    <sys:String x:Key="HistorySelected">Seçilen</sys:String>
     <sys:String x:Key="NoHistorySelected">Geçmiş seçilmedi</sys:String>
     <sys:String x:Key="ExportSuccess">Dışa aktarma başarılı</sys:String>
     <sys:String x:Key="ExportFailed">Dışa aktarma başarısız</sys:String>
@@ -774,7 +776,7 @@
     <sys:String x:Key="PluginDeleteForRestart">Eklenti silinmek üzere işaretlendi. Etkin olması için yeniden başlatın.</sys:String>
     <sys:String x:Key="Ok">Tamam</sys:String>
     <sys:String x:Key="PluginUpgrade">Eklenti Yükseltme</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">{0} eklentisi zaten {1} sürümüyle yüklü. Yükseltilsin mi?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">{0} eklentisinin {1} sürümü yüklü. {2} sürümüne yükseltilsin mi?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Eklenti yükseltmesi hazır, yeniden başlatıldığında etkili olacak.</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Eklenti yükseltmesi başarısız</sys:String>
     <sys:String x:Key="RestartNow">Şimdi Yeniden Başlat</sys:String>
@@ -871,7 +873,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">OCR hizmeti alınamıyor</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCR hizmeti yapılandırılmamış veya etkin değil. Bu özelliği kullanmadan önce "Ayarlar-Hizmetler-Metin Tanıma" bölümüne gidin.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Görsel çeviri OCR hizmeti alınamıyor</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Görsel çeviri OCR hizmeti yapılandırılmamış ve kullanılabilir OCR hizmeti yok. Lütfen "Ayarlar-Hizmetler-Metin Tanıma" bölümüne gidin.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Görsel çeviri için OCR hizmeti kullanılamıyor. Tekrar deneyin veya Ayarlar → Hizmetler → Metin Tanıma bölümünde metin koordinatlarını sağlayan bir hizmet seçin.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Değiştirme çevirisi hizmeti alınamıyor</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">Değiştirme çevirisi hizmeti yapılandırılmamış veya etkin değil. Bu özelliği kullanmadan önce "Ayarlar-Hizmetler-Metin Çevirisi" bölümüne gidin.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">Dil algılama başarısız</sys:String>
@@ -926,6 +928,12 @@
     <sys:String x:Key="ImageTranslatePinnedCopyAll">Tüm metni kopyala</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">Orijinal resmi göster</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">Çeviriyi göster</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">Görsel çeviri: OCR hizmeti değiştiğinde hemen çevir</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">Görsel çeviri: çeviri hizmeti değiştiğinde hemen çevir</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">Görsel çeviri: dil değiştiğinde hemen çevir</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">Görsel çeviri: metin bölümlendirme yöntemi değiştiğinde hemen çevir</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">OCR penceresi: hizmet değiştiğinde metni hemen tanı</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">OCR penceresi: dil değiştiğinde metni hemen tanı</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">Çeviri öncesi değiştirme</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">Ana pencere çevirisi, sözlük araması, yerine çeviri ve görsel çevirisinden önce metni değiştirir.</sys:String>

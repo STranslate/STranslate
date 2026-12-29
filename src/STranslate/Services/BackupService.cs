@@ -153,6 +153,7 @@ public class BackupService(Settings Settings,
 
     public async Task PostWebDavBackupAsync(string filePath)
     {
+        using var activity = App.BeginActivity();
         var fileName = Path.GetFileName(filePath);
         notification.Show(i18n.GetTranslation("Prompt"), i18n.GetTranslation("BackupUploading"));
         logger.LogInformation("Backup|PostWebDavBackupAsync|Uploading File: {FileName}", fileName);
@@ -195,6 +196,7 @@ public class BackupService(Settings Settings,
 
     public async Task WebDavRestoreAsync(Window owner)
     {
+        using var activity = App.BeginActivity();
         var (isSuccess, client, message) = await CreateWebDavClientAsync();
         if (!isSuccess || client is null)
         {
@@ -352,6 +354,7 @@ public class BackupService(Settings Settings,
 
     public async Task PostS3BackupAsync(string filePath)
     {
+        using var activity = App.BeginActivity();
         var fileName = Path.GetFileName(filePath);
         notification.Show(i18n.GetTranslation("Prompt"), i18n.GetTranslation("BackupUploading"));
         logger.LogInformation("Backup|PostS3BackupAsync|Uploading File: {FileName}", fileName);
@@ -394,6 +397,7 @@ public class BackupService(Settings Settings,
 
     public async Task S3RestoreAsync(Window owner)
     {
+        using var activity = App.BeginActivity();
         var (isSuccess, client, message) = await CreateS3ClientAsync();
         if (!isSuccess || client is null)
         {

@@ -11,12 +11,15 @@ public class ServicePanelItemSelector : DataTemplateSelector
     public DataTemplate? TranslateTemplate { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container)
-        => item is Service service
-            ? service.Plugin switch
-            {
-                ITranslatePlugin => TranslateTemplate,
-                IDictionaryPlugin => DictionaryTemplate,
-                _ => NormalTemplate,
-            }
-            : NormalTemplate;
+    {
+        if (item is not Service service)
+            return NormalTemplate;
+
+        if (service.Supports<ITranslatePlugin>())
+            return TranslateTemplate;
+        if (service.Supports<IDictionaryPlugin>())
+            return DictionaryTemplate;
+
+        return NormalTemplate;
+    }
 }

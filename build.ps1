@@ -53,20 +53,6 @@ if (Test-Path $artifactPath) {
     Remove-Item -Path $artifactPath -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# 更新 Fody 配置文件
-Log "正在更新 FodyWeavers..."
-
-$src = "./src/STranslate/FodyWeavers.Release.xml"
-$bak = "./src/STranslate/FodyWeavers.xml.bak"
-$dst = "./src/STranslate/FodyWeavers.xml"
-
-if (Test-Path $src) {
-    Copy-Item $src $bak -Force
-    Move-Item -Path $bak -Destination $dst -Force
-} else {
-    Log "未找到 $src，跳过更新。" "Red"
-}
-
 # 构建解决方案
 Log "正在重新生成解决方案..."
 $ridArgs = @()
@@ -81,14 +67,9 @@ dotnet build .\src\STranslate.slnx `
   /p:InformationalVersion=$CleanVersion
 $buildExit = $LASTEXITCODE
 
-
-# 还原 FodyWeavers.xml
-Log "正在还原 FodyWeavers.xml SolutionAssemblyInfo.cs..."
-git restore $dst $asmInfo
-if ($buildExit -ne 0) {
-    Log "构建失败 (exit code $buildExit)" "Red"
-    exit $buildExit
-}
+# 还原版本号
+Log "正在还原 SolutionAssemblyInfo.cs..."
+git restore $asmInfo
 
 # 清理插件目录中多余文件
 Log "正在清理多余的 STranslate.Plugin 文件..."

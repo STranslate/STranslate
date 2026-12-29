@@ -49,6 +49,7 @@
     <!--    </ItemGroup>-->
 
     <ItemGroup>
+        <Compile Include="..\Shared\StreamingTextBuffer.cs" Link="StreamingTextBuffer.cs" />
         <ProjectReference Include="..\..\STranslate.Plugin\STranslate.Plugin.csproj" />
     </ItemGroup>
 

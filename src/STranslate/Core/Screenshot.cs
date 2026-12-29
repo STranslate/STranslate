@@ -10,6 +10,7 @@ public class Screenshot(Settings settings, PinnedWindowController pinnedWindowCo
 
     public Bitmap? GetScreenshot()
     {
+        using var activity = App.BeginActivity();
         if (ScreenGrabber.IsCapturing)
             return default;
         var bitmap = ScreenGrabber.CaptureDialog(settings.ShowScreenshotAuxiliaryLines);
@@ -25,6 +26,7 @@ public class Screenshot(Settings settings, PinnedWindowController pinnedWindowCo
 
     public async Task<ScreenshotCaptureResult?> GetScreenshotCaptureAsync()
     {
+        using var activity = App.BeginActivity();
         await using var captureScope = await pinnedWindowController.BeginCaptureAsync();
 
         if (captureScope == null || ScreenGrabber.IsCapturing)
@@ -57,6 +59,7 @@ public class Screenshot(Settings settings, PinnedWindowController pinnedWindowCo
 
     private async Task<Bitmap?> CaptureBitmapAsync()
     {
+        using var activity = App.BeginActivity();
         await using var captureScope = await pinnedWindowController.BeginCaptureAsync();
 
         if (captureScope == null || ScreenGrabber.IsCapturing)

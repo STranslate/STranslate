@@ -46,16 +46,22 @@
 ### OCR 窗口执行
 设置 → 通用 → 立即翻译提供 `OcrOnServiceChanged` 和 `OcrOnLanguageChanged`，分别控制切换 OCR 服务、`OcrWindowOcrLanguage` 后是否使用当前图片立即重新识别。两个开关默认开启；没有图片、正在执行或 ViewModel 已释放时不触发，不影响截图翻译和静默 OCR。
 
-1. `OcrWindowViewModel.ExecuteAsync(bitmap)` 设置执行态并清理旧结果。
+1. `OcrWindowViewModel.ExecuteAsync(bitmap)` 设置执行态并清理旧结果。原图及独立二维码入口使用 `Utilities.ToDisplayBitmapSource()` 创建独立、冻结的显示图。BMP、PNG 直接复制像素，JPEG 先按原画质编解码再复制，窗口不保留编码流。高、中、低画质的 OCR 请求仍分别由原始位图编码为 BMP、PNG、JPEG。
 2. 并行执行 OCR 服务和本地二维码解码。
 3. 调用当前启用的 OCR 服务：
    `RecognizeAsync(new OcrRequest(data, Settings.OcrWindowOcrLanguage, bitmap.Width, bitmap.Height))`。
 4. OCR 返回后调用 `Utilities.PrepareOcrResult()`；如果插件只填充结构化 `Regions`，宿主会投影出兼容的 `OcrContents`。
-5. 生成原图/标注图、`OcrWords` 和 `Result` 文本；二维码命中不会自动展开右侧结果面板，面板显示仍由 `Settings.IsOcrShowingTextControl` 控制；手动打开后可复制完整内容，`http` / `https` 内容还可直接打开。
+5. 生成 `OcrWords` 和 `Result` 文本，用 [OcrAnnotation](../STranslate/Helpers/OcrAnnotation.cs) 保存原图引用和识别框坐标。二维码命中不会自动展开右侧结果面板，面板显示仍由 `Settings.IsOcrShowingTextControl` 控制。手动打开后可复制完整内容，`http` / `https` 内容还可直接打开。
    同时会在二维码坐标区域显示随图片缩放的矢量内容覆盖层；覆盖文本可使用图片文本选择交互复制，最多显示 80 个 Unicode 文本元素，完整内容不受影响。
 6. 纯二维码截图同样视为识别成功，不显示误导性的 OCR 失败提示；只有 OCR 和二维码均无结果时才提示失败。
-7. `Settings.IsOcrShowingAnnotated` 决定显示原图还是标注图。
+7. `Settings.IsOcrShowingAnnotated` 决定显示原图还是标注图。首次需要标注图时才按源图像素尺寸绘制并冻结，重复切换复用同一张图。没有识别框时直接显示原图。重试、换图和关闭窗口时清除旧标注。
 8. “保存图片”捕获命令触发时的 `DisplayImage`，因此原图模式保存原图，标注模式保存当前 OCR 标注图；窗口缩放和文字选择高亮不会进入结果。
+9. 重新识别时，`Utilities.ToBitmapForRetry()` 在无损模式下将显示图像素直接复制到临时 GDI+ 位图，保留 DPI 和透明度。低画质沿用原 JPEG 重试编码设置。图片翻译窗口使用同一转换路径。
+
+## Google OCR 上传
+- [Google OCR](../Plugins/STranslate.Plugin.Ocr.Google/Main.cs) 将原始图像字节交给 [GoogleOcrContent](../Plugins/STranslate.Plugin.Ocr.Google/GoogleOcrContent.cs)，经宿主 `PostAsync()` 发送到 `/v1/images:annotate`。保留 `TEXT_DETECTION` 和 `requests[0].image.content`，请求体是有确定长度的单份 JSON。
+- 每次读取最多 48 KiB 图片，编码到租用的 64 KiB 缓冲区，再写入请求流。完整块按 3 字节对齐，仅末块需要处理 Base64 填充。每次写入传递取消令牌，退出时清空并归还缓冲区。
+- HTTP 错误保留状态码。接口返回顶层或单图错误时只展示数字错误码，避免回显原图、密钥和识别内容。成功时仍跳过整图聚合文本，读取词级标注与坐标。
 
 ## OCR 结果模型
 - `OcrResult.OcrContents`：兼容旧插件的扁平 OCR 文本块列表。

@@ -21,4 +21,45 @@ public class OcrWord
     public int StartIndexInFullText { get; set; }
 
     public int EndIndexInFullText => StartIndexInFullText + Text.Length;
+
+    internal virtual bool HasCharacterBoxes => false;
+
+    internal virtual IReadOnlyList<OcrWord> GetCharacters() => [this];
+
+    internal virtual OcrWord CloneForSelection() => (OcrWord)MemberwiseClone();
+}
+
+/// <summary>复用绘制项的排版信息。块内偏移固定，全文索引由分组完成后统一分配。</summary>
+internal sealed class OcrTranslatedLine(ImageTranslateOverlayItem item, int offset) : OcrWord
+{
+    private IReadOnlyList<OcrWord>? _characters;
+
+    internal override bool HasCharacterBoxes => _characters != null;
+
+    internal override IReadOnlyList<OcrWord> GetCharacters()
+    {
+        if (_characters != null)
+            return _characters;
+
+        var characters = OcrWordBuilder.CreateFromFormattedText(
+            Text, item.FormattedText, item.TextPosition, item.Plan.TextClipRect,
+            scaleFactor: 1, preserveClippedText: true, textOffset: offset);
+
+        for (var i = 0; i < characters.Count; i++)
+        {
+            var character = characters[i];
+            character.StartIndexInFullText = StartIndexInFullText + i;
+            character.ParagraphIndex = ParagraphIndex;
+            if (!character.BoundingBox.IsEmpty)
+                character.VisualLineIndex = VisualLineIndex;
+        }
+        return _characters = characters;
+    }
+
+    internal override OcrWord CloneForSelection()
+    {
+        var copy = (OcrTranslatedLine)MemberwiseClone();
+        copy._characters = null;
+        return copy;
+    }
 }

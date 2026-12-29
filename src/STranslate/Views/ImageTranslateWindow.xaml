@@ -290,6 +290,7 @@
                             Margin="0,0,8,0"
                             VerticalAlignment="Center"
                             DisplayMemberPath="DisplayName"
+                            DropDownOpened="OnOcrOptionsOpened"
                             ItemsSource="{Binding OcrEngines}"
                             SelectedItem="{Binding SelectedOcrEngine}"
                             ToolBar.OverflowMode="AsNeeded" />

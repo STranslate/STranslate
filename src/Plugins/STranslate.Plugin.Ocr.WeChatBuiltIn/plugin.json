@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.1",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["IOcrPlugin"],
   "ExecuteFileName": "STranslate.Plugin.Ocr.WeChatBuiltIn.dll",
   "IconPath": "icon.png"
 }

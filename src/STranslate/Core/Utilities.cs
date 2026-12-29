@@ -20,6 +20,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Windows.Win32;
 using Windows.Win32.Graphics.Gdi;
+using DrawingPixelFormat = System.Drawing.Imaging.PixelFormat;
 
 namespace STranslate.Core;
 
@@ -445,6 +446,92 @@ public class Utilities
 
     #region BitmapUtils
 
+    /// <summary>创建独立的冻结显示图，原位图释放后窗口和贴图仍可共用像素。</summary>
+    public static BitmapSource ToDisplayBitmapSource(Bitmap bitmap, ImageFormat imageFormat)
+    {
+        ArgumentNullException.ThrowIfNull(bitmap);
+        ArgumentNullException.ThrowIfNull(imageFormat);
+
+        if (!ImageFormat.Bmp.Equals(imageFormat) && !ImageFormat.Png.Equals(imageFormat))
+        {
+            // 保留原有 JPEG 编码质量与解码效果。只复制解码后的像素，避免长期持有 StreamSource。
+            var decoded = new WriteableBitmap(ToBitmapImage(bitmap, imageFormat));
+            decoded.Freeze();
+            return decoded;
+        }
+
+        // 无损显示路径直接复制像素。索引色等格式由 GDI+ 在锁定时展开为 BGRA。
+        var (drawingFormat, displayFormat) = bitmap.PixelFormat switch
+        {
+            DrawingPixelFormat.Format24bppRgb => (DrawingPixelFormat.Format24bppRgb, PixelFormats.Bgr24),
+            DrawingPixelFormat.Format32bppRgb => (DrawingPixelFormat.Format32bppRgb, PixelFormats.Bgr32),
+            DrawingPixelFormat.Format32bppPArgb => (DrawingPixelFormat.Format32bppPArgb, PixelFormats.Pbgra32),
+            _ => (DrawingPixelFormat.Format32bppArgb, PixelFormats.Bgra32)
+        };
+        static double Dpi(float value) => float.IsFinite(value) && value > 0 ? value : 96;
+        var dpiX = Dpi(bitmap.HorizontalResolution);
+        var dpiY = Dpi(bitmap.VerticalResolution);
+        var bounds = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
+        var data = bitmap.LockBits(bounds, ImageLockMode.ReadOnly, drawingFormat);
+        try
+        {
+            BitmapSource source;
+            if (data.Stride > 0)
+            {
+                source = BitmapSource.Create(data.Width, data.Height, dpiX, dpiY, displayFormat, null,
+                    data.Scan0, checked(data.Stride * data.Height), data.Stride);
+            }
+            else
+            {
+                // WPF 只接受正步幅。Scan0 指向逻辑首行，后面的行位于更低的地址。
+                var copy = new WriteableBitmap(data.Width, data.Height, dpiX, dpiY, displayFormat, null);
+                var row = new Int32Rect(0, 0, data.Width, 1);
+                var stride = checked(-data.Stride);
+                for (var y = 0; y < data.Height; y++)
+                    copy.WritePixels(row, data.Scan0 + checked(y * data.Stride), stride, stride, 0, y);
+                source = copy;
+            }
+
+            source.Freeze();
+            return source;
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+    }
+
+    /// <summary>重试时从显示图复制像素，无损路径不再中转整张编码图，也不丢弃透明度。</summary>
+    internal static Bitmap ToBitmapForRetry(BitmapSource source, BitmapEncoder encoder)
+    {
+        // 低画质模式仍沿用重试时的 JPEG 质量设置。
+        if (encoder is JpegBitmapEncoder) return ToBitmap(source, encoder);
+
+        var pixels = source.Format == PixelFormats.Bgra32
+            ? source : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        var bitmap = new Bitmap(pixels.PixelWidth, pixels.PixelHeight, DrawingPixelFormat.Format32bppArgb);
+        try
+        {
+            bitmap.SetResolution((float)pixels.DpiX, (float)pixels.DpiY);
+            var bounds = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
+            var data = bitmap.LockBits(bounds, ImageLockMode.WriteOnly, bitmap.PixelFormat);
+            try
+            {
+                pixels.CopyPixels(Int32Rect.Empty, data.Scan0, checked(data.Stride * data.Height), data.Stride);
+            }
+            finally
+            {
+                bitmap.UnlockBits(data);
+            }
+            return bitmap;
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+    }
+
     public static BitmapImage ToBitmapImage(Bitmap bitmap, ImageFormat? imageFormat = default)
     {
         using var memory = new MemoryStream();
@@ -512,7 +599,8 @@ public class Utilities
         imageFormat ??= ImageFormat.Png; // 默认使用 PNG 格式
         using var stream = new MemoryStream();
         bitmap.Save(stream, imageFormat);
-        return stream.ToArray();
+        // 整张 BMP 常一次写满缓冲区。仅在没有尾部空余字节时直接移交数组。
+        return stream.Length == stream.Capacity ? stream.GetBuffer() : stream.ToArray();
     }
 
     public static bool IsImageFile(string filePath)

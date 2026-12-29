@@ -175,7 +175,7 @@
                 <ComboBox
                     MaxWidth="140"
                     DropDownClosed="OnToolbarComboBoxDropDownClosed"
-                    DropDownOpened="OnToolbarComboBoxDropDownOpened"
+                    DropDownOpened="OnOcrOptionsOpened"
                     ItemTemplate="{StaticResource CompactToolbarServiceComboBoxItemTemplate}"
                     ItemsSource="{Binding OcrEngines}"
                     SelectedItem="{Binding SelectedOcrEngine}"

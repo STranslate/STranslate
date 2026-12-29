@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.6",
   "Website": "https://github.com/STranslate/STranslate",
+  "PluginInterfaces": ["ITranslatePlugin", "ISharedPromptPlugin"],
   "ExecuteFileName": "STranslate.Plugin.Translate.BigModel.dll",
   "IconPath": "icon.png"
 }

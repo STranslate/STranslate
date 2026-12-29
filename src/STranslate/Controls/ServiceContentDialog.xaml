@@ -133,7 +133,7 @@
                                                                         <ColumnDefinition Width="*" />
                                                                         <ColumnDefinition Width="Auto" />
                                                                     </Grid.ColumnDefinitions>
-                                                                    <Image Source="{Binding IconPath}" />
+                                                                    <control:PluginIcon Width="24" Height="24" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                                                                     <TextBlock
                                                                         Grid.Column="1"
                                                                         Margin="5,0,0,0"

@@ -1,0 +1,21 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_ApiKey">ApiKey</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_ApiKey_Placeholder">Digite sua ApiKey</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_ApiKey_Description">Digite sua chave do DeepL</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_ApiType">Endpoint da API</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_ApiType_Description">Selecione uma URL base da API do DeepL ou digite um endpoint compatível personalizado</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_CustomApiUrl_Placeholder">Digite a URL base da API, por exemplo https://api-us.deepl.com</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_InvalidApiUrl">Digite uma URL base de API HTTP(S) válida, sem parâmetros de consulta nem fragmentos</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Usage">Situação do uso</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Query">Consultar</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Query_Success">Consulta concluída</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Query_Fail">Falha na consulta</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Query_Cancel">Cancelar consulta</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Query_Error1">O uso está vazio</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_DeepL_Query_Error2">O limite de uso está vazio</sys:String>
+
+</ResourceDictionary>

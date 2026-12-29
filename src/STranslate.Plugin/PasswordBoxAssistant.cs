@@ -107,29 +107,20 @@ public static class PasswordBoxAssistant
 
     private static void PasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (sender is not PasswordBox passwordBox) return;
+        if (sender is not PasswordBox passwordBox || GetIsUpdating(passwordBox)) return;
 
-        if (_isNavigate)
-        {
-            _isNavigate = false;
-            return;
-        }
-
-        if (Application.Current is INavigation navigation && navigation.IsNavigated)
-        {
-            _isNavigate = true;
-            passwordBox.Password = GetPassword(passwordBox);
-            return;
-        }
+        // WPF 导航会清空密码框。只阻止当前控件的递归事件，不能吞掉另一窗口的输入。
         SetIsUpdating(passwordBox, true);
-        SetPassword(passwordBox, passwordBox.Password);
-        SetIsUpdating(passwordBox, false);
+        try
+        {
+            if (Application.Current is INavigation { IsNavigated: true })
+                passwordBox.Password = GetPassword(passwordBox);
+            else
+                SetPassword(passwordBox, passwordBox.Password);
+        }
+        finally
+        {
+            SetIsUpdating(passwordBox, false);
+        }
     }
-
-    /// <summary>
-    ///     <see href="https://stackoverflow.com/a/31940993/18478256"/>
-    ///     <see href="https://stackoverflow.com/questions/10783583/passwordbox-loses-its-content-on-navigation"/>
-    ///     <see href="https://www.wpfsharp.com/2011/04/08/wpf-navigationservice-blanks-passwordbox-password-which-breaks-the-mvvm-passwordhelper/"/>
-    /// </summary>
-    private static bool _isNavigate = false;
 }

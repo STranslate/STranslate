@@ -89,6 +89,18 @@
 6. `Settings.CopyAfterTranslationNotAutomatic` 为真时，手动执行完成立即复制结果；多个并发服务仍按完成顺序更新剪贴板。
 7. ESC / 关闭窗口 / 清空输入 / 新翻译入口会通过 `CancelAllOperations()` 取消所有已登记的手动单服务任务。
 
+### 主窗口服务分组
+
+[TranslationServiceViews](../STranslate/ViewModels/TranslationServiceViews.cs) 按 `TranslateService.Services` 的顺序维护两个只读集合。禁用服务不进入任一集合。已启用的钉住服务在 `TemporaryDisplay` 为假时进入 `PinnedServices`，其余已启用服务（含手动模式和词典）进入 `ResultServices`。
+
+点击钉住按钮执行临时翻译时，该服务从按钮区移入结果区。下一次整体翻译重置临时显示后，按钮恢复。启停、切换模式和排序只更新受影响的项。翻译调度和服务设置仍使用完整服务集合。
+
+### 标题栏操作与快速切换服务
+
+[标题栏](../STranslate/Controls/HeaderControl.xaml)按 `Settings.MainHeaderVisibleActions` 的顺序显示操作。[模板选择器](../STranslate/Controls/HeaderActionTemplateSelector.cs)以 [MainHeaderActions](../STranslate/Core/MainHeaderActions.cs) 的标识查找模板。历史导航占一个排序位置，包含后退和前进两个按钮。
+
+[HeaderControl](../STranslate/Controls/HeaderControl.cs) 共用一个服务切换弹层。打开时定位到当前按钮的容器，配置改变时关闭并解除定位。弹层通过 `QuickServiceItems` 列出翻译、OCR、朗读和生词本服务，保留已禁用项，方便重新启用。切换翻译服务会同步更新上面的结果区和钉住按钮。
+
 ### 翻译前替换
 作用范围：主窗口自动/手动翻译和词典查询（包括截图、划词、剪贴板等汇入主窗口的取词入口）、替换翻译、图片翻译的各文本块。规则仅处理发送文本，保留输入原文；OCR 识别过程、回译、朗读、生词本保存及历史展示不执行规则。查看历史使用当时快照，从历史重新发起翻译则使用当前规则。设置卡片列出适用功能；规则弹窗顶部只显示一句摘要，完整范围移至开关旁的“适用范围”提示，悬停 100 ms 查看。
 
@@ -115,6 +127,12 @@
 | 翻译/词典插件 | 将执行结果写入调用方提供的结果对象 | 复用或替换主窗口绑定的结果对象 |
 
 `TranslationResultCoordinator` 和 `TranslationOperation` 都是主程序内部类型，不属于插件 SDK；`ITranslatePlugin`、`IDictionaryPlugin` 和结果类型的公共接口保持不变。
+
+### 内置 OpenAI 和 BigModel 的流式显示
+
+两个插件编译时共用 [StreamingTextBuffer](../Plugins/Shared/StreamingTextBuffer.cs)。每次翻译独立累积文本，首个有效分片立即写入调用方提供的临时 `TranslateResult.Text`。之后按上一次发布的时间合并 50 ms 内的分片，最多挂起一个延时任务。即使下一片尚未到达，已收到的文本也会在延时结束时发布。流正常结束时立即写入尚未发布的尾部。
+
+OpenAI 仍跳过推理标签内的内容和开头的纯空白分片，验证接口只检查是否收到有效文本。BigModel 保留空白和已有文本前缀。失败、取消时不补发尾部，释放缓冲区前会停止并等待延时任务退出。主窗口仍由 `TranslationResultCoordinator.Forward()` 根据通道和操作标识决定能否更新可见结果。
 
 ### 标准调用方式
 

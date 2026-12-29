@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using STranslate.Plugin.Ocr.Google.View;
 using STranslate.Plugin.Ocr.Google.ViewModel;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Controls;
 
@@ -8,7 +9,6 @@ namespace STranslate.Plugin.Ocr.Google;
 
 public class Main : ObservableObject, IOcrPlugin
 {
-    private Control? _settingUi;
     private SettingsViewModel? _viewModel;
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
@@ -20,8 +20,7 @@ public class Main : ObservableObject, IOcrPlugin
     public Control GetSettingUI()
     {
         _viewModel ??= new SettingsViewModel(Context, Settings);
-        _settingUi ??= new SettingsView { DataContext = _viewModel };
-        return _settingUi;
+        return new SettingsView { DataContext = _viewModel };
     }
 
     public void Init(IPluginContext context)
@@ -36,42 +35,33 @@ public class Main : ObservableObject, IOcrPlugin
 
     public async Task<OcrResult> RecognizeAsync(OcrRequest request, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // 构造请求 URL: {Url}/v1/images:annotate?key={ApiKey}
         var uriBuilder = new UriBuilder(Settings.Url)
         {
             Path = "/v1/images:annotate",
-            Query = $"key={Settings.ApiKey}"
+            Query = $"key={Uri.EscapeDataString(Settings.ApiKey)}"
         };
 
-        // 构造请求体
-        var base64Str = Convert.ToBase64String(request.ImageData);
-        const string ocrType = "TEXT_DETECTION";
-        var content = new
-        {
-            requests = new[]
-            {
-                new
-                {
-                    features = new[] { new { type = ocrType } },
-                    image = new { content = base64Str }
-                }
-            }
-        };
-
-        // 发起请求
-        var resp = await Context.HttpService.PostAsync(uriBuilder.Uri.ToString(), content, null, cancellationToken);
+        using var content = new GoogleOcrContent(request.ImageData);
+        var resp = await Context.HttpService.PostAsync(uriBuilder.Uri.AbsoluteUri, content, null, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(resp))
             throw new Exception("请求结果为空");
 
-        // 解析响应
-        var parsedData = JsonNode.Parse(resp) ?? throw new Exception($"反序列化失败: {resp}");
-
-        // 判断是否出错
-        if (parsedData["error"] is JsonNode error)
-            return new OcrResult().Fail(error["message"]?.ToString() ?? "unknown error");
+        var parsedData = JsonNode.Parse(resp) as JsonObject ?? throw new JsonException("Google OCR 响应格式无效");
+        var response = parsedData["responses"] is JsonArray { Count: > 0 } responses ? responses[0] : null;
+        // 服务端错误消息可能回显密钥或图片，只保留数字错误码。
+        if ((parsedData["error"] ?? response?["error"]) is { } error)
+        {
+            var message = error is JsonObject obj && obj["code"] is JsonValue code && code.TryGetValue<int>(out var number)
+                ? $"Google OCR 请求失败（错误码 {number}）"
+                : "Google OCR 请求失败";
+            return new OcrResult().Fail(message);
+        }
 
         // 提取词级结果（跳过第 0 项整图聚合文本）
-        var textAnnotations = parsedData["responses"]?[0]?["textAnnotations"] as JsonArray;
+        var textAnnotations = response?["textAnnotations"] as JsonArray;
         var ocrResult = new OcrResult();
         if (textAnnotations is null || textAnnotations.Count == 0)
             return ocrResult;

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\STranslate\STranslate.csproj" />
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" PrivateAssets="all" />
+    <InternalsVisibleTo Include="STranslate.Tests" />
+  </ItemGroup>
+</Project>

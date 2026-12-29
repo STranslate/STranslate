@@ -49,7 +49,13 @@ public partial class SettingsWindow
         {
             RunWithNavigationProtection(
                 (INavigation)App.Current,
-                () => ModernWindowLifecycle.DetachModernWindowStyle(this));
+                () =>
+                {
+                    // 先让当前页面的 ContentControl 解绑，兼容仍会复用设置控件的旧插件。
+                    if (RootFrame.Content is FrameworkElement { DataContext: IServiceSelectionViewModel page })
+                        page.SelectedItem = null;
+                    ModernWindowLifecycle.DetachModernWindowStyle(this);
+                });
         }
     }
 

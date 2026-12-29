@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using STranslate.ViewModels.Pages;
+using STranslate.Views.Pages;
 using System.Collections.ObjectModel;
-using System.Reflection;
 
 namespace STranslate.Core;
 
@@ -16,32 +18,37 @@ public static class Extensions
 
     public static string GetIntValue(this Enum value) => Convert.ToInt32(value).ToString();
 
-    public static IServiceCollection AddScopedFromNamespace(
-        this IServiceCollection services,
-        string namespaceName,
-        params Assembly[] assemblies
-    )
+    internal static IServiceCollection AddSettingsPages(this IServiceCollection services)
     {
-        foreach (var assembly in assemblies)
-        {
-            var types = assembly
-                .GetTypes()
-                .Where(x =>
-                    x.IsClass
-                    && !x.IsAbstract
-                    && !x.IsNested                      // 排除所有嵌套类型
-                    && x.Namespace != null
-                    && x.Namespace.StartsWith(namespaceName, StringComparison.InvariantCultureIgnoreCase)
-                );
+        // 与 SettingsWindow.Navigate 同步维护，避免启动时扫描整个程序集并提前加载 S3 SDK。
+        services.TryAddScoped<GeneralPage>();
+        services.TryAddScoped<GeneralViewModel>();
+        services.TryAddScoped<TranslatePage>();
+        services.TryAddScoped<TranslateViewModel>();
+        services.TryAddScoped<OcrPage>();
+        services.TryAddScoped<OcrViewModel>();
+        services.TryAddScoped<TtsPage>();
+        services.TryAddScoped<TtsViewModel>();
+        services.TryAddScoped<VocabularyPage>();
+        services.TryAddScoped<VocabularyViewModel>();
+        services.TryAddScoped<StandalonePage>();
+        services.TryAddScoped<StandaloneViewModel>();
+        services.TryAddScoped<PromptLibraryPage>();
+        services.TryAddScoped<HistoryPage>();
+        services.TryAddScoped<HistoryViewModel>();
+        services.TryAddScoped<PluginPage>();
+        services.TryAddScoped<PluginViewModel>();
+        services.TryAddScoped<HotkeyPage>();
+        services.TryAddScoped<HotkeyViewModel>();
+        services.TryAddScoped<NetworkPage>();
+        services.TryAddScoped<NetworkViewModel>();
+        services.TryAddScoped<AboutPage>();
+        services.TryAddScoped<AboutViewModel>();
 
-            foreach (var type in types)
-            {
-                if (services.All(x => x.ServiceType != type))
-                {
-                    _ = services.AddScoped(type);
-                }
-            }
-        }
+        // 保留原命名空间扫描注册的插件市场数据类型。
+        services.TryAddScoped<PluginMarketInfo>();
+        services.TryAddScoped<PluginInfo>();
+        services.TryAddScoped<PluginLanguageInfo>();
 
         return services;
     }

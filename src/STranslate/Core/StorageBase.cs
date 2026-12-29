@@ -51,13 +51,11 @@ public class StorageBase<T> : ISavable where T : new()
 
     public void Delete()
     {
-        foreach (var path in new[] { FilePath, BackupFilePath, TempFilePath })
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
+        // 先确认主文件未被读写占用，再清理辅助文件。启动时按主文件恢复服务，最后才删除它。
+        using var primary = File.Exists(FilePath) ? File.OpenHandle(FilePath, share: FileShare.Delete) : null;
+        if (File.Exists(TempFilePath)) File.Delete(TempFilePath);
+        if (File.Exists(BackupFilePath)) File.Delete(BackupFilePath);
+        if (primary != null) File.Delete(FilePath);
     }
 
     public async Task<T> LoadAsync()
@@ -144,6 +142,14 @@ public class StorageBase<T> : ISavable where T : new()
 
     public T Load()
     {
+        var data = Load(out var restoreBackup);
+        restoreBackup?.Invoke();
+        return data;
+    }
+
+    // 插件初始化期间只读取备份，调用方确认初始化成功后再替换主文件。
+    internal T Load(out Action? restoreBackup)
+    {
         LoadedFromBackup = false;
         string? serialized = null;
 
@@ -168,6 +174,7 @@ public class StorageBase<T> : ISavable where T : new()
             Data = TryLoadBackup() ?? LoadDefault();
         }
 
+        restoreBackup = LoadedFromBackup ? RestoreBackup : null;
         return Data.NonNull();
     }
 
@@ -196,10 +203,7 @@ public class StorageBase<T> : ISavable where T : new()
         {
             var data = JsonSerializer.Deserialize<T>(File.ReadAllText(BackupFilePath), JsonOption);
 
-            if (data != null)
-            {
-                RestoreBackup();
-            }
+            LoadedFromBackup = data != null;
 
             return data;
         }
@@ -224,8 +228,11 @@ public class StorageBase<T> : ISavable where T : new()
     {
         EnsureDirectoryExists();
 
-        await using var tempOutput = File.OpenWrite(TempFilePath);
-        await JsonSerializer.SerializeAsync(tempOutput, Data, JsonOption);
+        await using (var tempOutput = File.Create(TempFilePath))
+        {
+            await JsonSerializer.SerializeAsync(tempOutput, Data, JsonOption);
+        }
+
         AtomicWriteSetting();
     }
 
@@ -250,7 +257,7 @@ public class StorageBase<T> : ISavable where T : new()
         }
     }
 
-    private static JsonSerializerOptions JsonOption =>
+    private static JsonSerializerOptions JsonOption { get; } =
         new()
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

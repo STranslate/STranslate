@@ -7,7 +7,7 @@
 
 ## 关键入口
 - `STranslate/App.xaml.cs`
-  - `Main()`：单实例判定、Velopack 回调、管理员模式启动判定。
+  - `Main(string[] args)` 负责 Velopack 回调、单实例判定与管理员模式启动判定。
   - `App()` 构造函数：读取三类设置并注册 DI。
   - `OnStartup()`：插件/服务/数据库初始化，必要时先显示首次向导，再创建主窗口并执行启动后延迟初始化。
   - `Register*Exception()`、`RegisterExitEvents()`、`Dispose()`：异常与退出收敛。
@@ -36,9 +36,10 @@
 
 ## 核心流程
 ### 从入口到结果：应用启动到主窗口可用
-1. `App.Main()` 先调用 `SingleInstance<App>.InitializeAsFirstInstance()`。
-2. 若是第二实例：通过命名管道通知首实例触发 `OnSecondAppStarted()` 并退出；首实例执行 `MainWindowViewModel.Show()`。
-3. 首实例继续执行 Velopack `OnAfterUpdateFastCallback`，把临时配置目录回迁到便携数据目录。
+1. `App.Main(string[] args)` 先识别 [Velopack 的安装、更新前、更新后及卸载回调](https://docs.velopack.io/integrating/hooks)。回调进程直接运行 Velopack 后退出，不争用单实例互斥量，也不唤起正在使用的窗口。`--veloapp-updated` 通过 `OnAfterUpdateFastCallback` 把临时配置回迁到便携目录。
+   - `RestorePortableConfig()` 只接受不存在或为空的目标目录。若已存在用户数据，原目录和临时配置都会保留。同卷直接移动目录，跨卷复制成功后才删除源目录。
+2. 普通启动先由 `SingleInstance<App>.InitializeAsFirstInstance()` 判定实例。第二实例通过命名管道通知首实例触发 `OnSecondAppStarted()` 并退出，首实例执行 `MainWindowViewModel.Show()`。
+3. 只有首实例继续执行 Velopack 的常规启动流程。
 4. 执行 `NeedAdmin()`：若启动模式要求提权，先清理单实例资源，再交给 `UACHelper` 重启进程后当前实例返回。
    - `UACHelper.Run(mode, waitPid: Environment.ProcessId, waitTimeoutSec: 6)` 会把当前进程 ID 传给 Host。
    - Host 启动前等待旧进程退出；超时后尝试 `taskkill /PID <pid> /T /F`，并输出 `handover ...` 报告。
@@ -46,14 +47,21 @@
 6. 在 `App()` 内配置 DI：注册核心服务（插件/服务管理、翻译链、HTTP、窗口 VM、更新、外部调用、数据库等）。
 7. `OnStartup()` 中顺序初始化：
    - `PluginManager.LoadPlugins()`
-   - `ServiceManager.LoadServices()`
+   - `ServiceManager.LoadServices()` 恢复服务描述和专用服务 ID。预热结果模板只读取元数据和已有实例，[首次使用时再创建插件](runtime-plugin-service.md#服务首次使用)。
    - `SqlService.InitializeDB()`
    - 注册全局异常处理
 8. 若 `App` 构造阶段记录到三类配置文件启动前都不存在，则在主窗口创建前打开欢迎向导；打开前只初始化语言资源，保证向导首页可切换语言。
 9. 向导关闭、跳过或完成时调用现有 `Save()` 生成配置文件，后续启动按文件已存在不再自动弹出。
 10. 创建主窗口和主 VM，建立窗口句柄，再一次性初始化设置、全局热键、托盘提示、WebDAV / S3 备份续传和更新检查。已运行向导时跳过重复的语言初始化。
-11. 隐藏启动时，主窗口保持隐藏并提前应用窗口模板、测量内容，首次唤起即可复用控件模板。托盘、HTTP 和热键在首次显示前已完成初始化，窗口坐标按实际唤起时的配置计算。普通启动直接调用 `MainWindowViewModel.Show()`。
+11. 隐藏启动时，主窗口保持隐藏。`PrepareHiddenLayout()` 应用窗口模板并完整测量内容，首次唤起即可复用标题栏、输入和已启用服务的结果模板。[预热对照](memory-optimization-todo.md#34-主窗口预热策略--2026-12-14)显示，延迟结果区仅节省约 0.5 MiB 托盘驻留，首次唤起多等约 143 ms。托盘、HTTP 和热键在首次显示前已完成初始化，窗口坐标按实际唤起时的配置计算。普通启动直接调用 `MainWindowViewModel.Show()`。
     启动时恢复「鼠标划词后直接翻译」会开启监听。首次唤起时主窗口先定位再置顶，运行中主动开启这项设置会立即唤起主窗口。
+
+### 托盘空闲时的内存回收
+
+- `App.StartIdleMemoryReclamation()` 在主窗口初始化时接入窗口显隐和关闭事件。所有业务窗口都隐藏或关闭，且最后一个后台任务结束后，才开始计算连续空闲时间。未激活的贴图、设置页和插件窗口也会阻止回收，贴顶收起后留下的感应条除外。
+- 新增可能在托盘后台继续运行的操作时，用 `using var activity = App.BeginActivity();` 覆盖整个异步调用。嵌套或并发任务共用计数，取消和异常退出也会释放。窗口重新显示或任务开始会取消本轮等待。
+- [IdleMemoryReclaimer](../STranslate/Core/IdleMemoryReclaimer.cs) 使用一次性计时器。连续空闲 60 秒，且与上次请求至少相隔 5 分钟后，检查一次进程专用工作集。只有超过 150 MiB 才会在 UI 空闲时复核窗口、任务和退出状态。读取指标失败、进入低延迟或禁止 GC 模式时跳过。同一段空闲期不会反复检查。
+- 条件满足时由计时器线程请求一次完整压缩回收，期间托管线程会短暂停顿。保留主窗口、输入、结果和服务实例，不清空系统工作集，不等待终结器。阈值只决定是否尝试回收，原生图形和 OCR 等分配仍可能驻留。退出时先停止计时器，已排队的旧回调不再触发回收。
 
 ### 从入口到结果：退出与资源回收
 1. 应用使用 `ShutdownMode.OnExplicitShutdown`。主窗口收到普通关闭请求（如 `WM_CLOSE`）时取消关闭，随后收回托盘，下一次唤起复用原窗口。显式退出或系统会话结束时正常关闭窗口。
@@ -98,6 +106,7 @@
   - 前台激活与失焦隐藏是两条独立链路；`HideWhenDeactivated` 决定是否隐藏，置顶窗口不会触发隐藏。
   - 除 `Ctrl+C+C` 和 HTTP 外部调用外的入口只使用普通 `SetForegroundWindow()`，即使受 Windows 前台锁限制而置前失败，也不会挂接前台线程强抢焦点；这两个强制显示入口通过独立上下文保证其派生窗口能够强制置前。
 - `SettingsWindow`：
+  - 新增设置页时，在 [AddSettingsPages](../STranslate/Core/Extensions.cs) 中显式注册页面及其 ViewModel，并同步更新导航菜单和 `SettingsWindow.Navigate`。[注册测试](../Tests/STranslate.Tests/SettingsPageRegistrationTests.cs) 在测试阶段检查遗漏，启动时无需扫描整个程序集。
   - `Navigate(tag)` 根据页面类型从 DI 取页实例并注入到 `RootFrame.Content`；页面及页面 VM 为 `Scoped` 注册，统一从窗口独有的 `IServiceScope` 解析。
   - 页面切换、`OnClosing` 模板拆除和 `OnClosed` 视觉树释放统一通过导航保护执行，确保 WPF 清空 `PasswordBox` 时不会把框架行为误判为用户清空密码；保护状态支持嵌套，并在异常路径恢复。
   - `Ctrl+F` 由 `OnKeyDown` 路由到当前页面的搜索框。

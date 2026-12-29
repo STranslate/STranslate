@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Collections.Generic;
+using STranslate.Core;
 using STranslate.ViewModels;
 
 namespace STranslate.Controls;
@@ -456,7 +457,21 @@ public class HeaderControl : Control
             typeof(HeaderControl),
             new FrameworkPropertyMetadata(
                 false,
-                FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+                FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+                OnServiceSwitcherOpenChanged));
+
+    private static void OnServiceSwitcherOpenChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var header = (HeaderControl)sender;
+        if (header.GetTemplateChild("PART_ServiceSwitcher") is not ServiceSwitcherPopup popup) return;
+
+        // 每次打开时按操作标识定位当前容器，关闭后不再持有排序前的容器。
+        popup.PlacementTarget = (bool)e.NewValue && header.GetTemplateChild("PART_Actions") is ItemsControl actions
+            ? actions.ItemContainerGenerator.ContainerFromItem(MainHeaderActions.ServiceSwitcher) as UIElement
+            : null;
+        if ((bool)e.NewValue && popup.PlacementTarget == null)
+            header.SetCurrentValue(IsServiceSwitcherOpenProperty, false);
+    }
 
     #endregion
 
@@ -473,7 +488,8 @@ public class HeaderControl : Control
             typeof(HeaderControl),
             new FrameworkPropertyMetadata(
                 null,
-                FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+                FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+                (sender, _) => sender.SetCurrentValue(IsServiceSwitcherOpenProperty, false)));
 
     public override void OnApplyTemplate()
     {

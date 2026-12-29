@@ -70,29 +70,25 @@ public partial class PluginViewModel : ObservableObject
     /// 翻译插件数量（包含翻译和词典插件）
     /// </summary>
     public int TranslatePluginCount => _pluginService.PluginMetaDatas
-        .Where(x => typeof(ITranslatePlugin).IsAssignableFrom(x.PluginType) || typeof(IDictionaryPlugin).IsAssignableFrom(x.PluginType))
-        .Count();
+        .Count(x => MatchesPluginType(x, PluginType.Translate));
 
     /// <summary>
     /// OCR插件数量
     /// </summary>
     public int OcrPluginCount => _pluginService.PluginMetaDatas
-        .Where(x => typeof(IOcrPlugin).IsAssignableFrom(x.PluginType))
-        .Count();
+        .Count(x => MatchesPluginType(x, PluginType.Ocr));
 
     /// <summary>
     /// TTS插件数量
     /// </summary>
     public int TtsPluginCount => _pluginService.PluginMetaDatas
-        .Where(x => typeof(ITtsPlugin).IsAssignableFrom(x.PluginType))
-        .Count();
+        .Count(x => MatchesPluginType(x, PluginType.Tts));
 
     /// <summary>
     /// 词汇表插件数量
     /// </summary>
     public int VocabularyPluginCount => _pluginService.PluginMetaDatas
-        .Where(x => typeof(IVocabularyPlugin).IsAssignableFrom(x.PluginType))
-        .Count();
+        .Count(x => MatchesPluginType(x, PluginType.Vocabulary));
 
     #region 插件市场相关字段
 
@@ -231,7 +227,7 @@ public partial class PluginViewModel : ObservableObject
             return;
         }
 
-        e.Accepted = MatchesPluginType(plugin.PluginType) && MatchesText(FilterText, plugin.Name, plugin.Author, plugin.Description);
+        e.Accepted = MatchesPluginType(plugin, PluginType) && MatchesText(FilterText, plugin.Name, plugin.Author, plugin.Description);
     }
 
     private void OnPluginsFilter(object _, FilterEventArgs e)
@@ -254,17 +250,15 @@ public partial class PluginViewModel : ObservableObject
         e.Accepted = typeMatch && MatchesText(MarketFilterText, plugin.Name, plugin.Author, plugin.Description);
     }
 
-    private bool MatchesPluginType(Type? pluginType)
-    {
-        return PluginType switch
+    private static bool MatchesPluginType(PluginMetaData plugin, PluginType type) =>
+        type switch
         {
-            PluginType.Translate => typeof(ITranslatePlugin).IsAssignableFrom(pluginType) || typeof(IDictionaryPlugin).IsAssignableFrom(pluginType),
-            PluginType.Ocr => typeof(IOcrPlugin).IsAssignableFrom(pluginType),
-            PluginType.Tts => typeof(ITtsPlugin).IsAssignableFrom(pluginType),
-            PluginType.Vocabulary => typeof(IVocabularyPlugin).IsAssignableFrom(pluginType),
+            PluginType.Translate => plugin.Supports<ITranslatePlugin>() || plugin.Supports<IDictionaryPlugin>(),
+            PluginType.Ocr => plugin.Supports<IOcrPlugin>(),
+            PluginType.Tts => plugin.Supports<ITtsPlugin>(),
+            PluginType.Vocabulary => plugin.Supports<IVocabularyPlugin>(),
             _ => true
         };
-    }
 
     private static bool MatchesText(string filter, string name, string author, string description)
     {
@@ -281,6 +275,7 @@ public partial class PluginViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadPluginsAsync()
     {
+        using var activity = App.BeginActivity();
         IsLoading = true;
         LoadingStatus = _i18n.GetTranslation("PluginMarketLoading");
 
@@ -535,6 +530,7 @@ public partial class PluginViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task DownloadPluginAsync(PluginMarketInfo plugin)
     {
+        using var activity = App.BeginActivity();
         if (plugin.IsDownloading || plugin.ActionStatus == PluginActionStatus.Installed) return;
 
         // 创建新的取消令牌源
@@ -634,6 +630,7 @@ public partial class PluginViewModel : ObservableObject
                 // 执行升级
                 if (_pluginService.UpgradePlugin(result.ExistingPlugin, spkgPath))
                 {
+                    PluginIconCache.Shared.Invalidate(plugin.IconUrl);
                     _snackbar.ShowSuccess(_i18n.GetTranslation("PluginInstallSuccess"));
                     // 刷新所有插件的安装状态
                     UpdatePluginStatus();

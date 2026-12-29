@@ -40,12 +40,12 @@
 2. 主窗口图片翻译入口会先关闭已打开的图片翻译独立窗口或精简窗口，再截图，避免把旧结果截入新图片。
 3. `IScreenshot.GetScreenshotCaptureAsync()` 调用 `ScreenGrabber.CaptureWithRegionAsync`，截图时即回传选区物理坐标；精简窗口优先按该坐标贴回选区，仅异常情况下回退到光标附近定位。
 4. `Settings.ImageTranslateWindowMode` 决定使用 `ImageTranslateWindow` 还是 `ImageTranslateCompactWindow` 承载同一个 `ImageTranslateWindowViewModel`。
-5. `ImageTranslateWindowViewModel.ExecuteAsync(bitmap)` 清空旧状态，缓存 `_sourceImage` 并显示原图。
-6. 获取图片翻译专用 OCR：`OcrService.GetImageTranslateOcrSvcOrDefault()`。候选服务必须实现 `IOcrPlugin`，并让 `SupportBoxPoints()` 返回 `true`。
+5. `ImageTranslateWindowViewModel.ExecuteAsync(bitmap)` 清空旧状态，按本次画质生成冻结的 `_sourceImage` 并显示原图。BMP、PNG 直接复制像素，JPEG 复制原有画质的解码结果。OCR 请求单独按当前格式编码。重试与 [OCR 窗口](flow-ocr-image.md#ocr-窗口执行) 共用转换逻辑。
+6. `RefreshOcrEngines()` 让图片翻译窗口的选中项和本次执行使用同一个 OCR 实例。配置了专用服务时只使用该服务，即使它在主列表中已禁用。初始化失败、查询坐标能力抛错或不支持坐标时停止识别并保留选择，用户可以重试或手动切换。展开下拉框时才逐个查询其他候选的 `SupportBoxPoints()`。只有未指定专用服务时，才自动选择已启用且支持坐标的 OCR 服务。
 7. 宿主用真实图片尺寸构造 `OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height)`，插件必须返回图片像素坐标 `BoxPoints`。
 8. OCR 返回后调用 `Utilities.PrepareOcrResult()`；如果插件只填充结构化 `Regions`，宿主会投影出兼容的 `OcrContents`。
-9. 原始 OCR 结果用于图片文本选中：`OcrWordBuilder.CreateFromOcrContents(_lastOcrResult.OcrContents)` 生成原文选中块。
-10. `ApplyLayoutAnalysis()` 生成 `OcrLayoutBlock`，并把分析后的块投影回 `OcrResult.OcrContents`，供标注图、复制和结果文本复用。
+9. `OcrWordBuilder.CreateFromLayoutBlocks()` 使用布局块保留的原始 OCR 内容生成原文选区，分段之间保留换行。
+10. `ApplyLayoutAnalysis()` 生成 `OcrLayoutBlock`。[OcrAnnotation](../STranslate/Helpers/OcrAnnotation.cs) 保存分段后的原文框坐标，首次显示标注图时才绘制，重复切换复用同一张图。重试、换图和关闭窗口时清除旧标注。翻译完成后将布局块投影回 `OcrResult.OcrContents` 生成结果文本。
 11. 获取 `TranslateService.ImageTranslateService`，该服务必须是 `ITranslatePlugin`，词典类服务不会进入图片翻译翻译列表。
 12. 整张图片在 OCR 请求前固定规则、源/目标语言和检测配置快照。布局分块后经 `DirectTranslationRunner` 各自后台替换，检查非空，再把同一请求文本交给语言检测和翻译插件；规则不会跨布局块匹配，也不会修改已经发给 OCR 的图片。语言识别失败时使用配置的回退语种继续翻译，与替换翻译入口一致，关闭前置替换时也遵循此策略。成功译文经 `ImageTranslateTextOverlayLayout.NormalizeOverlayText()` 收敛空白后回写对应 block。
 13. `CreateTranslationResult()` 只绘制成功块的译文覆盖，但独立合并全部块的选择数据：成功块使用译文坐标，预处理错误、空结果或插件失败的块保留 OCR 原文和原始坐标，全部失败仍可选择原文。顺序和全文索引统一重建，精简窗口和贴图的复制全文也保留失败块。失败在结束后汇总提示一次；预处理错误按规则 ID 和错误类型去重，并附一条稳定选取的本地化规则名称及具体原因（如超时、输出超限或正则位置）。每个绘制项保存覆盖背景、裁剪范围、阴影和 `FormattedText`；选择框保持原图像素坐标，不再创建超采样结果位图。
@@ -70,7 +70,7 @@
 ## Compact 静态贴图
 - 只有已完成且具有有效译文 Overlay 的 Compact 结果可以贴图；执行中、失败或无覆盖结果时贴图按钮保持禁用。
 - 贴图入口包括 Compact 工具栏按钮和 `HotkeySettings.PinImageTranslateHotkey` 窗口快捷键；快捷键默认 `Ctrl+T`，支持用户修改或清空。
-- 贴图快照仅保留冻结的原图、译文 Overlay、原文/译文选择数据和截图物理矩形，不保留 OCR 标注图、翻译服务或 `ImageTranslateWindowViewModel`。
+- 贴图快照与源窗口共享同一个冻结的原图，窗口关闭后仍可切换图层并复制文字。快照另存译文 Overlay、原文/译文选择数据和截图物理矩形，不保留编码流、OCR 标注图、翻译服务或 `ImageTranslateWindowViewModel`。按“实际大小”显示时，`ImageZoom` 采用与画布相同的像素尺寸，避免因文件 DPI 再次缩放。
 - 显示原图时使用未经标注的 `SourceImage` 且关闭 Overlay；显示译文时使用同一原图并叠加静态 `TranslationOverlay`。
 - 贴图窗口无标题栏和工具栏，右键菜单支持复制全文、复制选区、原图/译文切换和关闭；获得焦点后可通过 `HotkeySettings.SwitchImageHotkey`（默认 `Ctrl+/`）切换原图/译文，跟随快捷键配置实时更新；文字区域可选择复制，空白区域可拖动，方向键可微调位置，`Esc` 或空白处双击关闭。
 - 每个贴图只有一个无边框置顶 HWND；失焦时在同一透明窗口内绘制轻量阴影，获得键盘焦点后切换为蓝色辉光，明确当前接收 `Esc`、方向键和复制操作的贴图，不创建伴随窗口。
@@ -125,7 +125,7 @@
 ## 图片文本选中
 - `ImageZoom` 使用 `OcrWords` 模拟图片上的文本选中。
 - 标注图显示时，`OcrWords` 来自原始 OCR 坐标和原文文本。
-- 结果视图显示时，`OcrWords` 来自矢量文档中的译文字符框，复制所选内容时拿到的是译文。
+- 译文先保留文本、视觉行范围和行框，命中或拖选时才计算并缓存相关行的字符框。跨行拖选时完整覆盖的中间行直接使用行框。复制全文保留裁剪掉的文字，无需计算字符框。贴图独立保存选择状态和字符框缓存。
 - 鼠标拖动可按字符选中；在文字上双击会选中当前视觉行，自动换行的译文只选中点击所在行。
 - 未选择文字时复制图片继续使用原图；“保存图片”按原图分辨率导出当前图片显示内容：标注模式保存 OCR 标注图，译文模式临时栅格化原图与译文 Overlay。文字选择高亮、窗口缩放和工具栏不会进入导出结果，临时位图也不会由 ViewModel 常驻持有。
 - 缺少坐标框时显示无位置信息提示，图片上无法可靠模拟选区。
@@ -211,7 +211,7 @@
 - 调整图片翻译分段逻辑或表格/网格误合并：优先改 `OcrLayoutAnalyzer`，并补 `OcrLayoutAnalyzerTests`。
 - 调整译文覆盖大小、裁剪、擦除范围或主题颜色：改 `ImageTranslateTextOverlayLayout`，并补 `ImageTranslateTextOverlayLayoutTests`。
 - 接入服务商结构化 OCR：插件填充 `OcrResult.Regions`，并确保每个 `OcrContent` 有图片像素坐标 `BoxPoints`。
-- 调整图片翻译 OCR 候选服务：改 `OcrService.IsImageTranslateOcrService()` / `GetImageTranslateOcrServices()`。
+- 调整图片翻译 OCR 候选服务时，检查 `OcrService.SupportsBoxPoints()` 和 `GetImageTranslateOcrServices()`。
 - 调整图片翻译翻译服务候选：改 `ImageTranslateWindowViewModel.OnTransFilter()` 或 `TranslateService.ImageTranslateService` 相关逻辑。
 - 调整图片上选中文本行为：改 `RefreshSelectableOcrWords()`、`OcrWordBuilder` 或 `ImageZoom` 的选区逻辑。
 - 调整精简窗口定位或关闭行为：改 `ImageTranslateCompactWindow` 的 `PlaceForCapture` / `PlaceOnPhysicalWindowBounds`，选区物理坐标由 `Screenshot.GetScreenshotCaptureAsync` 经 ScreenGrab `CaptureWithRegionAsync` 直接回传。

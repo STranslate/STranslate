@@ -1,0 +1,13 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <sys:String x:Key="STranslate_Plugin_Ocr_Baidu_ApiKey">Chave da API</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_Baidu_SecretKey">Chave secreta</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_Baidu_Action">Versão do modelo</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_Baidu_Action_Description">"Accurate" é a versão de alta precisão, "General" é a versão padrão e "Basic" indica que não há informações de posição.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_Baidu_Official">Site oficial</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_Baidu_Official_Description">Clique no link abaixo para acessar o site oficial, criar uma conta e usar o serviço.</sys:String>
+
+</ResourceDictionary>

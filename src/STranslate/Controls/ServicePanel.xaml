@@ -31,6 +31,7 @@
             <Border.ContextMenu>
                 <ContextMenu>
                     <MenuItem
+                        x:Name="SetImTranOcr"
                         Command="{Binding Source={StaticResource PanelProxy}, Path=Data.ActiveImTranOcrCommand}"
                         CommandParameter="{Binding Source={StaticResource SvcProxy}, Path=Data}"
                         Header="{DynamicResource AsImTranOcrSvc}">
@@ -38,20 +39,14 @@
                             <MultiBinding Converter="{cnvt:ImTranOcrEligibilityConverter}">
                                 <Binding Path="Data.ActiveImTranOcrCommand" Source="{StaticResource PanelProxy}" />
                                 <Binding Path="Data" Source="{StaticResource SvcProxy}" />
+                                <Binding Path="IsOpen" RelativeSource="{RelativeSource AncestorType=ContextMenu}" />
                             </MultiBinding>
                         </MenuItem.Visibility>
                         <MenuItem.Icon>
                             <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.DrawImage_20_Regular}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <Separator>
-                        <Separator.Visibility>
-                            <MultiBinding Converter="{cnvt:ImTranOcrEligibilityConverter}">
-                                <Binding Path="Data.ActiveImTranOcrCommand" Source="{StaticResource PanelProxy}" />
-                                <Binding Path="Data" Source="{StaticResource SvcProxy}" />
-                            </MultiBinding>
-                        </Separator.Visibility>
-                    </Separator>
+                    <Separator Visibility="{Binding ElementName=SetImTranOcr, Path=Visibility}" />
                     <MenuItem
                         Command="{Binding Source={StaticResource NameEditorProxy}, Path=Data.BeginEditCommand}"
                         Header="{DynamicResource Rename}">
@@ -106,7 +101,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Image Height="{DynamicResource STControlFontSize18}" Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                <control:PluginIcon Height="{DynamicResource STControlFontSize18}" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                 <control:EditableTextBlock
                     x:Name="NameEditor"
                     Grid.Column="1"
@@ -239,7 +234,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Image Height="{DynamicResource STControlFontSize18}" Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                <control:PluginIcon Height="{DynamicResource STControlFontSize18}" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                 <control:EditableTextBlock
                     x:Name="NameEditor"
                     Grid.Column="1"
@@ -406,7 +401,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Image Height="{DynamicResource STControlFontSize18}" Source="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                <control:PluginIcon Height="{DynamicResource STControlFontSize18}" File="{Binding IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                 <control:EditableTextBlock
                     x:Name="NameEditor"
                     Grid.Column="1"

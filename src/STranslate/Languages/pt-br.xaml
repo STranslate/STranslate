@@ -1,0 +1,987 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!--  // Settings //  -->
+    <sys:String x:Key="ResetLocation">Redefinir posição</sys:String>
+    <sys:String x:Key="Settings">Configurações</sys:String>
+    <sys:String x:Key="ImageTranslate">Tradução de imagem</sys:String>
+    <sys:String x:Key="Administrator">Admin</sys:String>
+
+    <!--  // Navigation //  -->
+    <sys:String x:Key="General">Geral</sys:String>
+    <sys:String x:Key="Services">Serviços</sys:String>
+    <sys:String x:Key="ServiceQuickSwitcher">Troca rápida de serviço</sys:String>
+    <sys:String x:Key="NoConfiguredServices">Nenhum serviço configurado</sys:String>
+    <sys:String x:Key="Translate">Tradução</sys:String>
+    <sys:String x:Key="Ocr">OCR</sys:String>
+    <sys:String x:Key="Tts">TTS</sys:String>
+    <sys:String x:Key="Vocabulary">Vocabulário</sys:String>
+    <sys:String x:Key="Standalone">Janela independente</sys:String>
+    <sys:String x:Key="History">Histórico</sys:String>
+    <sys:String x:Key="Plugins">Plugins</sys:String>
+    <sys:String x:Key="Hotkeys">Atalhos</sys:String>
+    <sys:String x:Key="Network">Rede</sys:String>
+    <sys:String x:Key="About">Sobre</sys:String>
+
+    <!--  // General Page //  -->
+    <sys:String x:Key="TimeoutPlaceholder">Tempo limite (segundos)</sys:String>
+    <sys:String x:Key="SearchFunction">Buscar função</sys:String>
+    <sys:String x:Key="SearchFunctionToolTip">Ctrl+F para buscar uma função</sys:String>
+    <sys:String x:Key="NoResultsFound">Nenhum resultado encontrado</sys:String>
+    <sys:String x:Key="Function">Função</sys:String>
+    <sys:String x:Key="Appearance">Aparência</sys:String>
+    <sys:String x:Key="AutoTranslateEnabled">Ativar tradução automática</sys:String>
+    <sys:String x:Key="AutoTranslateDisabled">Desativar tradução automática</sys:String>
+    <sys:String x:Key="General_AutoStartup">Iniciar com o Windows</sys:String>
+    <sys:String x:Key="General_AutoStartupDescription">Inicia o programa automaticamente ao ligar o computador.</sys:String>
+    <sys:String x:Key="General_StartMode">Modo de inicialização</sys:String>
+    <sys:String x:Key="General_StartModeDescription">"Admin sem UAC" cria uma tarefa agendada para pular a janela do UAC.</sys:String>
+    <sys:String x:Key="General_HideOnStartup">Ocultar janela ao iniciar</sys:String>
+    <sys:String x:Key="General_HideOnStartupDescription">A janela principal fica oculta na bandeja depois que o STranslate inicia.</sys:String>
+    <sys:String x:Key="General_HideWhenDeactivated">Ocultar janela ao perder o foco</sys:String>
+    <sys:String x:Key="General_AutoHideAtTopEdge">Ocultar automaticamente na borda superior</sys:String>
+    <sys:String x:Key="General_AutoHideAtTopEdgeDescription">Arraste a janela até a borda superior para encaixá-la. Afaste o ponteiro para recolher e passe sobre a borda para expandir. O encaixe tem prioridade sobre ocultar ao perder o foco.</sys:String>
+    <sys:String x:Key="General_TopEdgeAutoHideDelay">Atraso para recolher (ms)</sys:String>
+    <sys:String x:Key="General_TopEdgeAutoHideDelayDescription">Tempo de espera antes de recolher quando o ponteiro está fora da janela. Padrão: 600 ms.</sys:String>
+    <sys:String x:Key="General_WindowPosition">Local da janela principal</sys:String>
+    <sys:String x:Key="General_WindowAlign">Posição da janela principal no monitor</sys:String>
+    <sys:String x:Key="General_MainWindowMaxHeightRatio">Altura máxima da janela principal (proporção da tela)</sys:String>
+    <sys:String x:Key="General_MainWindowMaxHeightRatioDescription">Controla a altura máxima da janela principal em relação à área de trabalho do monitor atual (60%-100%).</sys:String>
+    <sys:String x:Key="General_DisableGlobalHotkeys">Desativar atalhos globais</sys:String>
+    <sys:String x:Key="General_IgnoreHotkeysOnFullscreen">Ignorar atalhos em tela cheia</sys:String>
+    <sys:String x:Key="General_IgnoreHotkeysOnFullscreenDescription">Tem prioridade menor que "Desativar atalhos globais". Útil ao jogar.</sys:String>
+    <sys:String x:Key="General_FavoriteLanguages">Idiomas favoritos</sys:String>
+    <sys:String x:Key="General_FavoriteLanguagesDescription">Escolha os idiomas exibidos nas listas de tradução e OCR. Limpe a seleção para mostrar todos.</sys:String>
+    <sys:String x:Key="SelectLanguages">Selecionar idiomas</sys:String>
+    <sys:String x:Key="General_LanguageDetector">Detector de idioma</sys:String>
+    <sys:String x:Key="General_LocalDetector">Proporção de caracteres chinês-inglês na detecção local</sys:String>
+    <sys:String x:Key="General_LocalDetectorDescription">Vale apenas para a "Detecção local": proporção de caracteres em inglês sobre o total em textos que misturam chinês e inglês.</sys:String>
+    <sys:String x:Key="General_DefaultSourceLanguage">Idioma de origem padrão</sys:String>
+    <sys:String x:Key="General_DefaultSourceLanguageDescription">Usa este idioma quando a detecção automática falha.</sys:String>
+    <sys:String x:Key="General_FirstLanguage">Primeiro idioma</sys:String>
+    <sys:String x:Key="General_FirstLanguageDescription">Quando o idioma de destino está em Automático e o de origem é outro idioma (inclusive o segundo idioma), o destino passa a ser o primeiro idioma.</sys:String>
+    <sys:String x:Key="General_SecondLanguage">Segundo idioma</sys:String>
+    <sys:String x:Key="General_SecondLanguageDescription">Quando o idioma de destino está em Automático e o de origem é o primeiro idioma, o destino passa a ser o segundo idioma.</sys:String>
+    <sys:String x:Key="General_HttpTimeout">Tempo limite</sys:String>
+    <sys:String x:Key="General_HttpTimeoutDescription">Tempo limite das requisições de rede, em segundos.</sys:String>
+    <sys:String x:Key="General_UseClipboardOutput">Usar a área de transferência para inserir texto</sys:String>
+    <sys:String x:Key="General_UseClipboardOutputDescription">Ativado, o texto é inserido pela área de transferência com Ctrl+V; desativado, é usada a digitação simulada (padrão).</sys:String>
+    <sys:String x:Key="General_TranslateOnPaste">Traduzir ao colar</sys:String>
+    <sys:String x:Key="General_TranslateOnPasteDescription">Traduz imediatamente quando um texto é colado na caixa de entrada.</sys:String>
+    <sys:String x:Key="General_AutoTranslate">Tradução automática</sys:String>
+    <sys:String x:Key="General_AutoTranslateDescription">Traduz automaticamente após um tempo de espera durante a digitação.</sys:String>
+    <sys:String x:Key="General_InstantTranslate">Tradução instantânea</sys:String>
+    <sys:String x:Key="General_InstantTranslateDescription">Traduz imediatamente quando ocorrem as ações a seguir.</sys:String>
+    <sys:String x:Key="General_AutoTranslateButtonVisible">Mostrar botão de tradução automática na janela principal</sys:String>
+    <sys:String x:Key="General_AutoTranslateOnPromptChanged">Traduzir ao trocar de prompt</sys:String>
+    <sys:String x:Key="General_AutoTranslateOnPromptChangedDescription">Refaz a tradução imediatamente após trocar o prompt de um serviço de tradução por IA.</sys:String>
+    <sys:String x:Key="General_IncrementalClearInput">Limpar entrada na tradução incremental</sys:String>
+    <sys:String x:Key="General_IncrementalClearInputDescription">Ativado (padrão), a caixa de entrada é limpa ao iniciar a tradução incremental; as seleções feitas durante a sessão continuam sendo acrescentadas. Desativado, o conteúdo anterior é mantido e as novas seleções são acrescentadas a ele.</sys:String>
+    <sys:String x:Key="General_AutoTranslateDelay">Atraso da tradução automática</sys:String>
+    <sys:String x:Key="General_AutoTranslateDelayDescription">Tempo de espera após a digitação, em milissegundos.</sys:String>
+    <sys:String x:Key="General_LineBreakHandleType">Tratamento de quebras de linha</sys:String>
+    <sys:String x:Key="General_LineBreakHandleTypeDescription" xml:space="preserve">Vale para seleção de texto, tradução de captura de tela, área de transferência e OCR silencioso.&#10;"Remover quebras de linha extras" serve principalmente para textos extraídos de PDF: remove quebras de linha e de frase redundantes, mas pode afetar textos de outras origens.</sys:String>
+    <sys:String x:Key="General_TextSeparatorHandleType">Tratamento de separadores de texto</sys:String>
+    <sys:String x:Key="General_TextSeparatorHandleTypeDescription">Converte em espaços os sublinhados ou hifens dentro de identificadores em inglês/numéricos. Desativado por padrão.</sys:String>
+    <sys:String x:Key="General_TextSeparatorHandleScopes">Escopo do tratamento de separadores</sys:String>
+    <sys:String x:Key="General_TextSeparatorHandleScopesDescription">Escolha em quais formas de captura de texto o tratamento de separadores é aplicado. Sem seleção, o texto original é mantido.</sys:String>
+    <sys:String x:Key="General_PreferUiaForSelectedText">Preferir UI Automation para capturar texto</sys:String>
+    <sys:String x:Key="General_PreferUiaForSelectedTextDescription">Tenta primeiro a UI Automation (UIA) e simula a cópia se ela falhar. Desativado, a captura sempre simula a cópia.</sys:String>
+    <sys:String x:Key="General_SelectedTextFetchTimeout">Tempo limite da captura de texto</sys:String>
+    <sys:String x:Key="General_SelectedTextFetchTimeoutDescription">Tempo limite para aguardar o novo texto na área de transferência após a cópia simulada, em milissegundos. Termina assim que o texto é atualizado; aumente para leitores de PDF que demoram a atualizar.</sys:String>
+    <sys:String x:Key="General_SelectedTextFetchTimeoutPlaceholder">500</sys:String>
+    <sys:String x:Key="General_AudioPlaybackWarmup">Pré-aquecimento do áudio (ms)</sys:String>
+    <sys:String x:Key="General_AudioPlaybackWarmupDescription">Reproduz silêncio antes do áudio para evitar que o início seja cortado enquanto o dispositivo de saída é ativado. 0 desativa; tente de 500 a 2000 ms se necessário. Acrescenta um atraso a cada reprodução.</sys:String>
+    <sys:String x:Key="General_CrosswordFetchFailedFallbackTarget">Alternativa quando a captura do texto selecionado falhar</sys:String>
+    <sys:String x:Key="General_CrosswordFetchFailedFallbackTargetDescription">Escolha entre abrir a tradução por digitação, mostrar a janela principal ou apenas enviar uma notificação da bandeja quando a captura do texto selecionado falhar.</sys:String>
+    <sys:String x:Key="General_ImageQuality">Qualidade da imagem</sys:String>
+    <sys:String x:Key="General_ImageQualityDescription">Ajusta a qualidade no processamento de imagens. Serviços de OCR on-line podem limitar o tamanho da imagem.</sys:String>
+    <sys:String x:Key="General_DoubleClickTrayFunction">Função do clique duplo na bandeja</sys:String>
+    <sys:String x:Key="General_DoubleClickTrayFunctionDescription">Quando há uma ação de clique duplo ativada, o clique simples aguarda o intervalo do clique duplo antes de mostrar ou ocultar a janela principal. O clique duplo executa somente a ação escolhida.</sys:String>
+    <sys:String x:Key="General_Language">Idioma</sys:String>
+    <sys:String x:Key="General_ScreenshotTranslate">Tradução de captura de tela</sys:String>
+    <sys:String x:Key="General_ImageTranslate">Tradução de imagem</sys:String>
+    <sys:String x:Key="General_ShowScreenshotTranslate">Mostrar tradução de captura de tela</sys:String>
+    <sys:String x:Key="General_ShowScreenshotTranslateDescription">Mostra o botão "Tradução de captura de tela" na janela principal. Captura a tela, reconhece o texto, preenche a caixa de entrada e traduz</sys:String>
+    <sys:String x:Key="General_ShowImageTranslate">Mostrar tradução de imagem</sys:String>
+    <sys:String x:Key="General_ShowImageTranslateDescription">Mostra o botão "Tradução de imagem" na janela principal. Captura a tela e traduz diretamente sobre a imagem</sys:String>
+    <sys:String x:Key="General_ShowScreenshotAuxiliaryLines">Linhas auxiliares na captura de tela</sys:String>
+    <sys:String x:Key="General_ShowScreenshotAuxiliaryLinesDescription">Mostra linhas auxiliares durante a captura de tela para ajudar a selecionar a área com mais precisão.</sys:String>
+    <sys:String x:Key="General_HideNotifyIcon">Ocultar ícone da bandeja</sys:String>
+    <sys:String x:Key="General_ShowScreenshotItemInNotifyIconMenu">Mostrar tradução de captura de tela no menu da bandeja</sys:String>
+    <sys:String x:Key="General_ShowImageTranslateItemInNotifyIconMenu">Mostrar tradução de imagem no menu da bandeja</sys:String>
+    <sys:String x:Key="General_ShowOcrItemInNotifyIconMenu">Mostrar reconhecimento de texto no menu da bandeja</sys:String>
+    <sys:String x:Key="General_ShowQrCodeItemInNotifyIconMenu">Mostrar QR Code no menu da bandeja</sys:String>
+    <sys:String x:Key="General_ColorTheme">Tema de cores</sys:String>
+    <sys:String x:Key="General_ColorThemeDescription">Escolha o tema de cores a ser exibido.</sys:String>
+    <sys:String x:Key="General_ColorThemeButtonVisible">Mostrar botão de tema de cores na janela principal</sys:String>
+    <sys:String x:Key="General_HideInputBox">Ocultar caixa de entrada</sys:String>
+    <sys:String x:Key="General_HideInputBoxDescription">Define se a caixa de entrada fica oculta.</sys:String>
+    <sys:String x:Key="General_HideInputBoxButtonVisible">Mostrar botão de ocultar caixa de entrada na janela principal</sys:String>
+    <sys:String x:Key="General_HideLanguageControl">Ocultar seleção de idioma</sys:String>
+    <sys:String x:Key="General_HideLanguageControlDescription">Define se a seleção de idioma também é ocultada junto com a caixa de entrada.</sys:String>
+    <sys:String x:Key="General_ShowMouseSelectionTranslation">Mostrar tradução por seleção do mouse</sys:String>
+    <sys:String x:Key="General_ShowMouseSelectionTranslationDescription">Mostra na janela principal o botão que liga ou desliga a tradução por seleção do mouse.</sys:String>
+    <sys:String x:Key="General_EnableMouseSelectionTranslation">Tradução por seleção do mouse</sys:String>
+    <sys:String x:Key="General_EnableMouseSelectionTranslationDescription">Copia e traduz o texto assim que ele é selecionado, arrastando ou com clique duplo.</sys:String>
+    <sys:String x:Key="General_EnableMouseSelectionIcon">Ícone flutuante após seleção com o mouse</sys:String>
+    <sys:String x:Key="General_EnableMouseSelectionIconDescription">Mostra um ícone flutuante após selecionar texto arrastando ou com clique duplo e traduz quando ele é clicado. Com os dois recursos ativados, a tradução direta tem prioridade.</sys:String>
+    <sys:String x:Key="MouseSelectionIconTranslate">Traduzir</sys:String>
+    <sys:String x:Key="MouseSelectionTranslationRequiresTopmost">A janela precisa ficar sempre visível enquanto a tradução por seleção do mouse estiver ativada.</sys:String>
+    <sys:String x:Key="General_ShowHistoryNavigation">Mostrar navegação do histórico</sys:String>
+    <sys:String x:Key="General_ShowHistoryNavigationDescription">Mostra na janela principal os ícones para avançar e voltar no histórico de traduções.</sys:String>
+    <sys:String x:Key="General_ShowOcrButton">Mostrar botão de OCR</sys:String>
+    <sys:String x:Key="General_ShowOcrButtonDescription">Mostra o botão de OCR na barra de título da janela principal.</sys:String>
+    <sys:String x:Key="General_ShowClipboardMonitor">Mostrar botão do monitor da área de transferência</sys:String>
+    <sys:String x:Key="General_ShowClipboardMonitorDescription">Mostra na barra de título da janela principal o botão que liga ou desliga o monitor da área de transferência.</sys:String>
+    <sys:String x:Key="General_MainHeaderConfig">Disposição dos botões do cabeçalho</sys:String>
+    <sys:String x:Key="General_MainHeaderConfigDescription">A linha de cima é a prévia e a de baixo são as ações disponíveis. Arraste um item para a prévia para mostrá-lo, arraste de volta para ocultá-lo e arraste dentro da prévia para reordenar.</sys:String>
+    <sys:String x:Key="General_MainHeaderPreview">Prévia (cabeçalho principal)</sys:String>
+    <sys:String x:Key="General_MainHeaderPool">Ações disponíveis (ocultas)</sys:String>
+    <sys:String x:Key="General_MainHeaderShowAll">Mostrar tudo</sys:String>
+    <sys:String x:Key="General_MainHeaderHideAll">Ocultar tudo</sys:String>
+    <sys:String x:Key="General_ShowCloseButton">Mostrar botão de fechar</sys:String>
+    <sys:String x:Key="General_ShowCloseButtonDescription">Mostra o botão de fechar à direita do botão de configurações no cabeçalho. Funciona como a tecla Esc.</sys:String>
+    <sys:String x:Key="General_FontSize">Tamanho da fonte</sys:String>
+    <sys:String x:Key="General_FontSizeDescription">Ajusta o tamanho da fonte de todos os elementos, exceto o menu de contexto</sys:String>
+    <sys:String x:Key="General_OutputShowingControl">Exibição dos resultados</sys:String>
+    <sys:String x:Key="General_ShowPascalCase">Mostrar botão de copiar em PascalCase</sys:String>
+    <sys:String x:Key="General_ShowCamelCase">Mostrar botão de copiar em camelCase</sys:String>
+    <sys:String x:Key="General_ShowSnakeCase">Mostrar botão de copiar em snake_case</sys:String>
+    <sys:String x:Key="General_ShowInsert">Mostrar botão de inserir texto</sys:String>
+    <sys:String x:Key="General_ShowBackTranslation">Mostrar botão de retrotradução</sys:String>
+    <sys:String x:Key="General_ShowPrompt">Mostrar prompt</sys:String>
+    <sys:String x:Key="General_ShowPromptDescription">Define se o botão de troca de prompt dos serviços de tradução por IA aparece na janela principal</sys:String>
+    <sys:String x:Key="General_FontFamily">Fonte</sys:String>
+    <sys:String x:Key="General_HistoryCount">Quantidade no histórico</sys:String>
+    <sys:String x:Key="General_CopyAfterTranslation">Copiar após traduzir</sys:String>
+    <sys:String x:Key="General_CopyAfterTranslationDescription">Vale apenas para serviços em modo "Automático"</sys:String>
+    <sys:String x:Key="General_CopyAfterTranslationNotAutomatic">Copiar após traduzir também em serviços que não são "Automáticos"</sys:String>
+    <sys:String x:Key="General_CopyAfterOcr">Copiar após OCR</sys:String>
+    <sys:String x:Key="General_CopyAfterOcrDescription">Em todos os casos de reconhecimento de texto, copia o resultado automaticamente após o OCR.</sys:String>
+    <sys:String x:Key="General_FocusInputAfterScreenshotTranslate">Ativar a entrada após tradução de captura de tela</sys:String>
+    <sys:String x:Key="General_FocusInputAfterScreenshotTranslateDescription">Ativado: mostra a janela principal e foca a caixa de entrada após traduzir a captura. Desativado: se a janela principal estiver sempre visível, atualiza os resultados sem tirar o foco; caso contrário, ela ainda é reaberta.</sys:String>
+    <sys:String x:Key="General_PluginMarketCdnSource">CDN da loja de plugins</sys:String>
+    <sys:String x:Key="General_PluginMarketCdnSourceDescription">Selecione o serviço de CDN usado para os dados da loja de plugins (o acesso direto ao GitHub não tem atraso de cache)</sys:String>
+    <sys:String x:Key="General_CustomCdnUrl">URL de CDN personalizada</sys:String>
+    <sys:String x:Key="General_CustomCdnUrlDescription">Digite o modelo da URL de CDN usando {author}, {repo}, {branch} e {path} como marcadores</sys:String>
+
+    <!--  // PluginMarketCdnSourceType //  -->
+    <sys:String x:Key="PluginMarketCdnSourceTypeJsDelivr">CDN jsDelivr (recomendado)</sys:String>
+    <sys:String x:Key="PluginMarketCdnSourceTypeGitHubRaw">GitHub direto</sys:String>
+    <sys:String x:Key="PluginMarketCdnSourceTypeCustom">Personalizado</sys:String>
+
+    <!--  // PluginDownloadProxyType //  -->
+    <sys:String x:Key="PluginDownloadProxyTypeGitHub">GitHub direto</sys:String>
+    <sys:String x:Key="PluginDownloadProxyTypeGhProxyMirror">mirror.ghproxy.com</sys:String>
+    <sys:String x:Key="PluginDownloadProxyTypeGhProxyNet">ghproxy.net</sys:String>
+    <sys:String x:Key="PluginDownloadProxyTypeCustom">Personalizado</sys:String>
+
+    <!--  // Hotkey Page //  -->
+    <sys:String x:Key="GlobalHotkeys">Atalhos globais</sys:String>
+    <sys:String x:Key="SoftwareHotkeys">Atalhos do programa</sys:String>
+    <sys:String x:Key="Hotkey_OpenSTranslate">Abrir o STranslate</sys:String>
+    <sys:String x:Key="Hotkey_OpenSTranslateDescription">Atalho para mostrar ou ocultar a janela principal do STranslate.</sys:String>
+    <sys:String x:Key="Hotkey_InputTranslate">Tradução por digitação</sys:String>
+    <sys:String x:Key="Hotkey_InputTranslateDescription">Atalho para abrir o STranslate com o conteúdo limpo, pronto para digitar e traduzir.</sys:String>
+    <sys:String x:Key="Hotkey_CrosswordTranslate">Tradução do texto selecionado</sys:String>
+    <sys:String x:Key="Hotkey_CrosswordTranslateDescription">Atalho para traduzir o texto selecionado com o mouse.</sys:String>
+    <sys:String x:Key="Hotkey_CrosswordTranslateIsUseCtrlSameC">Usar Ctrl+C+C para traduzir o texto selecionado?</sys:String>
+    <sys:String x:Key="Hotkey_CrosswordTranslateTraditional">Atalho tradicional</sys:String>
+    <sys:String x:Key="Hotkey_CrosswordTranslateByCtrlSameCDescription">Depois de selecionar o texto com o mouse, pressione Ctrl+C+C rapidamente para traduzir.</sys:String>
+    <sys:String x:Key="CrosswordTranslateFetchFailed">Falha ao capturar o texto selecionado. Alternado para a tradução por digitação.</sys:String>
+    <sys:String x:Key="CrosswordTranslateFetchFailedShowWindow">Falha ao capturar o texto selecionado. Exibindo a janela principal.</sys:String>
+    <sys:String x:Key="CrosswordTranslateFetchFailedNotifyOnly">Não foi possível capturar o texto selecionado. Selecione o texto e tente novamente.</sys:String>
+    <sys:String x:Key="Hotkey_MouseSelectionTranslation">Tradução por seleção do mouse</sys:String>
+    <sys:String x:Key="Hotkey_MouseSelectionTranslationDescription">Ativa ou desativa a tradução imediata do texto selecionado com o mouse.</sys:String>
+    <sys:String x:Key="Hotkey_ReplaceTranslate">Substituir pela tradução</sys:String>
+    <sys:String x:Key="Hotkey_ReplaceTranslateDescription">Atalho para traduzir o texto selecionado e substituir o original.</sys:String>
+    <sys:String x:Key="Hotkey_ScreenshotTranslate">Tradução de captura de tela</sys:String>
+    <sys:String x:Key="Hotkey_ScreenshotTranslateDescription">Atalho para capturar uma área da tela, reconhecer o texto e traduzi-lo.</sys:String>
+    <sys:String x:Key="Hotkey_ImageTranslate">Tradução de imagem</sys:String>
+    <sys:String x:Key="Hotkey_ImageTranslateDescription">Atalho para capturar uma área da tela, reconhecer o texto e traduzir diretamente sobre a imagem.</sys:String>
+    <sys:String x:Key="Hotkey_SilentOcr">OCR silencioso</sys:String>
+    <sys:String x:Key="Hotkey_SilentOcrDescription">Atalho para capturar uma área da tela, reconhecer o texto e enviá-lo para a área de transferência.</sys:String>
+    <sys:String x:Key="Hotkey_SilentTts">TTS silencioso</sys:String>
+    <sys:String x:Key="Hotkey_SilentTtsDescription">Atalho para ler em voz alta o texto selecionado com o mouse.</sys:String>
+    <sys:String x:Key="Hotkey_Ocr">OCR</sys:String>
+    <sys:String x:Key="Hotkey_OcrDescription">Atalho para abrir a janela de OCR e reconhecer texto.</sys:String>
+    <sys:String x:Key="Hotkey_ClipboardMonitor">Traduzir pelo monitor da área de transferência</sys:String>
+    <sys:String x:Key="Hotkey_ClipboardMonitorDescription">Liga ou desliga o monitor da área de transferência. Ligado, cada alteração dispara a tradução automática.</sys:String>
+    <sys:String x:Key="ClipboardMonitorStarted">Monitor da área de transferência iniciado</sys:String>
+    <sys:String x:Key="ClipboardMonitorStopped">Monitor da área de transferência interrompido</sys:String>
+    <sys:String x:Key="ClipboardMonitorButtonTooltip">Traduzir pelo monitor da área de transferência</sys:String>
+    <sys:String x:Key="Hotkey_CancelOrHide">Cancelar | Ocultar janela</sys:String>
+    <sys:String x:Key="Hotkey_CancelOrHideDescription">Cancela requisições pendentes | Oculta a janela. Vale para todas as janelas.</sys:String>
+    <sys:String x:Key="Hotkey_MainWindow">Atalhos da janela principal</sys:String>
+    <sys:String x:Key="Hotkey_Exit">Sair do programa</sys:String>
+    <sys:String x:Key="Hotkey_ToggleTopmost">Alternar sempre visível</sys:String>
+    <sys:String x:Key="Hotkey_ToggleColorTheme">Alternar tema de cores</sys:String>
+    <sys:String x:Key="Hotkey_ToggleColorThemeDescription">Alterna entre os temas de cores (Sistema/Claro/Escuro).</sys:String>
+    <sys:String x:Key="Hotkey_ShowHideInputBox">Mostrar/ocultar caixa de entrada</sys:String>
+    <sys:String x:Key="Hotkey_OpenSettings">Abrir configurações</sys:String>
+    <sys:String x:Key="Hotkey_OpenSettingsDescription">Abre as configurações quando a janela principal está aberta.</sys:String>
+    <sys:String x:Key="Hotkey_OpenHistory">Abrir histórico</sys:String>
+    <sys:String x:Key="Hotkey_SaveToVocabulary">Salvar no vocabulário</sys:String>
+    <sys:String x:Key="Hotkey_HistoryNavigePrevious">Ir para o item anterior do histórico</sys:String>
+    <sys:String x:Key="Hotkey_HistoryNavigeNext">Ir para o próximo item do histórico</sys:String>
+    <sys:String x:Key="Hotkey_AutoTranslate">Tradução automática</sys:String>
+    <sys:String x:Key="Hotkey_OcrImTransWindow">Atalhos da janela de OCR | tradução de imagem</sys:String>
+    <sys:String x:Key="Hotkey_ReExecuteOcr">Refazer reconhecimento de texto | tradução de imagem</sys:String>
+    <sys:String x:Key="Hotkey_SwitchImage">Alternar entre imagem traduzida e anotada</sys:String>
+    <sys:String x:Key="Hotkey_SwitchImageDescription">Também permite alternar entre a imagem original e a traduzida nas janelas fixadas.</sys:String>
+    <sys:String x:Key="Hotkey_PinImageTranslate">Fixar tradução de imagem (compacta)</sys:String>
+    <sys:String x:Key="Hotkey_QrCode">Reconhecer QR Code</sys:String>
+    <sys:String x:Key="Hotkey_QrCodeDescription">Este atalho só funciona na janela de OCR</sys:String>
+    <sys:String x:Key="Hotkey_IncrementalTranslate">Tradução incremental</sys:String>
+    <sys:String x:Key="Hotkey_IncrementalTranslateDescription" xml:space="preserve">Mantenha o atalho pressionado e selecione textos para acrescentá-los continuamente. Solte o mouse para traduzir na hora.&#10;Aceita apenas uma tecla, exceto Win/Alt/Ctrl/Shift</sys:String>
+    <!--  // Translation Page //  -->
+    <sys:String x:Key="ReplaceService">Substituição</sys:String>
+    <sys:String x:Key="General_TextPreprocessing">Substituições na tradução</sys:String>
+    <sys:String x:Key="General_TextPreprocessingDescription">Substitui trechos do texto antes da tradução na janela principal, da consulta a dicionários, da substituição pela tradução e da tradução de imagem.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingScope">Vale para a tradução automática/manual e a consulta a dicionários na janela principal (inclusive textos vindos de captura de tela, seleção e monitor da área de transferência) e para a substituição pela tradução. A tradução de imagem processa cada bloco de texto separadamente. Somente o texto enviado é alterado; a entrada original é mantida. OCR, retrotradução, leitura em voz alta, salvar no vocabulário e ver o histórico não executam estas regras. O histórico mostra o texto enviado que foi salvo na ocasião.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingManage">Gerenciar regras</sys:String>
+    <sys:String x:Key="General_TextPreprocessingEnable">Ativar substituições na tradução</sys:String>
+    <sys:String x:Key="General_TextPreprocessingMode">Modo</sys:String>
+    <sys:String x:Key="General_TextPreprocessingPlainText">Texto simples</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRegex">Regex</sys:String>
+    <sys:String x:Key="General_TextPreprocessingFind">Localizar</sys:String>
+    <sys:String x:Key="General_TextPreprocessingHelp">As regras são executadas de cima para baixo. Uma substituição vazia apaga as correspondências. O texto simples é literal; regex aceita $1, ${name} e opções embutidas como (?m) e (?s).</sys:String>
+    <sys:String x:Key="Translate_TextPreprocessingReplacement">Texto de substituição</sys:String>
+    <sys:String x:Key="Translate_TextPreprocessingMoveUp">Mover regra para cima</sys:String>
+    <sys:String x:Key="Translate_TextPreprocessingMoveDown">Mover regra para baixo</sys:String>
+    <sys:String x:Key="Translate_TextPreprocessingIgnoreCase">Ignorar maiúsculas e minúsculas</sys:String>
+    <sys:String x:Key="TranslatePreprocessingFailed">A regra de pré-processamento falhou: {0}</sys:String>
+    <sys:String x:Key="TranslatePreprocessingEmpty">O pré-processamento não deixou nenhum texto para traduzir.</sys:String>
+    <sys:String x:Key="TranslatePreprocessingInvalidConfiguration">A configuração das substituições é inválida. Corrija-a nas Configurações antes de traduzir.</sys:String>
+    <sys:String x:Key="TranslatePreprocessingTimeout">A regra de substituição excedeu o tempo limite: {0}</sys:String>
+    <sys:String x:Key="TranslatePreprocessingOutputLimit">O resultado da substituição excedeu o limite de tamanho: {0}</sys:String>
+    <sys:String x:Key="TranslatePreprocessingBlocksFailed">Não foi possível processar {0} blocos da imagem. O conteúdo original deles foi mantido.</sys:String>
+    <sys:String x:Key="Translate_TextPreprocessingNewRule">Regra {0}</sys:String>
+    <sys:String x:Key="Translate_TextPreprocessingErrorPosition">Posição {0}.</sys:String>
+    <sys:String x:Key="ImTranService">Trad. de imagem</sys:String>
+    <sys:String x:Key="NoServiceEnabled">Nenhum serviço ativado</sys:String>
+    <sys:String x:Key="SpecialServiceInfo">Arraste para cá serviços da lista à esquerda ou clique com o botão direito para selecionar e ativar.</sys:String>
+    <sys:String x:Key="AsReplaceSvc">Substituir pela tradução</sys:String>
+    <sys:String x:Key="AsImTranSvc">Tradução de imagem</sys:String>
+    <sys:String x:Key="ImTranOcrService">OCR de imagem</sys:String>
+    <sys:String x:Key="AsImTranOcrSvc">OCR de imagem</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">A tradução de imagem requer um serviço de OCR que forneça as coordenadas do texto.</sys:String>
+    <sys:String x:Key="TransExecMode">Modo de tradução</sys:String>
+    <sys:String x:Key="TransExecAutomatic">Execução automática</sys:String>
+    <sys:String x:Key="TransExecManual">Execução manual</sys:String>
+    <sys:String x:Key="TransExecPinned">Fixar na área de idiomas para execução manual</sys:String>
+
+    <!--  // Plugin Page //  -->
+    <sys:String x:Key="Market">Loja</sys:String>
+    <sys:String x:Key="AddPlugin">Instalar</sys:String>
+    <sys:String x:Key="PluginName">Nome</sys:String>
+    <sys:String x:Key="PluginAuthor">Autor</sys:String>
+    <sys:String x:Key="PluginType">Tipo</sys:String>
+    <sys:String x:Key="PluginVersion">Versão</sys:String>
+    <sys:String x:Key="SearchPlugin">Buscar plugin</sys:String>
+    <sys:String x:Key="SearchPluginToolTip">Ctrl+F para buscar plugins</sys:String>
+    <sys:String x:Key="DropInstallPlugin">Solte para instalar o plugin</sys:String>
+
+    <!--  // Plugin Market //  -->
+    <sys:String x:Key="PluginMarketRefresh">Atualizar</sys:String>
+    <sys:String x:Key="PluginMarketDownload">Baixar</sys:String>
+    <sys:String x:Key="PluginMarketUpgrade">Atualizar</sys:String>
+    <sys:String x:Key="PluginMarketInstalled">Instalado</sys:String>
+    <sys:String x:Key="PluginMarketDownloading">Baixando</sys:String>
+    <sys:String x:Key="Back">Voltar</sys:String>
+    <sys:String x:Key="PluginMarketLoading">Carregando...</sys:String>
+    <sys:String x:Key="PluginMarketLoadError">Falha ao carregar</sys:String>
+    <sys:String x:Key="PluginMarketNoPlugins">Nenhum plugin disponível</sys:String>
+    <sys:String x:Key="PluginMarketCurrentVersion">Versão atual</sys:String>
+    <sys:String x:Key="PluginMarketLatestVersion">Versão mais recente</sys:String>
+    <sys:String x:Key="PluginDownloadCancelled">Download cancelado</sys:String>
+    <sys:String x:Key="PluginActionDownload">Baixar plugin</sys:String>
+    <sys:String x:Key="PluginActionUpgrade">Atualizar plugin</sys:String>
+    <sys:String x:Key="PluginActionInstalled">Instalado</sys:String>
+    <sys:String x:Key="PluginActionPendingRestart">Aguardando reinício</sys:String>
+    <sys:String x:Key="PluginActionWebsite">Site do projeto</sys:String>
+
+    <!--  // Network Page //  -->
+    <sys:String x:Key="Network_EnableExternalCall">Ativar chamadas externas</sys:String>
+    <sys:String x:Key="Network_EnableExternalCallDescription">Ativa ou desativa as chamadas externas</sys:String>
+    <sys:String x:Key="Network_ExternalCallPort">Porta das chamadas externas</sys:String>
+    <sys:String x:Key="Network_ExternalCallPortDescription">Porta das chamadas externas; o endereço é localhost</sys:String>
+    <sys:String x:Key="Network_ExternalCallPortPlaceholder">ex.: 50020</sys:String>
+    <sys:String x:Key="Network_ExternalCallPortError">Mensagem de erro das chamadas externas</sys:String>
+    <sys:String x:Key="Network_EnableProxy">Ativar proxy</sys:String>
+    <sys:String x:Key="Network_EnableProxyDescription">Ativa ou desativa o uso de proxy</sys:String>
+    <sys:String x:Key="Network_ProxyType">Tipo de proxy</sys:String>
+    <sys:String x:Key="Network_ProxyTypeDescription">Selecione o tipo de servidor proxy</sys:String>
+    <sys:String x:Key="Network_ProxyAddress">Endereço do proxy</sys:String>
+    <sys:String x:Key="Network_ProxyAddressPlaceholder">ex.: 127.0.0.1</sys:String>
+    <sys:String x:Key="Network_ProxyPort">Porta do proxy</sys:String>
+    <sys:String x:Key="Network_ProxyPortPlaceholder">ex.: 8080</sys:String>
+    <sys:String x:Key="Network_ProxyUsername">Usuário (opcional)</sys:String>
+    <sys:String x:Key="Network_ProxyUsernameDescription">Digite o usuário se o servidor proxy exigir autenticação</sys:String>
+    <sys:String x:Key="Network_ProxyUsernamePlaceholder">Usuário do proxy</sys:String>
+    <sys:String x:Key="Network_ProxyPassword">Senha (opcional)</sys:String>
+    <sys:String x:Key="Network_ProxyPasswordDescription">Digite a senha se o servidor proxy exigir autenticação</sys:String>
+    <sys:String x:Key="Network_ProxyPasswordPlaceholder">Senha do proxy</sys:String>
+    <sys:String x:Key="Network_AdvancedSettingsDescription">Ajuste opções avançadas do proxy</sys:String>
+    <sys:String x:Key="Network_AdvancedSettings">Configurações avançadas</sys:String>
+    <sys:String x:Key="Network_AdvancedSettingsText">Opções avançadas</sys:String>
+    <sys:String x:Key="Network_BypassLocalDescription">Não usar proxy para endereços locais</sys:String>
+    <sys:String x:Key="Network_BypassLocal">Ignorar proxy em endereços locais</sys:String>
+    <sys:String x:Key="Network_BypassLocalOffContent">Usar proxy</sys:String>
+    <sys:String x:Key="Network_BypassLocalOnContent">Não usar proxy</sys:String>
+    <sys:String x:Key="Network_BypassListDescription">Lista de endereços que não passam pelo proxy, separados por ponto e vírgula</sys:String>
+    <sys:String x:Key="Network_BypassList">Lista de exceções</sys:String>
+    <sys:String x:Key="Network_BypassListPlaceholder">ex.: localhost;127.*;10.*;192.168.*</sys:String>
+    <sys:String x:Key="Network_TestConnectionDescription">Testa se as configurações atuais do proxy funcionam</sys:String>
+    <sys:String x:Key="Network_TestConnection">Testar conexão do proxy</sys:String>
+    <sys:String x:Key="Network_TestConnectionButton">Testar conexão</sys:String>
+    <sys:String x:Key="Network_TestResult">Resultado do teste</sys:String>
+    <sys:String x:Key="Network_HttpTimeoutDescription">Define o tempo limite das requisições HTTP (segundos)</sys:String>
+    <sys:String x:Key="Network_HttpTimeout">Tempo limite HTTP</sys:String>
+    <sys:String x:Key="Network_HttpTimeoutPlaceholder">30</sys:String>
+    <sys:String x:Key="Network_ResetSettingsDescription">Restaura as configurações padrão do proxy</sys:String>
+    <sys:String x:Key="Network_ResetSettings">Ações</sys:String>
+    <sys:String x:Key="Network_ResetSettingsButton">Redefinir configurações</sys:String>
+    <sys:String x:Key="Network_HelpDescription">Veja instruções detalhadas sobre as configurações de proxy</sys:String>
+    <sys:String x:Key="Network_Help">Ajuda</sys:String>
+    <sys:String x:Key="Network_HelpText">Informações de ajuda</sys:String>
+    <sys:String x:Key="Network_HelpProxyType">Sobre os tipos de proxy</sys:String>
+    <sys:String x:Key="Network_HelpProxyTypeContent" xml:space="preserve">• Proxy do sistema: usa o proxy configurado no sistema&#10;• Proxy HTTP: servidor proxy HTTP comum&#10;• Proxy Socks5: compatível com TCP e UDP&#10;• Sem proxy: desativa totalmente o uso de proxy</sys:String>
+    <sys:String x:Key="Network_HelpBypassList">Formato da lista de exceções</sys:String>
+    <sys:String x:Key="Network_HelpBypassListContent" xml:space="preserve">Use ponto e vírgula (;) para separar os endereços; aceita curingas (*):&#10;localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
+    <sys:String x:Key="Network_HelpEffectiveness">Quando passa a valer</sys:String>
+    <sys:String x:Key="Network_HelpEffectivenessContent" xml:space="preserve">As alterações do proxy passam a valer após 2 minutos&#10;Para aplicar na hora, é necessário reiniciar</sys:String>
+    <sys:String x:Key="ProxyTesting">Testando a conexão...</sys:String>
+    <sys:String x:Key="ProxyTestSuccess">Conexão bem-sucedida! Informações do IP atual: {0}</sys:String>
+    <sys:String x:Key="ProxyTestFailed">Falha na conexão. Verifique as configurações do proxy</sys:String>
+    <sys:String x:Key="ProxyTestError">Falha no teste: {0}</sys:String>
+    <sys:String x:Key="ExternalCallStartFailed">Falha ao iniciar o serviço. Configure a porta novamente: {0}</sys:String>
+
+    <!--  Standalone Page  -->
+    <sys:String x:Key="Standalone_OcrShowAnnotationHeader">Mostrar anotação</sys:String>
+    <sys:String x:Key="Standalone_OcrShowAnnotationDescription">Alterna entre a imagem original e a sobreposição do texto detectado.</sys:String>
+    <sys:String x:Key="Standalone_OcrShowTextControlHeader">Mostrar painel de texto</sys:String>
+    <sys:String x:Key="Standalone_OcrShowTextControlDescription">Mostra ou oculta o painel de texto à direita.</sys:String>
+    <sys:String x:Key="Standalone_OcrLanguageHeader">Idioma de reconhecimento da janela de OCR</sys:String>
+    <sys:String x:Key="Standalone_OcrLanguageDescription">Idioma usado no OCR da janela independente.</sys:String>
+    <sys:String x:Key="Standalone_ImTranShowAnnotatedHeader">Mostrar anotação</sys:String>
+    <sys:String x:Key="Standalone_ImTranShowAnnotatedDescription">Alterna entre o resultado traduzido e a sobreposição do texto detectado.</sys:String>
+    <sys:String x:Key="Standalone_ImTranShowTextControlHeader">Mostrar painel de texto</sys:String>
+    <sys:String x:Key="Standalone_ImTranShowTextControlDescription">Mostra ou oculta o painel de texto à direita.</sys:String>
+    <sys:String x:Key="Standalone_ImTranWindowModeHeader">Modo da janela de tradução de imagem</sys:String>
+    <sys:String x:Key="Standalone_ImTranWindowModeDescription">Escolha se os resultados da tradução de imagem abrem na janela independente ou em uma janela flutuante compacta.</sys:String>
+    <sys:String x:Key="Standalone_ImTranOcrLanguageHeader">Idioma do OCR na tradução de imagem</sys:String>
+    <sys:String x:Key="Standalone_ImTranOcrLanguageDescription">Idioma de reconhecimento usado no OCR da tradução de imagem.</sys:String>
+    <sys:String x:Key="Standalone_ImTranCompactOcrLanguageHeader">Mostrar idioma de reconhecimento na janela compacta</sys:String>
+    <sys:String x:Key="Standalone_ImTranCompactOcrLanguageDescription">Mostra o seletor do idioma de reconhecimento do OCR na barra compacta da tradução de imagem.</sys:String>
+    <sys:String x:Key="Standalone_LayoutAnalysisHeader">Segmentação de texto</sys:String>
+    <sys:String x:Key="Standalone_LayoutAnalysisDescription">Define como os blocos de texto reconhecidos são separados e unidos.</sys:String>
+    <sys:String x:Key="Standalone_ImTranLanguageDetector">Detector de idioma da tradução de imagem</sys:String>
+    <sys:String x:Key="Standalone_ImTranLocalDetector">Proporção de caracteres chinês-inglês na detecção local</sys:String>
+    <sys:String x:Key="Standalone_ImTranLocalDetectorDescription">Vale apenas para a "Detecção local" da tradução de imagem: proporção de caracteres em inglês sobre o total em textos que misturam chinês e inglês.</sys:String>
+    <sys:String x:Key="Standalone_ImTranDefaultSourceLanguage">Idioma de origem padrão</sys:String>
+    <sys:String x:Key="Standalone_ImTranDefaultSourceLanguageDescription">Usa este idioma quando a detecção automática da tradução de imagem falha.</sys:String>
+    <sys:String x:Key="Standalone_ImTranFirstLanguage">Primeiro idioma</sys:String>
+    <sys:String x:Key="Standalone_ImTranFirstLanguageDescription">Na tradução de imagem, quando o destino está em Automático e o idioma de origem é outro (inclusive o segundo idioma), o destino passa a ser o primeiro idioma.</sys:String>
+    <sys:String x:Key="Standalone_ImTranSecondLanguage">Segundo idioma</sys:String>
+    <sys:String x:Key="Standalone_ImTranSecondLanguageDescription">Na tradução de imagem, quando o destino está em Automático e o idioma de origem é o primeiro idioma, o destino passa a ser o segundo idioma.</sys:String>
+
+    <!--  History Page  -->
+    <sys:String x:Key="Total">Total</sys:String>
+    <sys:String x:Key="Item">item</sys:String>
+    <sys:String x:Key="HistorySearch">Digite/Ctrl+F para buscar no histórico</sys:String>
+    <sys:String x:Key="ExportHistory">Exportar histórico</sys:String>
+    <sys:String x:Key="BatchDeleteHistory">Excluir histórico em lote</sys:String>
+    <sys:String x:Key="BatchDeleteHistoryConfirm">Tem certeza de que deseja excluir os {0} registros selecionados do histórico?</sys:String>
+    <sys:String x:Key="BatchDeleteHistoryResult">Exclusão em lote concluída: {0} com sucesso, {1} com falha</sys:String>
+    <sys:String x:Key="DeleteAllHistoryConfirm">Tem certeza de que deseja excluir todos os {0} registros do histórico?</sys:String>
+    <sys:String x:Key="AllHistoryActions">Todas as ações</sys:String>
+    <sys:String x:Key="DeleteAllHistory">Excluir tudo</sys:String>
+    <sys:String x:Key="ExportAllHistory">Exportar tudo</sys:String>
+    <sys:String x:Key="HistorySelectAllOrClear">Selecionar tudo / Limpar</sys:String>
+    <sys:String x:Key="HistorySelected">Selecionados</sys:String>
+    <sys:String x:Key="NoHistorySelected">Nenhum registro selecionado</sys:String>
+    <sys:String x:Key="ExportSuccess">Exportado com sucesso</sys:String>
+    <sys:String x:Key="ExportFailed">Falha ao exportar</sys:String>
+
+    <!--  // About Page //  -->
+    <sys:String x:Key="UserDataLocation">Local dos dados do usuário</sys:String>
+    <sys:String x:Key="UserDataLocationDescription">As configurações e os plugins instalados ficam na pasta de dados do usuário. O local muda conforme o modo portátil esteja ativo ou não.</sys:String>
+    <sys:String x:Key="OpenDirectory">Abrir pasta</sys:String>
+    <sys:String x:Key="PortableModeDescription">Alterna o local em que o STranslate guarda os dados do usuário entre a pasta do programa e o perfil móvel (Roaming). A mudança migra os dados e reinicia o programa.</sys:String>
+    <sys:String x:Key="PortableModeStatePortable">Modo portátil</sys:String>
+    <sys:String x:Key="PortableModeStateRoaming">Modo Roaming</sys:String>
+    <sys:String x:Key="EnablePortableMode">Ativar modo portátil</sys:String>
+    <sys:String x:Key="DisablePortableMode">Desativar modo portátil</sys:String>
+    <sys:String x:Key="ConfirmRestartAndEnablePortableMode">Reiniciar e ativar o modo portátil?</sys:String>
+    <sys:String x:Key="ConfirmRestartAndDisablePortableMode">Reiniciar e desativar o modo portátil?</sys:String>
+    <sys:String x:Key="PortableModeDisableRoamingConflict">A pasta de dados do Roaming já existe. Resolva manualmente e tente novamente.</sys:String>
+    <sys:String x:Key="PortableModeEnableSuccess">Modo portátil ativado com sucesso</sys:String>
+    <sys:String x:Key="PortableModeDisableSuccess">Modo portátil desativado. Modo Roaming restaurado.</sys:String>
+    <sys:String x:Key="PortableModeEnableFailed">Falha ao ativar o modo portátil</sys:String>
+    <sys:String x:Key="PortableModeDisableFailed">Falha ao desativar o modo portátil</sys:String>
+    <sys:String x:Key="PortableModeHostStartFailed">Falha ao iniciar a operação do modo portátil: {0}</sys:String>
+    <sys:String x:Key="ClearCache">Limpar cache</sys:String>
+    <sys:String x:Key="ClearLogs">Limpar logs</sys:String>
+    <sys:String x:Key="SettingsDirectory">Pasta de configurações</sys:String>
+    <sys:String x:Key="LogsDirectory">Pasta de logs</sys:String>
+    <sys:String x:Key="CacheDirectory">Pasta de cache</sys:String>
+    <sys:String x:Key="ConfirmDelete">Confirmar exclusão?</sys:String>
+    <sys:String x:Key="ConfirmDeleteService">Tem certeza de que deseja excluir o serviço '{0}'?</sys:String>
+    <sys:String x:Key="Close">Fechar</sys:String>
+    <sys:String x:Key="LogLevel">Nível de log</sys:String>
+    <sys:String x:Key="ConfirmRestartAndBackup" xml:space="preserve">Reiniciar e fazer backup da configuração?&#10;A compactação pode demorar mais quando há muitos plugins instalados. Não inicie o programa manualmente durante a compactação. Depois de reiniciar sozinho, o programa continua o envio; mantenha-o aberto até receber a notificação com o resultado do backup.</sys:String>
+    <sys:String x:Key="ConfirmRestartAndRestore">Reiniciar e restaurar a configuração?</sys:String>
+    <sys:String x:Key="SelectBackupFile">Selecionar arquivo de backup</sys:String>
+    <sys:String x:Key="SelectRestoreFile">Selecionar arquivo para restaurar</sys:String>
+    <sys:String x:Key="BackupConfigSuccess">Backup da configuração concluído [{0}]</sys:String>
+    <sys:String x:Key="RestoreConfigSuccess">Configuração restaurada com sucesso [{0}]</sys:String>
+    <sys:String x:Key="CheckConfigOrLog">Verifique a configuração ou veja os logs</sys:String>
+    <sys:String x:Key="BackupSuccess">Backup concluído [{0}]</sys:String>
+    <sys:String x:Key="BackupFailed">Falha no backup. Verifique os logs</sys:String>
+    <sys:String x:Key="BackupUploading">Enviando o backup. Aguarde.</sys:String>
+    <sys:String x:Key="DownloadSuccess">Download concluído</sys:String>
+    <sys:String x:Key="DownloadFailed">Falha no download: {0} {1}</sys:String>
+    <sys:String x:Key="DownloadException">Erro no download: {0}</sys:String>
+    <sys:String x:Key="DeleteFailed">Falha ao excluir: {0} {1}</sys:String>
+    <sys:String x:Key="DeleteException">Erro ao excluir: {0}</sys:String>
+    <sys:String x:Key="RenameFailed">Falha ao renomear: {0} {1}</sys:String>
+    <sys:String x:Key="RenameException">Erro ao renomear: {0}</sys:String>
+    <sys:String x:Key="BackupMethod">Método de backup</sys:String>
+    <sys:String x:Key="BackupMethodDescription">Permite fazer e restaurar backup local, por WebDav e por S3. O programa reinicia sozinho durante o processo</sys:String>
+    <sys:String x:Key="WebDavAddress">Endereço WebDav</sys:String>
+    <sys:String x:Key="WebDavUsername">Usuário WebDav</sys:String>
+    <sys:String x:Key="WebDavPassword">Senha WebDav</sys:String>
+    <sys:String x:Key="WebDavBackupNotice">Informações sobre o backup WebDAV</sys:String>
+    <sys:String x:Key="WebDavBackupNoticeDescription" xml:space="preserve">O backup WebDAV tem duas etapas: compactação e envio. Não inicie o programa manualmente durante a compactação. Depois de reiniciar sozinho, o programa continua o envio; o processo termina quando você recebe a notificação com o resultado do backup.&#10;A compactação pode demorar mais quando há muitos plugins instalados.&#10;Se a conexão com o serviço WebDAV for instável, aumente o tempo limite em Configurações → Rede → Tempo limite HTTP.</sys:String>
+    <sys:String x:Key="S3Provider">Provedor do serviço</sys:String>
+    <sys:String x:Key="S3ProviderAwsS3">AWS S3</sys:String>
+    <sys:String x:Key="S3ProviderCloudflareR2">Cloudflare R2</sys:String>
+    <sys:String x:Key="S3ProviderMinio">MinIO</sys:String>
+    <sys:String x:Key="S3ProviderCustom">Personalizado</sys:String>
+    <sys:String x:Key="S3Endpoint">Endpoint S3</sys:String>
+    <sys:String x:Key="S3EndpointDescription">Deixe vazio para usar o endpoint padrão da AWS S3.</sys:String>
+    <sys:String x:Key="S3Region">Região</sys:String>
+    <sys:String x:Key="S3RegionDescription">Use auto para o Cloudflare R2; o MinIO costuma usar us-east-1.</sys:String>
+    <sys:String x:Key="S3Bucket">Bucket</sys:String>
+    <sys:String x:Key="S3AccessKey">Chave de acesso</sys:String>
+    <sys:String x:Key="S3SecretKey">Chave secreta</sys:String>
+    <sys:String x:Key="S3ForcePathStyle">Estilo de caminho</sys:String>
+    <sys:String x:Key="S3ForcePathStyleDescription">Ative se o seu serviço compatível com S3 exigir endereços no estilo de caminho (comum no MinIO).</sys:String>
+    <sys:String x:Key="S3BackupNotice">Informações sobre o backup S3</sys:String>
+    <sys:String x:Key="S3BackupNoticeDescription" xml:space="preserve">O backup S3 usa o mesmo fluxo de compactação e envio do WebDAV. O bucket já precisa existir, e os backups ficam sob o prefixo STranslate/. Use uma chave de acesso que possa listar, ler, gravar e excluir objetos nesse bucket.</sys:String>
+    <sys:String x:Key="Backup">Backup</sys:String>
+    <sys:String x:Key="CreateBackup">Criar backup</sys:String>
+    <sys:String x:Key="Restore">Restaurar</sys:String>
+    <sys:String x:Key="RestoreBackup">Restaurar backup</sys:String>
+    <sys:String x:Key="Version">Versão</sys:String>
+    <sys:String x:Key="CheckUpdate">Verificar atualizações</sys:String>
+    <sys:String x:Key="General_AutoCheckUpdate">Verificar atualizações automaticamente</sys:String>
+    <sys:String x:Key="General_AutoCheckUpdateDescription">Verifica novas versões periodicamente. Se houver uma, mostra uma notificação da bandeja.</sys:String>
+    <sys:String x:Key="NoCheckUpdataInDev">A verificação de atualizações fica desativada no modo de desenvolvimento</sys:String>
+    <sys:String x:Key="Donate">Doar</sys:String>
+    <sys:String x:Key="OfficialWebsite">Site oficial</sys:String>
+    <sys:String x:Key="Website">Site</sys:String>
+    <sys:String x:Key="Group">Grupo</sys:String>
+    <sys:String x:Key="Thanks">Agradecimentos</sys:String>
+
+    <!--  // Common //  -->
+    <sys:String x:Key="Add">Adicionar</sys:String>
+    <sys:String x:Key="Clear">Limpar</sys:String>
+    <sys:String x:Key="Delete">Excluir</sys:String>
+    <sys:String x:Key="Rename">Renomear</sys:String>
+    <sys:String x:Key="Overwrite">Sobrescrever</sys:String>
+    <sys:String x:Key="Save">Salvar</sys:String>
+    <sys:String x:Key="Confirm">Confirmar</sys:String>
+    <sys:String x:Key="Prompt">Prompt</sys:String>
+    <sys:String x:Key="Cancel">Cancelar</sys:String>
+    <sys:String x:Key="Copy">Copiar</sys:String>
+    <sys:String x:Key="Show">Mostrar</sys:String>
+    <sys:String x:Key="Hide">Ocultar</sys:String>
+    <sys:String x:Key="Enable">Ativar</sys:String>
+    <sys:String x:Key="Disable">Desativar</sys:String>
+    <sys:String x:Key="Open">Abrir</sys:String>
+    <sys:String x:Key="Exit">Sair</sys:String>
+    <sys:String x:Key="Reset">Redefinir</sys:String>
+    <sys:String x:Key="Retry">Tentar de novo</sys:String>
+    <sys:String x:Key="Icon">Ícone</sys:String>
+    <sys:String x:Key="Duplicate">Duplicar</sys:String>
+    <sys:String x:Key="ChangeIcon">Trocar ícone</sys:String>
+    <sys:String x:Key="ResetIcon">Redefinir ícone</sys:String>
+    <sys:String x:Key="Official">Oficial</sys:String>
+    <sys:String x:Key="IdentifiedLanguageLabel">Identificado</sys:String>
+    <sys:String x:Key="On">Ligado</sys:String>
+    <sys:String x:Key="Off">Desligado</sys:String>
+    <sys:String x:Key="QrCode">QR Code</sys:String>
+    <sys:String x:Key="Wizard">Assistente</sys:String>
+
+    <sys:String x:Key="Previous">Anterior</sys:String>
+    <sys:String x:Key="Next">Próximo</sys:String>
+
+    <sys:String x:Key="Document">Documentação</sys:String>
+
+    <!--  // Welcome Setup //  -->
+    <sys:String x:Key="WelcomeSetup_Title">Boas-vindas ao STranslate</sys:String>
+    <sys:String x:Key="WelcomeSetup_Subtitle">Configure rapidamente os serviços e os atalhos principais. Você pode reabrir o assistente depois na página Sobre.</sys:String>
+    <sys:String x:Key="WelcomeSetup_WelcomeDescription">Defina o idioma, os serviços e os atalhos principais antes de começar. Você pode pular esta etapa por enquanto.</sys:String>
+    <sys:String x:Key="WelcomeSetup_LanguageDescription">Escolha o idioma da interface. A mudança é aplicada imediatamente à configuração de idioma.</sys:String>
+    <sys:String x:Key="WelcomeSetup_Services">Serviços</sys:String>
+    <sys:String x:Key="WelcomeSetup_TranslateServices">Serviço de tradução</sys:String>
+    <sys:String x:Key="WelcomeSetup_OcrServices">Serviço de OCR</sys:String>
+    <sys:String x:Key="WelcomeSetup_SpecialServices">Serviços dedicados</sys:String>
+    <sys:String x:Key="WelcomeSetup_Hotkeys">Atalhos</sys:String>
+    <sys:String x:Key="WelcomeSetup_SelectService">Selecionar serviço</sys:String>
+    <sys:String x:Key="WelcomeSetup_SelectServiceDescription">Primeiro adicione um serviço e depois escolha qual instância configurar ou ativar.</sys:String>
+    <sys:String x:Key="WelcomeSetup_ImageTranslateServiceDescription">Serviço de tradução de texto usado pela janela de tradução de imagem.</sys:String>
+    <sys:String x:Key="WelcomeSetup_ReplaceServiceDescription">Serviço de tradução de texto usado ao substituir pela tradução.</sys:String>
+    <sys:String x:Key="WelcomeSetup_ImageTranslateOcrServiceDescription">Serviço de OCR usado na tradução de imagem. Limpe para seguir o serviço de OCR ativado no momento.</sys:String>
+    <sys:String x:Key="WelcomeSetup_Skip">Pular</sys:String>
+    <sys:String x:Key="WelcomeSetup_Finish">Concluir</sys:String>
+
+    <!--  // Input Control //  -->
+    <sys:String x:Key="RemoveLineBreak">Remover quebras de linha</sys:String>
+    <sys:String x:Key="RemoveSpace">Remover espaços</sys:String>
+    <sys:String x:Key="IdentifiedCache">Cache</sys:String>
+    <sys:String x:Key="IdentifiedUnknown">Desconhecido</sys:String>
+    <sys:String x:Key="IdentifiedCacheTooltip">Resultado de reconhecimento vindo do cache do histórico</sys:String>
+    <sys:String x:Key="CopyServiceNotFound">Serviço {0} não encontrado</sys:String>
+    <sys:String x:Key="CopiedToClipboard">Resultado de '{0}' copiado</sys:String>
+    <sys:String x:Key="SaveToVocabulary">Salvar no vocabulário</sys:String>
+
+    <!--  // Language Part //  -->
+    <sys:String x:Key="SwapLanguage">Inverter idiomas de origem e destino</sys:String>
+    <sys:String x:Key="WaitingForPreviousExecution">Execução em andamento, aguarde</sys:String>
+    <sys:String x:Key="InputContentIsEmpty">Digite algum conteúdo antes de executar</sys:String>
+
+    <!--  // Output Control //  -->
+    <sys:String x:Key="CopyAsPascalCase">Copiar em PascalCase</sys:String>
+    <sys:String x:Key="CopyAsCamelCase">Copiar em camelCase</sys:String>
+    <sys:String x:Key="CopyAsSnakeCase">Copiar em snake_case</sys:String>
+    <sys:String x:Key="InsertText">Inserir texto (segure Shift para minúsculas)</sys:String>
+    <sys:String x:Key="BackTranslation">Retrotradução</sys:String>
+    <sys:String x:Key="CloseTransBack">Fechar o resultado da retrotradução</sys:String>
+    <sys:String x:Key="SaveToVocabularyWithNote">Salvar no vocabulário com anotação</sys:String>
+
+    <sys:String x:Key="ExecuteTranslation">Traduzir</sys:String>
+    <sys:String x:Key="AutoBackTranslation">Retrotradução automática</sys:String>
+    <sys:String x:Key="ConfigureService">Configurar serviço</sys:String>
+    <sys:String x:Key="CloseService">Fechar serviço</sys:String>
+    <sys:String x:Key="Paraphrase">Definição</sys:String>
+    <sys:String x:Key="Expand">Expandir</sys:String>
+
+    <sys:String x:Key="TranslateCancel">Tradução cancelada</sys:String>
+    <sys:String x:Key="TranslateFail">Falha na tradução</sys:String>
+
+    <!--  // Prompt //  -->
+    <sys:String x:Key="PromptLibraryTitle">Prompts</sys:String>
+    <sys:String x:Key="SharedPromptEdit">Editar prompt compartilhado</sys:String>
+    <sys:String x:Key="SharedPromptName">Nome do prompt</sys:String>
+    <sys:String x:Key="SharedPromptUsedBy">Serviços que usam este prompt: {0}</sys:String>
+    <sys:String x:Key="PromptImport">Importar</sys:String>
+    <sys:String x:Key="PromptExport">Exportar</sys:String>
+    <sys:String x:Key="PromptImportEmpty">Este arquivo não contém prompts para importar.</sys:String>
+    <sys:String x:Key="PromptImportCount">Novos prompts adicionados: {0}.</sys:String>
+    <sys:String x:Key="PromptImportFailed">Falha ao importar</sys:String>
+    <sys:String x:Key="SharedPromptUp">Mover para cima</sys:String>
+    <sys:String x:Key="SharedPromptDown">Mover para baixo</sys:String>
+    <sys:String x:Key="SharedPromptInvalid">Digite um nome e pelo menos uma mensagem. Preencha todas as mensagens.</sys:String>
+    <sys:String x:Key="SharedPromptDuplicateName">Já existe um prompt com este nome nesta categoria.</sys:String>
+    <sys:String x:Key="SharedPromptRevert">Estes serviços voltarão a usar o prompt padrão: {0}</sys:String>
+    <sys:String x:Key="SharedPromptNewDefault">“{1}” passará a ser o padrão de {0}.</sys:String>
+    <sys:String x:Key="SharedPromptRestoreDefault">O prompt embutido “{1}” voltará a ser o padrão de {0}.</sys:String>
+    <sys:String x:Key="SharedPromptTextVariables">Variáveis: $source (idioma de origem), $target (idioma de destino), $content (texto de entrada)</sys:String>
+    <sys:String x:Key="SharedPromptOcrVariables">Variável: $target (idioma de reconhecimento). A imagem é enviada com a requisição.</sys:String>
+    <sys:String x:Key="NewPrompt">Novo prompt</sys:String>
+    <sys:String x:Key="NewPromptSuffix">_Novo</sys:String>
+    <sys:String x:Key="EditPrompt">Editar prompt</sys:String>
+    <sys:String x:Key="PromptList">Lista de prompts</sys:String>
+    <sys:String x:Key="PromptDetails">Detalhes do prompt</sys:String>
+    <sys:String x:Key="PromptItemManagement">Itens do prompt:</sys:String>
+    <sys:String x:Key="AddPromptItem">Adicionar item</sys:String>
+    <sys:String x:Key="RemovePromptItem">Remover item</sys:String>
+    <sys:String x:Key="Role">Papel:</sys:String>
+    <sys:String x:Key="CustomPromptInstructionTitle">💡 Instruções para prompts personalizados</sys:String>
+    <sys:String x:Key="CustomPromptInstructionDesc1">Personalize o comportamento do LLM com seus próprios prompts.</sys:String>
+    <sys:String x:Key="CustomPromptInstructionDesc2">Substituição de variáveis:</sys:String>
+    <sys:String x:Key="CustomPromptInstructionDesc3">→ idioma de origem</sys:String>
+    <sys:String x:Key="CustomPromptInstructionDesc4">(indisponível no OCR),</sys:String>
+    <sys:String x:Key="CustomPromptInstructionDesc5">→ idioma de destino,</sys:String>
+    <sys:String x:Key="CustomPromptInstructionDesc6">→ texto a ser traduzido</sys:String>
+
+    <!--  // Hotkeys //  -->
+    <sys:String x:Key="None">Nenhum</sys:String>
+    <sys:String x:Key="HotkeyFunctionPrompt">Pressione a tecla que deseja usar para esta função.</sys:String>
+    <sys:String x:Key="HotkeySingleKeyMode">Modo de tecla única</sys:String>
+    <sys:String x:Key="RegisterHotkeyFailed">Falha ao registrar o atalho "{0}". Tente novamente ou veja os detalhes no log.</sys:String>
+    <sys:String x:Key="UnregisterHotkeyFailed">Falha ao remover o registro do atalho "{0}". Tente novamente ou veja os detalhes no log.</sys:String>
+    <sys:String x:Key="BindHotkey">Definir atalho</sys:String>
+    <sys:String x:Key="HotkeyUnavailable">Este atalho não está disponível.</sys:String>
+    <sys:String x:Key="HotkeyOverwriteFailed">Falha ao desvincular o atalho ao sobrescrever; ele foi restaurado.</sys:String>
+    <sys:String x:Key="HotkeyUnavailableUneditable">Este atalho é reservado para "{0}" e não pode ser usado. Escolha outro atalho.</sys:String>
+    <sys:String x:Key="HotkeyUnavailableEditable">Este atalho já está em uso por "{0}". Se você clicar em "Sobrescrever", ele será removido de "{0}".</sys:String>
+    <sys:String x:Key="HotkeyReservedClipboardCopy">Ctrl+C é reservado para a cópia do sistema e a captura do texto selecionado, por isso não pode ser um atalho global. Escolha outro atalho.</sys:String>
+    <!--  // Enum //  -->
+    <sys:String x:Key="StartModeNormal">Normal</sys:String>
+    <sys:String x:Key="StartModeAdmin">Admin</sys:String>
+    <sys:String x:Key="StartModeSkipUACAdmin">Admin sem UAC</sys:String>
+
+    <sys:String x:Key="ColorSchemeDefault">Sistema</sys:String>
+    <sys:String x:Key="ColorSchemeLight">Claro</sys:String>
+    <sys:String x:Key="ColorSchemeDark">Escuro</sys:String>
+
+    <sys:String x:Key="LangEnumAuto">Automático</sys:String>
+    <sys:String x:Key="LangEnumChineseSimplified">Chinês (simplificado)</sys:String>
+    <sys:String x:Key="LangEnumChineseTraditional">Chinês (tradicional)</sys:String>
+    <sys:String x:Key="LangEnumCantonese">Cantonês</sys:String>
+    <sys:String x:Key="LangEnumEnglish">Inglês</sys:String>
+    <sys:String x:Key="LangEnumJapanese">Japonês</sys:String>
+    <sys:String x:Key="LangEnumKorean">Coreano</sys:String>
+    <sys:String x:Key="LangEnumFrench">Francês</sys:String>
+    <sys:String x:Key="LangEnumSpanish">Espanhol</sys:String>
+    <sys:String x:Key="LangEnumRussian">Russo</sys:String>
+    <sys:String x:Key="LangEnumGerman">Alemão</sys:String>
+    <sys:String x:Key="LangEnumItalian">Italiano</sys:String>
+    <sys:String x:Key="LangEnumTurkish">Turco</sys:String>
+    <sys:String x:Key="LangEnumPortuguesePortugal">Português (Portugal)</sys:String>
+    <sys:String x:Key="LangEnumPortugueseBrazil">Português (Brasil)</sys:String>
+    <sys:String x:Key="LangEnumVietnamese">Vietnamita</sys:String>
+    <sys:String x:Key="LangEnumIndonesian">Indonésio</sys:String>
+    <sys:String x:Key="LangEnumThai">Tailandês</sys:String>
+    <sys:String x:Key="LangEnumMalay">Malaio</sys:String>
+    <sys:String x:Key="LangEnumArabic">Árabe</sys:String>
+    <sys:String x:Key="LangEnumHindi">Híndi</sys:String>
+    <sys:String x:Key="LangEnumMongolianCyrillic">Mongol (cirílico)</sys:String>
+    <sys:String x:Key="LangEnumMongolianTraditional">Mongol (tradicional)</sys:String>
+    <sys:String x:Key="LangEnumKhmer">Khmer</sys:String>
+    <sys:String x:Key="LangEnumNorwegianBokmal">Norueguês (Bokmål)</sys:String>
+    <sys:String x:Key="LangEnumNorwegianNynorsk">Norueguês (Nynorsk)</sys:String>
+    <sys:String x:Key="LangEnumPersian">Persa</sys:String>
+    <sys:String x:Key="LangEnumSwedish">Sueco</sys:String>
+    <sys:String x:Key="LangEnumPolish">Polonês</sys:String>
+    <sys:String x:Key="LangEnumDutch">Holandês</sys:String>
+    <sys:String x:Key="LangEnumUkrainian">Ucraniano</sys:String>
+    <sys:String x:Key="LangEnumUzbek">Uzbeque</sys:String>
+    <sys:String x:Key="LangEnumUyghur">Uigur</sys:String>
+
+    <sys:String x:Key="LanguageDetectorTypeLocal">Detecção local</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeBaidu">Detecção do Baidu</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeTencent">Detecção do Tencent</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeNiutrans">Detecção do Niutrans</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeBing">Detecção do Bing</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeYandex">Detecção do Yandex</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeGoogle">Detecção do Google</sys:String>
+    <sys:String x:Key="LanguageDetectorTypeMicrosoft">Detecção da Microsoft</sys:String>
+
+    <sys:String x:Key="LineBreakHandleTypeNone">Não tratar quebras de linha</sys:String>
+    <sys:String x:Key="LineBreakHandleTypeRemoveExtraLineBreak">Remover quebras de linha extras</sys:String>
+    <sys:String x:Key="LineBreakHandleTypeRemoveAllLineBreak">Remover todas as quebras de linha</sys:String>
+    <sys:String x:Key="LineBreakHandleTypeRemoveAllLineBreakWithoutSpace">Remover todas as quebras de linha (sem inserir espaço)</sys:String>
+    <sys:String x:Key="TextSeparatorHandleTypeNone">Não tratar separadores</sys:String>
+    <sys:String x:Key="TextSeparatorHandleTypeUnderscore">Tratar sublinhados</sys:String>
+    <sys:String x:Key="TextSeparatorHandleTypeHyphen">Tratar hifens</sys:String>
+    <sys:String x:Key="TextSeparatorHandleTypeUnderscoreAndHyphen">Tratar sublinhados e hifens</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeNone">Desativado</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeMouseSelection">Seleção do mouse</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeCrossword">Tradução do texto selecionado / Ctrl+C+C</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeIncremental">Tradução incremental</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeClipboardMonitor">Monitor da área de transferência</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeScreenshotTranslate">Tradução de captura de tela</sys:String>
+    <sys:String x:Key="TextSeparatorHandleScopeSilentOcr">OCR silencioso</sys:String>
+    <sys:String x:Key="CrosswordFetchFailedFallbackTargetInputTranslate">Tradução por digitação</sys:String>
+    <sys:String x:Key="CrosswordFetchFailedFallbackTargetShowWindow">Mostrar janela principal</sys:String>
+    <sys:String x:Key="CrosswordFetchFailedFallbackTargetNotifyOnly">Apenas notificar</sys:String>
+
+    <sys:String x:Key="PluginTypeAll">Todos os plugins</sys:String>
+    <sys:String x:Key="PluginTypeTranslate">Tradução</sys:String>
+    <sys:String x:Key="PluginTypeOcr">OCR</sys:String>
+    <sys:String x:Key="PluginTypeTts">TTS</sys:String>
+    <sys:String x:Key="PluginTypeVocabulary">Vocabulário</sys:String>
+
+    <sys:String x:Key="PluginMarketSettings">Configurações avançadas</sys:String>
+    <sys:String x:Key="PluginMarketSettingsChanged">A configuração da CDN mudou. Atualizar a lista de plugins agora?</sys:String>
+    <sys:String x:Key="PluginDownloadProxy">Proxy de download</sys:String>
+    <sys:String x:Key="PluginDownloadProxyDescription">Usado para acelerar os downloads do GitHub Releases</sys:String>
+    <sys:String x:Key="PluginDownloadProxyUrl">URL do proxy personalizado</sys:String>
+    <sys:String x:Key="PluginDownloadProxyUrlDescription">Digite o endereço do proxy personalizado</sys:String>
+    <sys:String x:Key="PluginDownloadProxyUrlExample">Exemplo: https://mirror.ghproxy.com/</sys:String>
+
+    <sys:String x:Key="ProxyTypeSystem">Sistema</sys:String>
+    <sys:String x:Key="ProxyTypeHttp">HTTP</sys:String>
+    <sys:String x:Key="ProxyTypeSocks5">Socks5</sys:String>
+    <sys:String x:Key="ProxyTypeNone">Nenhum</sys:String>
+
+    <sys:String x:Key="LayoutAnalysisModeAuto">Automático</sys:String>
+    <sys:String x:Key="LayoutAnalysisModeProvider">Segmentação do provedor</sys:String>
+    <sys:String x:Key="LayoutAnalysisModeSmart">Segmentação inteligente</sys:String>
+    <sys:String x:Key="LayoutAnalysisModeNoMerge">Não unir</sys:String>
+    <sys:String x:Key="ImageTranslateWindowModeStandalone">Janela independente</sys:String>
+    <sys:String x:Key="ImageTranslateWindowModeCompact">Janela compacta</sys:String>
+
+    <sys:String x:Key="WindowScreenTypeRememberLastLaunchLocation">Lembrar o último local</sys:String>
+    <sys:String x:Key="WindowScreenTypeCursor">Monitor do cursor</sys:String>
+    <sys:String x:Key="WindowScreenTypeFollowMouse">Seguir o mouse</sys:String>
+    <sys:String x:Key="WindowScreenTypeFocus">Monitor em foco</sys:String>
+    <sys:String x:Key="WindowScreenTypePrimary">Monitor principal</sys:String>
+    <sys:String x:Key="WindowScreenTypeCustom">Personalizado</sys:String>
+
+    <sys:String x:Key="WindowAlignTypeCenter">Centro</sys:String>
+    <sys:String x:Key="WindowAlignTypeCenterTop">Centro superior</sys:String>
+    <sys:String x:Key="WindowAlignTypeLeftTop">Superior esquerdo</sys:String>
+    <sys:String x:Key="WindowAlignTypeRightTop">Superior direito</sys:String>
+    <sys:String x:Key="WindowAlignTypeCustom">Personalizado</sys:String>
+
+    <sys:String x:Key="LogEventLevelVerbose">Detalhado</sys:String>
+    <sys:String x:Key="LogEventLevelDebug">Depuração</sys:String>
+    <sys:String x:Key="LogEventLevelInformation">Informação</sys:String>
+    <sys:String x:Key="LogEventLevelWarning">Aviso</sys:String>
+    <sys:String x:Key="LogEventLevelError">Erro</sys:String>
+    <sys:String x:Key="LogEventLevelFatal">Fatal</sys:String>
+
+    <sys:String x:Key="OcrResultShowingTypeOriginal">Original</sys:String>
+    <sys:String x:Key="OcrResultShowingTypeMarkdown">Markdown</sys:String>
+    <sys:String x:Key="OcrResultShowingTypeLatex">Latex</sys:String>
+
+    <sys:String x:Key="HistoryLimitNotSave">Não salvar</sys:String>
+    <sys:String x:Key="HistoryLimitLimit100">100</sys:String>
+    <sys:String x:Key="HistoryLimitLimit500">500</sys:String>
+    <sys:String x:Key="HistoryLimitLimit1000">1000</sys:String>
+    <sys:String x:Key="HistoryLimitLimit2000">2000</sys:String>
+    <sys:String x:Key="HistoryLimitLimit5000">5000</sys:String>
+    <sys:String x:Key="HistoryLimitUnlimited">Ilimitado</sys:String>
+
+    <sys:String x:Key="CopyAfterTranslationNoAction">Nenhuma ação</sys:String>
+    <sys:String x:Key="CopyAfterTranslationFirst">Primeiro</sys:String>
+    <sys:String x:Key="CopyAfterTranslationSecond">Segundo</sys:String>
+    <sys:String x:Key="CopyAfterTranslationThird">Terceiro</sys:String>
+    <sys:String x:Key="CopyAfterTranslationFourth">Quarto</sys:String>
+    <sys:String x:Key="CopyAfterTranslationFifth">Quinto</sys:String>
+    <sys:String x:Key="CopyAfterTranslationSixth">Sexto</sys:String>
+    <sys:String x:Key="CopyAfterTranslationSeventh">Sétimo</sys:String>
+    <sys:String x:Key="CopyAfterTranslationEighth">Oitavo</sys:String>
+    <sys:String x:Key="CopyAfterTranslationLast">Último</sys:String>
+
+    <sys:String x:Key="BackupTypeLocal">Local</sys:String>
+    <sys:String x:Key="BackupTypeWebDav">WebDav</sys:String>
+    <sys:String x:Key="BackupTypeS3">S3</sys:String>
+
+    <sys:String x:Key="ImageQualityLow">Baixa</sys:String>
+    <sys:String x:Key="ImageQualityMedium">Média</sys:String>
+    <sys:String x:Key="ImageQualityHigh">Alta</sys:String>
+
+    <sys:String x:Key="DoubleClickTrayFunctionNone">Nenhuma</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionInputTranslate">Tradução por digitação</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionScreenshotTranslate">Tradução de captura de tela</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionOCR">OCR</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionOpenSettingsWindow">Abrir configurações</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionToggleMouseSelectionTranslation">Alternar tradução por seleção do mouse</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionToggleGlobalHotkeys">Alternar atalhos globais</sys:String>
+    <sys:String x:Key="DoubleClickTrayFunctionExit">Sair</sys:String>
+
+    <!--  // Plugins //  -->
+    <sys:String x:Key="UnsupportedSourceLang">Idioma de origem não suportado</sys:String>
+    <sys:String x:Key="UnsupportedTargetLang">Idioma de destino não suportado</sys:String>
+    <sys:String x:Key="ValidationSuccess">Validação bem-sucedida</sys:String>
+    <sys:String x:Key="ValidationFailure">Falha na validação</sys:String>
+    <sys:String x:Key="SelectPluginFile">Selecionar arquivo do plugin</sys:String>
+    <sys:String x:Key="PluginInstallFailed">Falha na instalação do plugin</sys:String>
+    <sys:String x:Key="PluginInstallSuccess">Plugin instalado com sucesso</sys:String>
+    <sys:String x:Key="PluginVersionParseFailed">Não foi possível ler a versão do plugin: {0}</sys:String>
+    <sys:String x:Key="PluginVersionTooOld">A versão do plugin é antiga demais: {0} v{1}; a versão instalada é a v{2}.</sys:String>
+    <sys:String x:Key="PluginUpgradeAvailable">Você pode atualizar para a nova versão (v{0}).</sys:String>
+    <sys:String x:Key="PluginDeleteConfirm" xml:space="preserve">Desenvolvedor: {0}&#10;Versão: {1}&#10;Tem certeza de que deseja excluir o plugin "{2}"?</sys:String>
+    <sys:String x:Key="PluginDeleteFailed">Falha ao excluir o plugin</sys:String>
+    <sys:String x:Key="PluginDeleteForRestart">O plugin foi marcado para exclusão. Reinicie para aplicar.</sys:String>
+    <sys:String x:Key="Ok">OK</sys:String>
+    <sys:String x:Key="PluginUpgrade">Atualização de plugin</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">O plugin {0} já está instalado na versão {1}. Atualizar para a versão {2}?</sys:String>
+    <sys:String x:Key="PluginUpgradeSuccess">A atualização do plugin está pronta e será aplicada após reiniciar</sys:String>
+    <sys:String x:Key="PluginUpgradeFailed">Falha ao atualizar o plugin</sys:String>
+    <sys:String x:Key="RestartNow">Reiniciar agora</sys:String>
+    <sys:String x:Key="RestartLater">Reiniciar depois</sys:String>
+    <sys:String x:Key="PendingRestart">Aguardando reinício</sys:String>
+    <sys:String x:Key="BatchOperation">Operação em lote</sys:String>
+    <sys:String x:Key="DeleteSelected">Excluir selecionados</sys:String>
+    <sys:String x:Key="NoPluginSelected">Nenhum plugin selecionado</sys:String>
+    <sys:String x:Key="BatchDeletePluginConfirm">{0} plugin(s) selecionado(s). Confirmar a exclusão?</sys:String>
+
+    <!--  // Detect //  -->
+    <sys:String x:Key="BaiduDetectError">Erro na detecção do Baidu</sys:String>
+    <sys:String x:Key="TencentDetectError">Erro na detecção do Tencent</sys:String>
+    <sys:String x:Key="NiutransDetectError">Erro na detecção do Niutrans</sys:String>
+    <sys:String x:Key="BingDetectError">Erro na detecção do Bing</sys:String>
+    <sys:String x:Key="YandexDetectError">Erro na detecção do Yandex</sys:String>
+    <sys:String x:Key="GoogleDetectError">Erro na detecção do Google</sys:String>
+    <sys:String x:Key="MicrosoftDetectError">Erro na detecção da Microsoft</sys:String>
+
+    <!--  // Services //  -->
+    <sys:String x:Key="FilterService">Filtrar serviços</sys:String>
+    <sys:String x:Key="SearchService">Buscar serviço</sys:String>
+    <sys:String x:Key="SearchServiceTooltip">Ctrl+F para buscar serviços</sys:String>
+    <sys:String x:Key="BuiltIn">Embutido</sys:String>
+    <sys:String x:Key="PreInstall">Pré-instalado</sys:String>
+    <sys:String x:Key="Extend">Extensão</sys:String>
+    <sys:String x:Key="AddTranslationService">Adicionar serviço de tradução</sys:String>
+    <sys:String x:Key="AddOcrService">Adicionar serviço de OCR</sys:String>
+    <sys:String x:Key="AddTtsService">Adicionar serviço de TTS</sys:String>
+    <sys:String x:Key="AddVocabularyService">Adicionar serviço de vocabulário</sys:String>
+    <sys:String x:Key="AddService">Adicionar serviço</sys:String>
+    <sys:String x:Key="DictionaryServiceNotSupportReplace">Serviços de dicionário não permitem substituir pela tradução.</sys:String>
+
+    <!--  // Dictionary //  -->
+    <sys:String x:Key="PlayPronunciation">Ouvir pronúncia</sys:String>
+    <sys:String x:Key="Plural">Plural</sys:String>
+    <sys:String x:Key="PastTense">Passado</sys:String>
+    <sys:String x:Key="PastParticiple">Particípio passado</sys:String>
+    <sys:String x:Key="PresentParticiple">Particípio presente</sys:String>
+    <sys:String x:Key="ThirdPersonSingular">Terceira pessoa do singular</sys:String>
+    <sys:String x:Key="Comparative">Comparativo</sys:String>
+    <sys:String x:Key="Superlative">Superlativo</sys:String>
+    <sys:String x:Key="Tag">Tag</sys:String>
+
+    <!--  // OCR Window //  -->
+    <sys:String x:Key="SelectAll">Selecionar tudo</sys:String>
+    <sys:String x:Key="ImportFromClipboard">Importar da área de transferência</sys:String>
+    <sys:String x:Key="ImportFromFile">Importar de arquivo</sys:String>
+    <sys:String x:Key="SaveAs">Salvar como</sys:String>
+    <sys:String x:Key="ShowHideAnnotation">Mostrar/ocultar anotação</sys:String>
+    <sys:String x:Key="FitToWindow">Ajustar à janela</sys:String>
+    <sys:String x:Key="ActualSize">Tamanho real</sys:String>
+    <sys:String x:Key="ShowText">Mostrar texto</sys:String>
+    <sys:String x:Key="HideText">Ocultar texto</sys:String>
+    <sys:String x:Key="Recognize">Reconhecer</sys:String>
+    <sys:String x:Key="ReOcr">Capturar a tela de novo para o OCR</sys:String>
+    <sys:String x:Key="ReImTransOcr">Capturar a tela de novo para a tradução de imagem</sys:String>
+    <sys:String x:Key="ReOcrKeepWindow">Capturar mantendo a janela</sys:String>
+    <sys:String x:Key="RecognizeQrCode">Reconhecer QR Code</sys:String>
+    <sys:String x:Key="NoQrCodeFound">Nenhum QR Code encontrado</sys:String>
+    <sys:String x:Key="NoLocationInfoTitle">Sem informações de posição</sys:String>
+    <sys:String x:Key="NoLocationInfoMessage">Não é possível anotar nem selecionar texto na imagem.</sys:String>
+    <sys:String x:Key="NoLocationInfoMessageForImTrans">Não é possível anotar nem exibir a tradução sobre a imagem.</sys:String>
+    <sys:String x:Key="OcrSettingsToolTip" xml:space="preserve">Clique esquerdo -> Configurações da janela independente&#10;Ctrl+clique esquerdo -> Configurações de reconhecimento de texto</sys:String>
+
+    <sys:String x:Key="RecognizeLanguage">Idioma de reconhecimento</sys:String>
+    <sys:String x:Key="General_ScreenshotOcrLanguageHeader">Idioma do OCR de captura de tela/silencioso</sys:String>
+    <sys:String x:Key="General_ScreenshotOcrLanguageDescription">Idioma usado no OCR da tradução de captura de tela e do OCR silencioso.</sys:String>
+    <sys:String x:Key="TranslateLanguage">Idioma da tradução</sys:String>
+    <sys:String x:Key="ImageTranslateLanguageIndependentToolTip">O idioma da janela de tradução de imagem é independente do idioma da janela principal. As alterações feitas aqui não afetam a janela principal.</sys:String>
+    <sys:String x:Key="ImageTranslateLayoutAnalysisToolTip">Escolha como a tradução de imagem agrupa e une o texto do OCR. Refaça a tradução de imagem para aplicar.</sys:String>
+    <sys:String x:Key="ImTranSettingsToolTip" xml:space="preserve">Clique esquerdo -> Configurações da janela independente&#10;Ctrl+clique esquerdo -> Configurações de reconhecimento de texto&#10;Alt+clique esquerdo -> Configurações de tradução de texto</sys:String>
+
+    <!--  // Snackbar Messages //  -->
+    <sys:String x:Key="CopySuccess">Copiado com sucesso</sys:String>
+    <sys:String x:Key="CopyFailed">Falha ao copiar</sys:String>
+    <sys:String x:Key="NoCopyContent">Nenhum conteúdo para copiar</sys:String>
+    <sys:String x:Key="SaveSuccess">Salvo com sucesso</sys:String>
+    <sys:String x:Key="SaveFailed">Falha ao salvar</sys:String>
+    <sys:String x:Key="NoImageToSave">Nenhuma imagem para salvar</sys:String>
+    <sys:String x:Key="NoImageInClipboard">Nenhuma imagem na área de transferência</sys:String>
+    <sys:String x:Key="OperationSuccess">Operação concluída</sys:String>
+    <sys:String x:Key="OperationFailed">Falha na operação</sys:String>
+    <sys:String x:Key="OcrFailed">Falha no OCR</sys:String>
+    <sys:String x:Key="TtsFailed">Falha no TTS</sys:String>
+    <sys:String x:Key="TtsCancelled">Leitura cancelada</sys:String>
+    <sys:String x:Key="TtsServiceNotFound">Nenhum serviço de TTS configurado. Vá em "Configurações-Serviços-TTS" para configurar</sys:String>
+    <sys:String x:Key="VocabularyServiceNotFound">Nenhum serviço de vocabulário configurado. Vá em "Configurações-Serviços-Vocabulário" para configurar</sys:String>
+    <sys:String x:Key="ImtransFailed">Falha na tradução de imagem</sys:String>
+    <sys:String x:Key="NoTranslateService">Nenhum serviço de tradução disponível</sys:String>
+    <sys:String x:Key="GoToSettings">Ir para as configurações</sys:String>
+    <sys:String x:Key="ImageTranslateServiceNotFoundTitle">Serviço de tradução de imagem indisponível</sys:String>
+    <sys:String x:Key="ImageTranslateServiceNotFoundMessage">O serviço de tradução de imagem não está configurado ou ativado. Vá em "Configurações-Serviços-Tradução" para configurá-lo antes de usar este recurso.</sys:String>
+    <sys:String x:Key="OcrServiceNotFoundTitle">Serviço de OCR indisponível</sys:String>
+    <sys:String x:Key="OcrServiceNotFoundMessage">O serviço de OCR não está configurado ou ativado. Vá em "Configurações-Serviços-OCR" para configurá-lo antes de usar este recurso.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Serviço de OCR da tradução de imagem indisponível</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">O OCR para tradução de imagem está indisponível. Tente novamente ou selecione um serviço que forneça as coordenadas do texto em Configurações → Serviços → OCR.</sys:String>
+    <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Serviço de substituição pela tradução indisponível</sys:String>
+    <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">O serviço de substituição pela tradução não está configurado ou ativado. Vá em "Configurações-Serviços-Tradução" para configurá-lo antes de usar este recurso.</sys:String>
+    <sys:String x:Key="LanguageDetectionFailed">Falha na detecção do idioma</sys:String>
+    <sys:String x:Key="NoTextRecognized">Nenhum texto reconhecido</sys:String>
+    <sys:String x:Key="NoTextRecognizedMessage" xml:space="preserve">Verifique se o texto a ser traduzido está selecionado.&#10;Se o problema continuar, tente reiniciar o programa como administrador.</sys:String>
+    <sys:String x:Key="NavigateFailed">Não há mais itens</sys:String>
+    <sys:String x:Key="NoValidPluginFile">Nenhum arquivo SPKG</sys:String>
+
+    <!--  // Processing Messages //  -->
+    <sys:String x:Key="RecognizingImageText">Reconhecendo o texto da imagem...</sys:String>
+    <sys:String x:Key="TranslatingText">Traduzindo o texto...</sys:String>
+
+    <!--  // For Plugins //  -->
+    <sys:String x:Key="PluginTranslateAutoBackTranslation">Retrotradução</sys:String>
+    <sys:String x:Key="PluginTranslateAutoBackTranslationDescription">Faz a retrotradução automaticamente após a tradução</sys:String>
+    <sys:String x:Key="PluginTranslateValidate">Validar</sys:String>
+    <sys:String x:Key="PluginTranslateValidateDescription">Testa se a conexão com a API e a configuração estão corretas</sys:String>
+
+    <!--  // Updater Service //  -->
+    <sys:String x:Key="UpdateCheck">Verificação de atualizações</sys:String>
+    <sys:String x:Key="CheckingForUpdates">Procurando atualizações...</sys:String>
+    <sys:String x:Key="NoUpdateInfoFound">Nenhuma informação de atualização encontrada.</sys:String>
+    <sys:String x:Key="AlreadyLatestVersion">Você já está na versão mais recente.</sys:String>
+    <sys:String x:Key="UpdateAvailable">Atualização disponível</sys:String>
+    <sys:String x:Key="UpdateOpenAboutButton">Ir para a atualização</sys:String>
+    <sys:String x:Key="UpdateAvailableTrayMessage">Nova versão {0} encontrada. Clique no botão para abrir Configurações-Sobre e atualizar.</sys:String>
+    <sys:String x:Key="NewVersionFound">Nova versão {0} encontrada. Baixar?</sys:String>
+    <sys:String x:Key="PortableDataMoveError">O STranslate não conseguiu mover os dados do seu perfil de usuário para a nova versão.&#10;Mova manualmente a pasta de dados do perfil de {0} para {1}</sys:String>
+    <sys:String x:Key="UpdateReady">Atualização pronta</sys:String>
+    <sys:String x:Key="UpdateFailed">Falha na atualização</sys:String>
+    <sys:String x:Key="UpdateFailedMessage">Falha ao atualizar o programa. Verifique sua conexão.</sys:String>
+    <sys:String x:Key="UpdateChangelogLoading">Carregando as notas da versão...</sys:String>
+    <sys:String x:Key="UpdateChangelogLoadFailedMarkdown">Falha ao carregar as notas da versão. Você pode [ver o histórico completo de alterações aqui]({0}).</sys:String>
+    <sys:String x:Key="NewVersionTips">A nova versão {0} está disponível. Deseja reiniciar o STranslate para usar a atualização?</sys:String>
+
+    <!--  // LLM Service Configurations for plugins //  -->
+    <sys:String x:Key="Url">Endpoint da API</sys:String>
+    <sys:String x:Key="Url_Description">Terminar com '#' força o uso do endereço digitado.</sys:String>
+    <sys:String x:Key="Url_ToolTip">URL completa da requisição final</sys:String>
+    <sys:String x:Key="ApiKey">Chave da API</sys:String>
+    <sys:String x:Key="ApiKey_Suggestion">Digite a chave da API</sys:String>
+    <sys:String x:Key="Model">Selecionar modelo</sys:String>
+    <sys:String x:Key="Prompt_Header">Configuração de prompt</sys:String>
+    <sys:String x:Key="Prompt_Description">Selecione ou edite o prompt usado na tradução</sys:String>
+    <sys:String x:Key="Prompt_Placeholder">Selecione um prompt</sys:String>
+    <sys:String x:Key="EditPrompt_ToolTip">Editar prompt</sys:String>
+    <sys:String x:Key="EditPrompt_Content">Editar</sys:String>
+    <sys:String x:Key="Temperature">Temperatura</sys:String>
+    <sys:String x:Key="Temperature_Description">Controla a aleatoriedade das respostas do modelo</sys:String>
+    <sys:String x:Key="ImageTranslatePin">Fixar</sys:String>
+    <sys:String x:Key="ImageTranslatePinFailed">Não foi possível fixar o resultado</sys:String>
+    <sys:String x:Key="ImageTranslatePinnedCopyAll">Copiar todo o texto</sys:String>
+    <sys:String x:Key="ImageTranslatePinnedShowOriginal">Mostrar imagem original</sys:String>
+    <sys:String x:Key="ImageTranslatePinnedShowTranslation">Mostrar tradução</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">Tradução de imagem: traduzir ao trocar o serviço de OCR</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">Tradução de imagem: traduzir ao trocar o serviço de tradução</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">Tradução de imagem: traduzir ao trocar o idioma</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">Tradução de imagem: traduzir ao mudar a segmentação</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">Janela de OCR: reconhecer ao trocar o serviço</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">Janela de OCR: reconhecer ao trocar o idioma</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRuleName">Nome da regra</sys:String>
+    <sys:String x:Key="General_TextPreprocessingEditMultiline">Editar a regra selecionada (várias linhas)</sys:String>
+    <sys:String x:Key="General_TextPreprocessingTest">Testar regras</sys:String>
+    <sys:String x:Key="General_TextPreprocessingTestInput">Digite um texto de exemplo; passe o mouse sobre os destaques para ver as substituições</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRunTest">Executar teste</sys:String>
+    <sys:String x:Key="General_TextPreprocessingTestSummary">{0} regras alteraram o texto.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingDeleted">Este conteúdo foi apagado</sys:String>
+    <sys:String x:Key="General_TextPreprocessingReplacementResult">Texto enviado ao serviço</sys:String>
+    <sys:String x:Key="General_TextPreprocessingCopyRequest">Copiar texto enviado</sys:String>
+    <sys:String x:Key="General_TextPreprocessingStatusEnabled">Ativado · {0} regras</sys:String>
+    <sys:String x:Key="General_TextPreprocessingStatusDisabled">Desativado</sys:String>
+    <sys:String x:Key="General_TextPreprocessingExportDetails">Exportar texto enviado e idiomas</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRegexHint">Verifique parênteses, escapes e grupos de captura.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRegexParenthesis">Falta fechar um parêntese.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRegexBracket">Falta fechar o colchete de uma classe de caracteres.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRegexEscape">Há uma sequência de escape inválida.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingUnchanged">Sem alterações</sys:String>
+    <sys:String x:Key="General_TextPreprocessingRequestUnavailable">O texto da requisição não foi registrado</sys:String>
+    <sys:String x:Key="General_TextPreprocessingSummary">Substitui trechos do texto enviado e mantém o original.</sys:String>
+    <sys:String x:Key="General_TextPreprocessingScopeTitle">Escopo</sys:String>
+    <sys:String x:Key="ModelSelection_RefreshModels">Atualizar lista de modelos</sys:String>
+    <sys:String x:Key="ModelSelection_CancelRefreshModels">Cancelar busca de modelos</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoading">Buscando modelos…</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsLoaded">{0} modelos encontrados.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsUnavailable">Nenhuma lista de modelos disponível. Você pode digitar o ID do modelo manualmente.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsInvalidResponse">O serviço retornou uma lista de modelos inválida.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsTimeout">A requisição de modelos excedeu o tempo limite.</sys:String>
+    <sys:String x:Key="ModelSelection_ModelsRequestFailed">Não foi possível buscar os modelos. Verifique o endereço e as credenciais.</sys:String>
+    <sys:String x:Key="ModelSelection_VisionUnknown">Suporte a imagens não confirmado</sys:String>
+    <sys:String x:Key="ModelSelection_OnlineModel">Modelo on-line. Selecione para salvar localmente.</sys:String>
+</ResourceDictionary>

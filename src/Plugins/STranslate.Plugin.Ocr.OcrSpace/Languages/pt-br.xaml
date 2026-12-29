@@ -1,0 +1,11 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <sys:String x:Key="STranslate_Plugin_Ocr_OcrSpace_ApiKey">Chave da API</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_OcrSpace_Engine">Mecanismo de OCR</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_OcrSpace_Official">Site oficial</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Ocr_OcrSpace_Official_Description">Clique no link abaixo para acessar o site oficial, criar uma conta e obter uma chave de API gratuita.</sys:String>
+
+</ResourceDictionary>

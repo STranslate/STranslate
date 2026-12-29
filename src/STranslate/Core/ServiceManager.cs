@@ -11,6 +11,7 @@ public class ServiceManager
     private readonly ServiceSettings _serviceSettings;
     private readonly ILogger<ServiceManager> _logger;
     private readonly List<Service> _services;
+    private bool _resolvingPromptUsers;
 
     public ServiceManager(PluginManager pluginManager, ServiceSettings serviceSettings, ILogger<ServiceManager> logger, PromptLibrary promptLibrary)
     {
@@ -26,9 +27,31 @@ public class ServiceManager
 
     internal string[] GetPromptUsers(string promptId) => GetPromptUsers(new HashSet<string> { promptId });
 
-    internal string[] GetPromptUsers(IReadOnlySet<string> promptIds) => AllServices
-        .Where(service => service.Plugin is ISharedPromptPlugin shared && promptIds.Contains(shared.PromptSelection.SelectedPromptId))
-        .Select(service => service.DisplayName).ToArray();
+    internal string[] GetPromptUsers(IReadOnlySet<string> promptIds)
+    {
+        if (promptIds.Count == 0) return [];
+        // 模板类别由插件实例提供。迁移旧提示词会同步刷新页面，重入查询只读取已发布的实例。
+        if (!_resolvingPromptUsers)
+        {
+            _resolvingPromptUsers = true;
+            try
+            {
+                foreach (var service in AllServices.Where(s => s.Supports<ISharedPromptPlugin>()))
+                {
+                    // 显式选择已落盘，即使升级后无法初始化，也要在删除确认中列出使用者。
+                    if (_promptLibrary.GetExplicitSelection(service.ServiceID) == null)
+                        service.TryInitialize();
+                }
+            }
+            finally { _resolvingPromptUsers = false; }
+        }
+        return AllServices
+            .Where(service => service.Supports<ISharedPromptPlugin>() &&
+                (service.InitializedPlugin is ISharedPromptPlugin shared
+                    ? promptIds.Contains(shared.PromptSelection.SelectedPromptId)
+                    : _promptLibrary.GetExplicitSelection(service.ServiceID) is { } id && promptIds.Contains(id)))
+            .Select(service => service.DisplayName).ToArray();
+    }
 
     public void LoadServices()
     {
@@ -45,8 +68,6 @@ public class ServiceManager
             }
         }
 
-        var svcJsonNames = new List<string>();
-
         var serviceDataCollections = new List<ServiceData>[]
         {
             _serviceSettings.TranSvcDatas,
@@ -55,54 +76,13 @@ public class ServiceManager
             _serviceSettings.VocabularySvcDatas,
         };
 
+        var configured = serviceDataCollections.SelectMany(collection => collection).ToArray();
+        var svcJsonNames = new HashSet<string>();
         foreach (var metaData in _pluginManager.AllPluginMetaDatas)
-        {
-            var combineName = Helper.GetPluginDicrtoryName(metaData);
-            var serviceSettingPath = Path.Combine(DataLocation.PluginSettingsDirectory, combineName);
-            if (!Directory.Exists(serviceSettingPath))
-                continue;
+            svcJsonNames.UnionWith(RestoreServices(metaData, configured));
 
-            /*
-             * 当前方案: xxPlugin/35d9d684683245e680a5308c801ca2ad.json
-             * 待定方案: xxPlugin/35d9d684683245e680a5308c801ca2ad/Settings.json
-             * xxPlugin/35d9d684683245e680a5308c801ca2ad/Other.json
-             */
-            // 获取目录下所有json文件名
-            var jsonFileNames = Directory
-                .EnumerateFiles(serviceSettingPath, "*.json", SearchOption.TopDirectoryOnly)
-                .Select(Path.GetFileNameWithoutExtension)
-                .OfType<string>()
-                .ToList();
-            svcJsonNames.AddRange(jsonFileNames);
-
-            foreach (var serviceDataCollection in serviceDataCollections)
-            {
-                /* 
-                 * 只有同时存在配置文件(.json)和服务配置数据(ServiceData)的服务才会被加载
-                 * 代码等同于 LINQ 查询:
-                 * var result = from svc in _serviceSettings.TranSvcDatas
-                 *              join fileName in jsonFileNames on svc.SvcID equals fileName
-                 *              select svc;
-                 */
-                jsonFileNames
-                    .Join(serviceDataCollection,
-                            fileName => fileName,
-                            serviceData => serviceData.SvcID,
-                            (fileName, serviceData) => serviceData)
-                    .ToList()
-                    .ForEach(item =>
-                    {
-                        var service = CreateService(metaData, item);
-                        service.Initialize();
-                        _services.Add(service);
-                    });
-
-            }
-        }
-
-        var svcSettingJsons = serviceDataCollections.SelectMany(item => item.Select(x => x.SvcID)).ToList();
-        var lossSvcs = svcSettingJsons.Except(svcJsonNames);
-        if (lossSvcs.Any())
+        var lossSvcs = configured.Select(data => data.SvcID).Except(svcJsonNames).ToHashSet();
+        if (lossSvcs.Count != 0)
         {
             foreach (var serviceId in lossSvcs) _promptLibrary.ForgetService(serviceId);
             _serviceSettings.TranSvcDatas.RemoveAll(s => lossSvcs.Contains(s.SvcID));
@@ -142,6 +122,24 @@ public class ServiceManager
         }
     }
 
+    // 只恢复同时存在 ServiceData 和插件配置文件的服务，并保留用户配置的顺序。
+    internal HashSet<string> RestoreServices(PluginMetaData metaData, IEnumerable<ServiceData> configured)
+    {
+        var directory = metaData.PluginSettingsDirectoryPath;
+        if (!Directory.Exists(directory)) return [];
+
+        var files = Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(Path.GetFileNameWithoutExtension)
+            .OfType<string>()
+            .ToHashSet();
+        foreach (var data in configured)
+        {
+            if (files.Contains(data.SvcID))
+                _services.Add(CreateService(metaData, data));
+        }
+        return files;
+    }
+
     /// <summary>
     /// 添加新的翻译服务实例
     /// </summary>
@@ -151,7 +149,17 @@ public class ServiceManager
     public Service AddService(PluginMetaData metaData, ServiceType type)
     {
         var service = CreateService(metaData);
-        service.Initialize();
+        try
+        {
+            // 新服务需要立即创建默认配置文件，否则下次启动时无法匹配。
+            service.Initialize();
+        }
+        catch
+        {
+            _promptLibrary.ForgetService(service.ServiceID);
+            service.Dispose();
+            throw;
+        }
         _services.Add(service);
 
         var serviceDataCollection = GetServiceDataCollection(type);
@@ -185,12 +193,17 @@ public class ServiceManager
 
         try
         {
+            // 首次复制前先迁移源服务的旧提示词（包括只存在于 .bak 的情况），防止重复导入。
+            var usesSharedPrompts = source.Supports<ISharedPromptPlugin>();
+            if (usesSharedPrompts && source.InitializedPlugin == null && !_promptLibrary.HasMigratedLegacyPrompts(source.ServiceID))
+                source.Initialize();
+
             CopyPluginSettings(source, duplicateServiceId);
             duplicateData.IconPath = CopyCustomIcon(source, duplicateServiceId);
 
             duplicate = CreateService(source.MetaData, duplicateData);
             // 初始化副本前继承迁移记录，复制来的旧配置可能仍带有 Prompts。
-            if (source.Plugin is ISharedPromptPlugin)
+            if (usesSharedPrompts)
                 _promptLibrary.CopyServiceSelection(source.ServiceID, duplicateServiceId);
             duplicate.Initialize();
 
@@ -224,23 +237,27 @@ public class ServiceManager
     /// <param name="type">服务类型</param>
     public void RemoveService(Service service, ServiceType type)
     {
-        _promptLibrary.ForgetService(service.ServiceID);
+        var serviceDataCollection = GetServiceDataCollection(type);
+        service.Dispose();
+
         // 清理服务自定义图标文件（不影响插件默认图标）
         if (!string.IsNullOrEmpty(service.IconPath) &&
             service.IconPath != service.MetaData.IconPath)
         {
             Helper.TryDeleteFile(service.IconPath);
+            PluginIconCache.Shared.Invalidate(service.IconPath);
         }
 
-        service.Dispose();
         _services.Remove(service);
-
-        var serviceDataCollection = GetServiceDataCollection(type);
-        var serviceData = serviceDataCollection.FirstOrDefault(s => s.SvcID == service.ServiceID);
-
-        if (serviceData != null)
+        if (serviceDataCollection.RemoveAll(data => data.SvcID == service.ServiceID) > 0)
+            _serviceSettings.Save();
+        try
         {
-            serviceDataCollection.Remove(serviceData);
+            _promptLibrary.ForgetService(service.ServiceID);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "服务 {ServiceID} 已删除，清理提示词关联失败。", service.ServiceID);
         }
     }
 
@@ -284,6 +301,9 @@ public class ServiceManager
 
         Directory.CreateDirectory(source.MetaData.PluginSettingsDirectoryPath);
         File.Copy(sourcePath, destinationPath);
+        // 延迟初始化的源配置尚未经过插件的强类型校验。让副本独立尝试恢复，避免初始化或改写源服务。
+        if (source.InitializedPlugin == null && File.Exists(sourcePath + ".bak"))
+            File.Copy(sourcePath + ".bak", destinationPath + ".bak");
     }
 
     private static string? CopyCustomIcon(Service source, string duplicateServiceId)
@@ -310,13 +330,7 @@ public class ServiceManager
             _services.Remove(duplicate);
             try
             {
-                if (duplicate.IsInitialized)
-                    duplicate.Dispose();
-                else
-                {
-                    (duplicate.Context as PluginContext)?.PromptSelection?.Dispose();
-                    duplicate.Plugin.Dispose();
-                }
+                duplicate.Dispose();
             }
             catch (Exception ex)
             {
@@ -357,6 +371,9 @@ public class ServiceManager
 
         var service = new Service
         {
+            RuntimeFactory = CreateRuntime,
+            DeleteSettings = PluginContext.DeleteSettings,
+            Logger = _logger,
             ServiceID = serviceID,
             MetaData = metaDataClone,
             IsEnabled = settings?.IsEnabled ?? false,
@@ -367,26 +384,41 @@ public class ServiceManager
         };
 
         // 针对翻译/词典插件，设置执行模式和自动回译选项尝试从缓存加载
-        if (metaData.PluginType != null &&
-            (typeof(ITranslatePlugin).IsAssignableFrom(metaData.PluginType) ||
-                typeof(IDictionaryPlugin).IsAssignableFrom(metaData.PluginType)))
+        if (service.Supports<ITranslatePlugin>() || service.Supports<IDictionaryPlugin>())
         {
             service.Options ??= new TranslationOptions();
             service.Options.ExecMode = settings?.Options?.ExecMode ?? ExecutionMode.Automatic;
             service.Options.AutoBackTranslation = settings?.Options?.AutoBackTranslation ?? false;
         }
-        var plugin = metaDataClone.CreatePluginService();
-        var context = new PluginContext(metaDataClone, serviceID);
-        if (plugin is ISharedPromptPlugin shared)
-        {
-            var selection = new ServicePromptSelection(_promptLibrary, serviceID, shared.PromptKind, service.DisplayName, _logger);
-            shared.PromptSelection = selection;
-            context.PromptSelection = selection;
-        }
-        service.Plugin = plugin;
-        service.Context = context;
-
         return service;
+    }
+
+    private (IPlugin Plugin, IPluginContext Context) CreateRuntime(Service service)
+    {
+        var plugin = service.MetaData.CreatePluginService();
+        var context = new PluginContext(service.MetaData, service.ServiceID) { DeferSaves = true };
+        try
+        {
+            if (plugin is ISharedPromptPlugin shared)
+            {
+                context.PromptSelection = new ServicePromptSelection(
+                    _promptLibrary, service.ServiceID, shared.PromptKind, service.DisplayName, _logger);
+                shared.PromptSelection = context.PromptSelection;
+            }
+            plugin.Init(context);
+            context.CompleteInitialization();
+            return (plugin, context);
+        }
+        catch
+        {
+            context.Release();
+            try { plugin.Dispose(); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "释放初始化失败的服务 {ServiceID} 时发生异常。", service.ServiceID);
+            }
+            throw;
+        }
     }
 
     /// <summary>

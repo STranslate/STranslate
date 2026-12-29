@@ -9,7 +9,7 @@
 - `STranslate.Plugin/IPlugin.cs`
   - 所有插件共同入口：`Init(IPluginContext)`、`GetSettingUI()`、`Dispose()`。
 - `STranslate.Plugin/IPluginContext.cs`
-  - 插件可用能力：`HttpService`、`Logger`、`AudioPlayer`、`Snackbar`、`Notification`、配置存储、主题应用。
+  - 插件可用能力：`HttpService`、`Logger`、`AudioPlayer`、`Snackbar`、`Notification`、语种检测、配置存储、主题应用。
 - `STranslate.Plugin/IHttpService.cs`
   - 插件侧 HTTP 能力：普通 GET/POST、表单、下载、流式 POST、代理测试。
 - `STranslate.Plugin/IAudioPlayer.cs`、`AudioData.cs`
@@ -27,10 +27,10 @@
 ## 核心流程
 ### 从入口到结果：插件被加载并可调用
 1. 插件目录包含 `plugin.json`、执行 dll、图标资源。
-2. `PluginManager` 读取 `plugin.json`，加载程序集并定位实现 `IPlugin` 的类型。
-3. `ServiceManager` 基于 `PluginMetaData` 创建 `Service`：绑定 `Plugin` 实例与 `PluginContext`。
-4. `Service.Initialize()` 调用 `Plugin.Init(Context)`，插件读取自身配置并准备可执行状态。
-5. UI 层在设置页请求 `GetSettingUI()`，插件返回自身配置面板控件。
+2. `PluginManager` 读取 `plugin.json`。启动时可根据预装插件的接口声明延迟加载程序集，其他插件通过反射定位实现 `IPlugin` 的类型。
+3. `ServiceManager` 基于 `PluginMetaData` 恢复已有服务的配置、启用状态和顺序。
+4. 首次执行或打开配置时，`Service.Initialize()` 获取实际类型、创建插件实例和 `PluginContext`，再调用 `Plugin.Init(Context)`。新建服务时会立即初始化以写入默认配置。
+5. 设置页和欢迎向导都能请求 `GetSettingUI()`。每次调用都应创建新的设置控件，配置数据和设置 ViewModel 可由同一服务复用。两个窗口可能同时打开，插件长期缓存控件还会通过 WPF 自动化节点等引用留住已关闭的窗口。可参考 [OpenAI OCR](../Plugins/STranslate.Plugin.Ocr.OpenAI/Main.cs)。
 
 ### 从入口到结果：插件配置读写
 1. 插件 `Init` 内调用 `context.LoadSettingStorage<T>()` 读取配置。
@@ -48,6 +48,14 @@
   - `Website`
   - `ExecuteFileName`
   - `IconPath`
+
+#### 预装插件的接口声明
+
+预装插件在 `plugin.json` 的 `PluginInterfaces` 数组中列出入口类直接实现或从基类继承的业务接口。使用区分大小写的接口名，省略命名空间和公共基接口 `IPlugin`。例如 [OpenAI 翻译](../Plugins/STranslate.Plugin.Translate.OpenAI/plugin.json) 声明 `"PluginInterfaces": ["ITranslatePlugin", "ISharedPromptPlugin"]`。
+
+- 主接口至少一项，可选 `ITranslatePlugin`、`IDictionaryPlugin`、`IOcrPlugin`、`ITtsPlugin`、`IVocabularyPlugin`。
+- 若实现了 `ISharedPromptPlugin` 或 `ILlm`，也要列入。修改入口类或基类时同步更新清单，首次加载时宿主会核对声明与实际接口。
+- 只有启动扫描预装目录时才采信声明。用户目录中的社区插件无需添加此字段。缺少声明、接口名未知、重复或格式无效时沿用反射识别。新安装时仍立即验证程序集。
 
 ### SDK 核心模型
 - `PluginMetaData`：插件静态元信息 + 运行时路径与类型。
@@ -81,6 +89,7 @@
 
 ### HTTP 与流式接口
 - 普通请求：使用 `GetAsync()`、`PostAsync()`、`PostFormAsync()`，通过 `Options` 传入请求头、查询参数、超时与内容类型。
+- 大请求体可将 `HttpContent` 传给 `PostAsync()` 的 `content` 参数。内容类型由 `HttpContent.Headers.ContentType` 指定，宿主在请求结束时释放内容。重试需创建新实例。旧版宿主会把它当普通对象序列化，发布独立插件时要确认宿主支持该能力。可参考[内置 Google OCR](../Plugins/STranslate.Plugin.Ocr.Google/GoogleOcrContent.cs)。
 - 下载：使用 `DownloadFileAsync()`，传入 `IProgress<DownloadProgress>` 获取下载进度。
 - 流式请求：
   - `StreamPostAsync(url, content, onDataReceived, options, cancellationToken)` 适合回调式消费。
@@ -135,6 +144,19 @@ public IDisposable ModelPicker => _modelPicker ??= SdkModelPicker.ForSettings(
 ```
 
 `ForSettings` 监听 ViewModel 的 `Url` 和 `ApiKey` 属性通知，在来源变化时取消请求并清空远程候选。ViewModel 的 `Dispose()` 中调用 `_modelPicker?.Dispose()`。OCR 在请求中传入 `requireVision: true`。自定义供应商在同一处传入自己的目录方法即可。
+
+### 文本语种检测（SDK 1.0.17）
+
+编译插件和运行插件的宿主都需要使用 `STranslate.Plugin` 1.0.17 或更高版本。宿主加载自己的 SDK，在旧宿主上直接调用此方法会抛出 `MissingMethodException`。
+
+```csharp
+LangEnum language = await context.DetectLanguageAsync(text, cancellationToken);
+```
+
+- `IPluginContext.DetectLanguageAsync` 使用宿主当前的文本语种检测设置，独立于翻译的源语种、目标语种和失败回退设置。
+- 空白文本或识别失败返回 `LangEnum.Auto`，调用方取消时抛出 `OperationCanceledException`。
+- 宿主选择在线检测器时，传入的文本会发送给对应的检测服务。本地检测器只按字符比例区分简体中文和英文。
+- TTS 插件可根据检测结果选择音色。将 `ITtsPlugin.PlayAudioAsync` 收到的取消令牌传给检测和播放操作，用户停止朗读时让取消异常传回宿主。
 
 ### 音频播放接口
 - 新插件优先调用 `AudioPlayer.PlayAsync(AudioData, cancellationToken)` 并显式声明 `AudioFormat`。

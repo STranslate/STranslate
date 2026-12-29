@@ -41,10 +41,6 @@
         <Prefer32Bit>false</Prefer32Bit>
     </PropertyGroup>
 
-    <ItemGroup Condition="'$(Configuration)' == 'Release'">
-        <PackageReference Include="Costura.Fody" PrivateAssets="all" />
-    </ItemGroup>
-
     <ItemGroup>
         <ApplicationDefinition Remove="App.xaml" />
         <Page Include="App.xaml" />
@@ -119,12 +115,5 @@
     <ItemGroup>
         <ProjectReference Include="..\STranslate.Plugin\STranslate.Plugin.csproj" />
     </ItemGroup>
-
-    <!-- 构建前根据配置复制对应的 FodyWeavers 文件 -->
-    <Target Name="SelectFodyWeaversConfig" BeforeTargets="BeforeBuild">
-        <Message Text="Selecting FodyWeavers configuration for $(Configuration)" Importance="high" />
-        <Copy SourceFiles="FodyWeavers.$(Configuration).xml" DestinationFiles="FodyWeavers.xml" OverwriteReadOnlyFiles="true" SkipUnchangedFiles="false" />
-        <Message Text="FodyWeavers.xml updated for $(Configuration) configuration" Importance="high" />
-    </Target>
 
 </Project>

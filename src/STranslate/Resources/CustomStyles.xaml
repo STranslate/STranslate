@@ -6,8 +6,7 @@
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
     xmlns:markdig="clr-namespace:Markdig.Wpf;assembly=Markdig.Wpf"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
-    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
-    xmlns:xf="clr-namespace:XamlFlair;assembly=XamlFlair.WPF">
+    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern">
 
     <!--#region FontSize-->
 
@@ -207,15 +206,7 @@
                                     x:Name="ExpandSite"
                                     HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                    xf:Animations.CombinedBinding="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
-                                    xf:Animations.Primary="{xf:Animate BasedOn={StaticResource ScaleFromTop},
-                                                                       Event=None,
-                                                                       Duration=300,
-                                                                       TransformOn=Layout}"
-                                    xf:Animations.Secondary="{xf:Animate BasedOn={StaticResource ScaleToTop},
-                                                                         Event=None,
-                                                                         Duration=200,
-                                                                         TransformOn=Layout}"
+                                    control:ResultAnimation.Trigger="Expansion"
                                     ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
                                     Focusable="false"
                                     SnapsToDevicePixels="True"

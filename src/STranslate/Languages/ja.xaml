@@ -241,6 +241,7 @@
     <sys:String x:Key="AsImTranSvc">画像翻訳として使用</sys:String>
     <sys:String x:Key="ImTranOcrService">画像翻訳OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">画像翻訳OCRとして使用</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">画像翻訳には、テキストの座標を返せる OCR サービスが必要です。</sys:String>
     <sys:String x:Key="TransExecMode">翻訳モード</sys:String>
     <sys:String x:Key="TransExecAutomatic">自動実行</sys:String>
     <sys:String x:Key="TransExecManual">手動実行</sys:String>
@@ -370,6 +371,7 @@
     <sys:String x:Key="DeleteAllHistory">すべて削除</sys:String>
     <sys:String x:Key="ExportAllHistory">すべてエクスポート</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">すべて選択/解除</sys:String>
+    <sys:String x:Key="HistorySelected">選択中</sys:String>
 
 
     <sys:String x:Key="NoHistorySelected">履歴が選択されていません</sys:String>
@@ -849,7 +851,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">OCRサービスを取得できません</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCRサービスが設定または有効化されていません。「設定-サービス-文字認識」で設定してからこの機能を使用してください。</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">画像翻訳 OCR サービスを取得できません</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">画像翻訳 OCR サービスが設定されておらず、利用可能な OCR サービスもありません。「設定-サービス-文字認識」で設定してください。</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">画像翻訳用の OCR サービスを利用できません。もう一度試すか、「設定 → サービス → 文字認識」で文字の座標を取得できるサービスを選択してください。</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">置換翻訳サービスを取得できません</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">置換翻訳サービスが設定または有効化されていません。「設定-サービス-翻訳」で設定してからこの機能を使用してください。</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">言語検出に失敗しました</sys:String>
@@ -900,6 +902,12 @@
     <sys:String x:Key="ImageTranslatePinnedCopyAll">全文をコピー</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">元画像を表示</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">翻訳を表示</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">画像翻訳：OCR サービスの変更時にすぐに翻訳</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">画像翻訳：翻訳サービスの変更時にすぐに翻訳</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">画像翻訳：言語の変更時にすぐに翻訳</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">画像翻訳：テキスト分割方法の変更時にすぐに翻訳</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">OCR ウィンドウ：サービスの変更時にすぐに文字を認識</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">OCR ウィンドウ：言語の変更時にすぐに文字を認識</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">翻訳前の置換</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">メイン画面の翻訳、辞書検索、置換翻訳、画像翻訳の送信前にテキストを置換します。</sys:String>

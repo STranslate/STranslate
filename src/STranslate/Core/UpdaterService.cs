@@ -31,6 +31,7 @@ public class UpdaterService(
     /// </summary>
     public async Task UpdateAppAsync()
     {
+        using var activity = App.BeginActivity();
         await UpdateLock.WaitAsync();
         try
         {
@@ -113,6 +114,7 @@ public class UpdaterService(
     /// <returns>是否触发了“发现新版本”通知。</returns>
     public async Task<bool> NotifyUpdateIfAvailableAsync()
     {
+        using var activity = App.BeginActivity();
         await UpdateLock.WaitAsync();
         try
         {

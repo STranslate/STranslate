@@ -54,6 +54,7 @@
 
   <!-- 测试项目 -->
   <Folder Name="/Tests/">
+    <Project Path="Tests/MemoryBaseline/MemoryBaseline.csproj" />
     <Project Path="Tests/STranslate.Tests/STranslate.Tests.csproj" />
   </Folder>
 

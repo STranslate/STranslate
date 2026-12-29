@@ -2,6 +2,8 @@ using Dapper;
 using Dapper.Contrib.Extensions;
 using Microsoft.Data.Sqlite;
 using STranslate.Plugin;
+using System.Globalization;
+using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,8 +12,28 @@ namespace STranslate.Core;
 
 public class SqlService
 {
+    private const int HistoryBatchSize = 128;
+    private const string HistoryOrder = " ORDER BY Time DESC, Id DESC";
+
+    private const string CreateHistorySql = """
+        CREATE TABLE IF NOT EXISTS History (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+            Time TEXT NOT NULL,
+            SourceLang TEXT,
+            TargetLang TEXT,
+            EffectiveSourceLang TEXT,
+            EffectiveTargetLang TEXT,
+            SourceText TEXT,
+            RawData TEXT,
+            Favorite INTEGER,
+            Remark TEXT
+        );
+        CREATE INDEX IF NOT EXISTS IX_History_Time_Id ON History(Time DESC, Id DESC);
+        """;
+
     private readonly string _connectionString;
-    private readonly SemaphoreSlim _translationWriteLock = new(1, 1);
+    // 回滚日志模式下，导出的读快照会阻塞写事务提交。先在连接外排队，避免占住数据库锁和阻挡后续读请求。
+    private readonly SemaphoreSlim _historyWriteLock = new(1, 1);
 
     public SqlService() : this(DataLocation.DbConnectionString) { }
 
@@ -28,23 +50,7 @@ public class SqlService
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
-        // 创建表的 SQL 语句
-        var createTableSql =
-            @"
-                CREATE TABLE IF NOT EXISTS History (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Time TEXT NOT NULL,
-                    SourceLang TEXT,
-                    TargetLang TEXT,
-                    EffectiveSourceLang TEXT,
-                    EffectiveTargetLang TEXT,
-                    SourceText TEXT,
-                    RawData TEXT,
-                    Favorite INTEGER,
-                    Remark TEXT
-                );
-            ";
-        await connection.ExecuteAsync(createTableSql);
+        await connection.ExecuteAsync(CreateHistorySql);
         await EnsureHistoryEffectiveLanguageColumnsAsync(connection);
     }
 
@@ -53,24 +59,43 @@ public class SqlService
     /// </summary>
     /// <param name="history"></param>
     /// <returns></returns>
-    public async Task<bool> DeleteDataAsync(HistoryModel history)
-    {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
+    public Task<bool> DeleteDataAsync(HistoryModel history) =>
+        DeleteHistoryAsync(() => DeleteData(history));
 
-        return await connection.DeleteAsync(history);
-    }
+    // 只删除确认时的选集，不能按关键词重新匹配期间新增的记录。
+    internal Task<int> DeleteHistoryIdsAsync(IReadOnlyList<long> ids, CancellationToken token) =>
+        DeleteHistoryAsync(() =>
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            var deleted = 0;
+            foreach (var batch in ids.Chunk(HistoryBatchSize))
+            {
+                token.ThrowIfCancellationRequested();
+                deleted += connection.Execute("DELETE FROM History WHERE Id IN (SELECT value FROM json_each(@Ids))",
+                    new { Ids = JsonSerializer.Serialize(batch) }, transaction);
+            }
+            token.ThrowIfCancellationRequested();
+            transaction.Commit();
+            return deleted;
+        }, token);
 
     /// <summary>
     ///     删除所有记录
     /// </summary>
     /// <returns></returns>
-    public async Task<bool> DeleteAllDataAsync()
-    {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
+    public Task<bool> DeleteAllDataAsync() => DeleteHistoryAsync(DeleteAllData);
 
-        return await connection.DeleteAllAsync<HistoryModel>();
+    private async Task<T> DeleteHistoryAsync<T>(Func<T> delete, CancellationToken token = default)
+    {
+        await _historyWriteLock.WaitAsync(token).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            return delete();
+        }
+        finally { _historyWriteLock.Release(); }
     }
 
     /// <summary>
@@ -124,9 +149,11 @@ public class SqlService
         Func<HistoryData, int>? sortOrder = null)
     {
         if (count <= 0 || updates.Data.Count == 0) return;
-        await _translationWriteLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        // Microsoft.Data.Sqlite 同步执行数据库操作，即使立即获得信号量也要在线程池继续。
+        await _historyWriteLock.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             await using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             var pending = updates.Data.ToList();
@@ -186,7 +213,7 @@ public class SqlService
                 return;
             }
         }
-        finally { _translationWriteLock.Release(); }
+        finally { _historyWriteLock.Release(); }
     }
 
     /// <summary>
@@ -311,23 +338,67 @@ public class SqlService
             new { StartRow = startRow, EndRow = startRow + pageSize - 1 });
     }
 
-    /// <summary>
-    ///     游标分页
-    /// </summary>
-    /// <param name="pageSize"></param>
-    /// <param name="cursor"></param>
-    /// <returns></returns>
-    public async Task<IEnumerable<HistoryModel>> GetDataCursorPagedAsync(int pageSize, DateTime cursor)
+    private static string HistoryFilter(string query, DynamicParameters parameters)
     {
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
-
-        // 使用 Dapper 进行分页查询
-        const string query = @"SELECT * FROM History WHERE Time < @Cursor ORDER BY Time DESC LIMIT @PageSize OFFSET 0";
-
-        // 查询原始数据
-        return await connection.QueryAsync<HistoryModel>(query, new { PageSize = pageSize, Cursor = cursor });
+        if (string.IsNullOrWhiteSpace(query)) return " WHERE 1";
+        parameters.Add("Pattern", $"%{query.ToLowerInvariant()}%");
+        return " WHERE LOWER(SourceText) LIKE @Pattern";
     }
+
+    // 用户全选时仅保留有序主键，未展示的记录无需读取原文和翻译详情。
+    internal virtual Task<List<long>> GetMatchingHistoryIdsAsync(string query, CancellationToken token) =>
+        ReadHistoryAsync(async connection =>
+        {
+            var parameters = new DynamicParameters();
+            var sql = "SELECT Id FROM History" + HistoryFilter(query, parameters) + HistoryOrder;
+            var ids = await connection.QueryAsync<long>(new CommandDefinition(sql, parameters, cancellationToken: token));
+            return ids.AsList();
+        }, token);
+
+    /// <summary>列表仅取摘要。下一页传入上一页最后展示的记录，同一时间按主键继续。</summary>
+    internal virtual Task<HistoryModel[]> GetHistoryPageAsync(
+        string query, HistoryModel? cursor, int pageSize, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        return ReadHistoryAsync(async connection =>
+        {
+            var parameters = new DynamicParameters();
+            var sql = "SELECT Id, Time, SourceText FROM History" + HistoryFilter(query, parameters);
+            if (cursor is not null)
+            {
+                sql += " AND (Time, Id) < (@Time, @Id)";
+                parameters.Add("Time", cursor.CursorTime ?? (object)cursor.Time);
+                parameters.Add("Id", cursor.Id);
+            }
+            sql += HistoryOrder + " LIMIT @PageSize";
+            parameters.Add("PageSize", pageSize);
+
+            var rows = await connection.QueryAsync<(long Id, string Time, string? SourceText)>(
+                new CommandDefinition(sql, parameters, cancellationToken: token));
+            return rows.Select(row => new HistoryModel
+            {
+                Id = row.Id,
+                Time = DateTime.Parse(row.Time, CultureInfo.InvariantCulture),
+                CursorTime = row.Time,
+                SourceText = row.SourceText ?? string.Empty
+            }).ToArray();
+        }, token);
+    }
+
+    internal virtual Task<HistoryModel?> GetHistoryDetailAsync(long id, CancellationToken token) =>
+        ReadHistoryAsync(connection => connection.QuerySingleOrDefaultAsync<HistoryModel?>(
+            new CommandDefinition("SELECT * FROM History WHERE Id = @Id", new { Id = id }, cancellationToken: token)), token);
+
+    // Microsoft.Data.Sqlite 的异步接口仍同步执行，查询和详情反序列化都放到后台。
+    private Task<T> ReadHistoryAsync<T>(Func<SqliteConnection, Task<T>> read, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            await using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync(token);
+            var result = await read(connection);
+            token.ThrowIfCancellationRequested();
+            return result;
+        }, token);
 
     /// <summary>
     ///     获取上一条记录
@@ -359,28 +430,96 @@ public class SqlService
 
     #region Synchronous method
 
+    /// <summary>
+    /// 在同一读取快照内确定表头宽度并逐行导出。ids 为 null 时按主键升序导出全部，
+    /// 否则按调用方已去重的选择顺序导出。无记录时不触发回调。
+    /// </summary>
+    internal bool ReadHistoryExport(IReadOnlyList<long>? ids, Action<int> writeHeader,
+        Action<HistoryModel> writeRow, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (ids is { Count: 0 }) return false;
+
+        _historyWriteLock.Wait(token);
+        try { return ReadHistorySnapshot(ids, writeHeader, writeRow, token); }
+        finally { _historyWriteLock.Release(); }
+    }
+
+    private bool ReadHistorySnapshot(IReadOnlyList<long>? ids, Action<int> writeHeader,
+        Action<HistoryModel> writeRow, CancellationToken token)
+    {
+        const int pageSize = HistoryBatchSize;
+        const string summary = "SELECT COUNT(*), COALESCE(MAX(json_array_length(NULLIF(RawData, ''))), 0)";
+        const string selected = " FROM json_each(@Ids) AS s JOIN History AS h ON h.Id = s.value";
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        // 首次读取固定快照，不提前申请写锁。
+        using var transaction = connection.BeginTransaction(deferred: true);
+        int width;
+        if (ids is null)
+        {
+            var all = connection.QuerySingle<(long Count, int Width)>(summary + " FROM History", transaction: transaction);
+            if (all.Count == 0) return false;
+            width = all.Width;
+        }
+        else
+        {
+            // 两遍都分批绑定，避免大选集产生整份 ID 序列的 JSON 或超出变量数量限制。
+            width = 0;
+            foreach (var page in ids.Chunk(pageSize))
+            {
+                token.ThrowIfCancellationRequested();
+                var part = connection.QuerySingle<(long Count, int Width)>(summary + selected,
+                    new { Ids = JsonSerializer.Serialize(page) }, transaction);
+                if (part.Count != page.Length)
+                    throw new InvalidDataException("部分选中记录已被清理。");
+                width = Math.Max(width, part.Width);
+            }
+        }
+
+        token.ThrowIfCancellationRequested();
+        writeHeader(width);
+        (long LastId, int Count) WritePage(string sql, object parameters)
+        {
+            token.ThrowIfCancellationRequested();
+            long lastId = 0;
+            var count = 0;
+            foreach (var row in connection.Query<HistoryModel>(sql, parameters, transaction, buffered: false))
+            {
+                token.ThrowIfCancellationRequested();
+                lastId = row.Id;
+                writeRow(row);
+                count++;
+            }
+            return (lastId, count);
+        }
+
+        if (ids is null)
+        {
+            // 续页从上一页末行之后开始，不依赖主键连续。
+            const string first = "SELECT * FROM History ORDER BY Id LIMIT @Limit";
+            const string next = "SELECT * FROM History WHERE Id > @Cursor ORDER BY Id LIMIT @Limit";
+            var page = WritePage(first, new { Limit = pageSize });
+            while (page.Count == pageSize)
+                page = WritePage(next, new { Cursor = page.LastId, Limit = pageSize });
+        }
+        else
+        {
+            foreach (var page in ids.Chunk(pageSize))
+                WritePage("SELECT h.*" + selected + " ORDER BY s.key", new { Ids = JsonSerializer.Serialize(page) });
+        }
+
+        token.ThrowIfCancellationRequested();
+        transaction.Commit();
+        return true;
+    }
+
     public void InitializeDB()
     {
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
 
-        // 创建表的 SQL 语句
-        var createTableSql =
-            @"
-                CREATE TABLE IF NOT EXISTS History (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Time TEXT NOT NULL,
-                    SourceLang TEXT,
-                    TargetLang TEXT,
-                    EffectiveSourceLang TEXT,
-                    EffectiveTargetLang TEXT,
-                    SourceText TEXT,
-                    RawData TEXT,
-                    Favorite INTEGER,
-                    Remark TEXT
-                );
-            ";
-        connection.Execute(createTableSql);
+        connection.Execute(CreateHistorySql);
         EnsureHistoryEffectiveLanguageColumns(connection);
     }
 
@@ -557,6 +696,9 @@ public class HistoryModel
     /// </summary>
     public DateTime Time { get; set; }
 
+    // Time 列按文本排序，DateTime 回写会丢掉小数末尾的零，跨页必须保留原始文本。
+    internal string? CursorTime { get; init; }
+
     /// <summary>
     ///     源语言
     /// </summary>
@@ -629,7 +771,7 @@ public class HistoryModel
     {
         var data = GetData(svc);
         return data?.HasSuccessfulMainResult(svc) == true &&
-            (svc.Plugin is not ITranslatePlugin || !(svc.Options?.AutoBackTranslation ?? false) || data.HasSuccessfulBackResult);
+            (!svc.Supports<ITranslatePlugin>() || !(svc.Options?.AutoBackTranslation ?? false) || data.HasSuccessfulBackResult);
     }
 
     internal HistoryData? GetData(Service svc)
@@ -654,14 +796,14 @@ public class HistoryModel
     }
 
     internal bool CanCompleteFromStoredContexts(IEnumerable<Service> services) => services.All(service =>
-        service.Plugin is ITranslatePlugin && GetData(service) is { } data && data.HasSuccessfulMainResult(service) &&
+        service.Supports<ITranslatePlugin>() && GetData(service) is { } data && data.HasSuccessfulMainResult(service) &&
         IsActualLanguage(data.EffectiveSourceLang ?? EffectiveSourceLang) &&
         IsActualLanguage(data.EffectiveTargetLang ?? EffectiveTargetLang));
 
     private static bool IsActualLanguage(string? language) =>
         Enum.TryParse<LangEnum>(language, out var parsed) && Enum.IsDefined(parsed) && parsed != LangEnum.Auto;
 
-    internal static JsonSerializerOptions JsonOption =>
+    internal static JsonSerializerOptions JsonOption { get; } =
         new()
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -712,7 +854,7 @@ public class HistoryData
         EffectiveTargetLang = target?.ToString();
     }
 
-    internal bool HasSuccessfulMainResult(Service service) => service.Plugin is ITranslatePlugin
+    internal bool HasSuccessfulMainResult(Service service) => service.Supports<ITranslatePlugin>()
         ? TransResult is { IsSuccess: true } result && !string.IsNullOrWhiteSpace(result.Text)
         : DictResult is { ResultType: not (DictionaryResultType.None or DictionaryResultType.Error) };
 

@@ -15,6 +15,8 @@ namespace STranslate.ViewModels;
 /// </summary>
 public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
 {
+    private const int TranslateStepIndex = 1;
+    private const int OcrStepIndex = 2;
     private const int TotalStepCount = 5;
     private const int LastStepIndex = TotalStepCount - 1;
 
@@ -157,15 +159,26 @@ public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnSelectedTranslateServiceChanged(Service? value)
+    partial void OnSelectedStepIndexChanged(int value)
     {
-        TranslateSettingUI = value?.Plugin.GetSettingUI();
+        // 向导一次创建所有步骤，进入对应页面时才加载选中服务的配置。
+        if (value == TranslateStepIndex && TranslateSettingUI == null)
+            LoadTranslateSettingUI();
+        if (value == OcrStepIndex && OcrSettingUI == null)
+            LoadOcrSettingUI();
     }
 
-    partial void OnSelectedOcrServiceChanged(Service? value)
-    {
-        OcrSettingUI = value?.Plugin.GetSettingUI();
-    }
+    partial void OnSelectedTranslateServiceChanged(Service? value) => LoadTranslateSettingUI();
+
+    partial void OnSelectedOcrServiceChanged(Service? value) => LoadOcrSettingUI();
+
+    private void LoadTranslateSettingUI() => TranslateSettingUI = SelectedStepIndex == TranslateStepIndex
+        ? ServiceSettingUI.Create(SelectedTranslateService, LoadTranslateSettingUI)
+        : null;
+
+    private void LoadOcrSettingUI() => OcrSettingUI = SelectedStepIndex == OcrStepIndex
+        ? ServiceSettingUI.Create(SelectedOcrService, LoadOcrSettingUI)
+        : null;
 
     [RelayCommand]
     private void AddTranslateService()
@@ -177,7 +190,7 @@ public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
         service.IsEnabled = true;
         SelectedTranslateService = service;
 
-        if (service.Plugin is not IDictionaryPlugin)
+        if (!service.Supports<IDictionaryPlugin>())
         {
             if (SelectedImageTranslateService == null)
                 SelectedImageTranslateService = service;
@@ -197,9 +210,9 @@ public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
         SelectedOcrService = service;
 
         if (SelectedImageTranslateOcrService == null &&
-            OcrService.IsImageTranslateOcrService(service))
+            !service.InitializationFailed && OcrService.SupportsBoxPoints(service))
         {
-            RefreshOcrServiceOptions();
+            AvailableOcrServices.Add(service);
             SelectedImageTranslateOcrService = service;
         }
     }
@@ -257,6 +270,10 @@ public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
         {
             TranslateService.Services.CollectionChanged -= _translateServicesChangedHandler;
             OcrService.Services.CollectionChanged -= _ocrServicesChangedHandler;
+            SelectedTranslateService = null;
+            SelectedOcrService = null;
+            SelectedTranslatePlugin = null;
+            SelectedOcrPlugin = null;
         }
 
         _disposed = true;
@@ -270,14 +287,17 @@ public partial class WelcomeSetupViewModel : ObservableObject, IDisposable
 
     private void RefreshTranslateServiceOptions()
     {
-        ReplaceItems(AvailableTranslateSpecialServices, TranslateService.Services.Where(s => s.Plugin is not IDictionaryPlugin));
+        ReplaceItems(AvailableTranslateSpecialServices, TranslateService.Services.Where(s => !s.Supports<IDictionaryPlugin>()));
         OnPropertyChanged(nameof(SelectedImageTranslateService));
         OnPropertyChanged(nameof(SelectedReplaceService));
     }
 
-    private void RefreshOcrServiceOptions()
+    internal void RefreshOcrServiceOptions(bool queryCapabilities = false)
     {
-        ReplaceItems(AvailableOcrServices, OcrService.GetImageTranslateOcrServices());
+        // 仅展开列表才逐一查询坐标能力。已配置的服务即便暂时加载失败，也不能因列表更新丢失选择。
+        var selected = SelectedImageTranslateOcrService;
+        ReplaceItems(AvailableOcrServices, OcrService.Services.Where(service =>
+            service == selected || (queryCapabilities && OcrService.SupportsBoxPoints(service))));
         OnPropertyChanged(nameof(SelectedImageTranslateOcrService));
     }
 

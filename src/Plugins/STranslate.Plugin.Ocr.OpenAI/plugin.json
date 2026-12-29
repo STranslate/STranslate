@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.4",
   "Website": "https://github.com/ZGGSONG/STranslate",
+  "PluginInterfaces": ["IOcrPlugin", "ISharedPromptPlugin"],
   "ExecuteFileName": "STranslate.Plugin.Ocr.OpenAI.dll",
   "IconPath": "icon.png"
 }

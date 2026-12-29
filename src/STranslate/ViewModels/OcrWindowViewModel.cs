@@ -17,7 +17,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Bitmap = System.Drawing.Bitmap;
 
@@ -104,13 +103,11 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
 
     public string LatexResult => ExtractLatex(Result);
 
-    private OcrResult? _lastOcrResult;
-
     [ObservableProperty]
     public partial BitmapSource? DisplayImage { get; set; }
 
     private BitmapSource? _sourceImage;
-    private BitmapSource? _annotatedImage;
+    private OcrAnnotation? _annotation;
     private QrCodeDecodeResult _lastQrCodeResult;
 
     [ObservableProperty]
@@ -142,15 +139,16 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task ExecuteAsync(Bitmap bitmap, CancellationToken cancellationToken)
     {
-        if (IsExecuting) return;
+        using var activity = App.BeginActivity();
+        if (_disposed || IsExecuting) return;
 
         IsExecuting = true;
         ProcessRingText = _i18n.GetTranslation("RecognizingImageText");
         try
         {
             Clear();
-            _sourceImage = Utilities.ToBitmapImage(bitmap, Settings.GetImageFormat());
-            _annotatedImage = _sourceImage;
+            var imageFormat = Settings.GetImageFormat();
+            _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, imageFormat);
             DisplayImage = _sourceImage;
 
             var ocrSvc = _ocrService.GetActiveSvc<IOcrPlugin>();
@@ -163,7 +161,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var data = Utilities.ToBytes(bitmap, Settings.GetImageFormat());
+            var data = Utilities.ToBytes(bitmap, imageFormat);
 
             var qrCodeTask = Task.Run(() => QrCodeDecoder.Decode(data), cancellationToken);
             var ocrTask = ocrSvc.RecognizeAsync(
@@ -171,24 +169,27 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
                 cancellationToken);
 
             var qrCodeResult = await qrCodeTask;
-            ApplyQrCodeResult(qrCodeResult);
+            if (!cancellationToken.IsCancellationRequested)
+                ApplyQrCodeResult(qrCodeResult);
 
+            OcrResult ocrResult;
             try
             {
-                _lastOcrResult = await ocrTask;
+                ocrResult = await ocrTask;
             }
             catch (Exception ex) when (qrCodeResult.HasText && ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "OCR failed, but a QR code was recognized");
                 return;
             }
-            Utilities.PrepareOcrResult(_lastOcrResult);
+            cancellationToken.ThrowIfCancellationRequested();
+            Utilities.PrepareOcrResult(ocrResult);
 
-            var hasOcrText = _lastOcrResult.IsSuccess && !string.IsNullOrEmpty(_lastOcrResult.Text);
+            var hasOcrText = ocrResult.IsSuccess && !string.IsNullOrEmpty(ocrResult.Text);
             if (!hasOcrText && !qrCodeResult.HasText)
             {
                 _snackbar.ShowWarning(_i18n.GetTranslation("OcrFailed"));
-                _logger.LogError("OCR failed: {ErrorMessage}", _lastOcrResult.ErrorMessage);
+                _logger.LogError("OCR failed: {ErrorMessage}", ocrResult.ErrorMessage);
                 return;
             }
 
@@ -199,22 +200,21 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
             }
 
             if (Settings.CopyAfterOcr)
-                ClipboardHelper.SetText(_lastOcrResult.Text);
+                ClipboardHelper.SetText(ocrResult.Text);
 
-            var hasBoxPoints = Utilities.HasBoxPoints(_lastOcrResult);
+            var hasBoxPoints = Utilities.HasBoxPoints(ocrResult);
             IsNoLocationInfoVisible = !hasBoxPoints && !_hasShownNoLocationInfoForSelectedEngine;
             if (IsNoLocationInfoVisible)
             {
                 _hasShownNoLocationInfoForSelectedEngine = true;
             }
 
-            _annotatedImage = GenerateAnnotatedImage(_lastOcrResult, _sourceImage);
-            PopulateOcrWords(_lastOcrResult);
-            Result = _lastOcrResult.Text;
-
-            DisplayImage = Settings.IsOcrShowingAnnotated ? _annotatedImage : _sourceImage;
+            _annotation = OcrAnnotation.Create(_sourceImage, ocrResult.OcrContents.Select(item => item.BoxPoints));
+            PopulateOcrWords(ocrResult);
+            Result = ocrResult.Text;
+            RefreshDisplayImage();
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             //TODO: 考虑提示用户取消操作
         }
@@ -238,9 +238,10 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
 
     public void QrCode(Bitmap bitmap)
     {
+        if (_disposed || IsExecuting) return;
+
         Clear();
-        _sourceImage = Utilities.ToBitmapImage(bitmap, Settings.GetImageFormat());
-        _annotatedImage = _sourceImage;
+        _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, Settings.GetImageFormat());
         DisplayImage = _sourceImage;
         QrCode();
     }
@@ -291,7 +292,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     private async Task ReExecuteAsync()
     {
         if (_sourceImage == null || IsExecuting) return;
-        using var bitmap = Utilities.ToBitmap(_sourceImage, Settings.GetBitmapEncoder());
+        using var bitmap = Utilities.ToBitmapForRetry(_sourceImage, Settings.GetBitmapEncoder());
         await ExecuteCommand.ExecuteAsync(bitmap);
     }
 
@@ -306,6 +307,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task PlayAudioAsync(string text, CancellationToken cancellationToken)
     {
+        using var activity = App.BeginActivity();
         var ttsSvc = _ttsService.GetActiveSvc<ITtsPlugin>();
         if (ttsSvc == null)
         {
@@ -316,7 +318,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await ttsSvc.PlayAudioAsync(text, cancellationToken);
+        await TtsService.TryPlayAsync(ttsSvc, text, cancellationToken);
     }
 
     [RelayCommand]
@@ -547,7 +549,7 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
                         : (Settings.OcrWindowWidth + WidthAdjustment) / WidthMultiplier;
                 break;
             case nameof(Settings.IsOcrShowingAnnotated):
-                DisplayImage = Settings.IsOcrShowingAnnotated ? _annotatedImage : _sourceImage;
+                RefreshDisplayImage();
                 break;
             case nameof(Settings.ColorScheme):
                 UpdateQrCodeOverlay();
@@ -609,9 +611,8 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
         _lastQrCodeResult = default;
         Result = string.Empty;
         _sourceImage = null;
-        _annotatedImage = null;
+        _annotation = null;
         DisplayImage = null;
-        _lastOcrResult = null;
         IsShowingFitToWindow = false;
         IsNoLocationInfoVisible = false;
         _ocrSelectionWords = [];
@@ -875,66 +876,8 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
         RefreshSelectableOcrWords();
     }
 
-    private static BitmapSource GenerateAnnotatedImage(OcrResult ocrResult, BitmapSource? image)
-    {
-        ArgumentNullException.ThrowIfNull(image);
-
-        // 没有位置信息的话返回原图
-        if (!Utilities.HasBoxPoints(ocrResult))
-            return image;
-
-        var drawingVisual = new DrawingVisual();
-
-        using (var drawingContext = drawingVisual.RenderOpen())
-        {
-            // 绘制原始图像
-            drawingContext.DrawImage(image, new Rect(0, 0, image.PixelWidth, image.PixelHeight));
-
-            // 创建并冻结画笔以提高性能
-            var pen = new Pen(Brushes.Red, 2);
-            pen.Freeze();
-
-            // 绘制所有多边形
-            foreach (var item in ocrResult.OcrContents)
-            {
-                if (item.BoxPoints == null || item.BoxPoints.Count == 0)
-                    continue;
-
-                var geometry = CreatePolygonGeometry(item.BoxPoints);
-                drawingContext.DrawGeometry(null, pen, geometry);
-            }
-        }
-
-        // 使用标准 96 DPI，Viewbox 会自动处理高 DPI 屏幕的缩放
-        var renderBitmap = new RenderTargetBitmap(
-            image.PixelWidth,
-            image.PixelHeight,
-            96,
-            96,
-            PixelFormats.Pbgra32
-        );
-
-        renderBitmap.Render(drawingVisual);
-        renderBitmap.Freeze();
-
-        return renderBitmap;
-    }
-
-    private static StreamGeometry CreatePolygonGeometry(List<BoxPoint> points)
-    {
-        var geometry = new StreamGeometry();
-        using (var ctx = geometry.Open())
-        {
-            ctx.BeginFigure(new Point(points[0].X, points[0].Y), false, true);
-
-            for (int i = 1; i < points.Count; i++)
-            {
-                ctx.LineTo(new Point(points[i].X, points[i].Y), true, false);
-            }
-        }
-        geometry.Freeze();
-        return geometry;
-    }
+    private void RefreshDisplayImage() =>
+        DisplayImage = Settings.IsOcrShowingAnnotated ? _annotation?.GetImage() ?? _sourceImage : _sourceImage;
 
     #endregion
 
@@ -967,6 +910,9 @@ public partial class OcrWindowViewModel : ObservableObject, IDisposable
                 service.PropertyChanged -= OnOcrServicePropertyChanged;
             }
             Settings.PropertyChanged -= OnSettingsPropertyChanged;
+            // 直接释放作用域时可能没有经过窗口的 OnClosing。
+            if (_sourceImage != null)
+                CancelOperations();
         }
 
         _disposed = true;

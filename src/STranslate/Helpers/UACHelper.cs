@@ -4,6 +4,8 @@ using System.IO;
 using System.Security;
 using System.Security.Principal;
 using System.Text;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace STranslate.Helpers;
 
@@ -51,11 +53,32 @@ internal class UACHelper
     public static void Create()
     {
         var info = GetTaskInfo(Constant.TaskName);
-        if (!info.Success || !info.Output.Contains(DataLocation.AppExePath))
+        if (!info.Success || ShouldRecreateTask(info.Output, DataLocation.AppExePath))
         {
             string[] args = ["task", "-a", "create", "-n", Constant.TaskName, "-p", DataLocation.AppExePath, "-f"];
             var isNeedAdmin = !IsUserAdministrator();
             Utilities.ExecuteProgram(DataLocation.HostExePath, args, isNeedAdmin, true);
+        }
+    }
+
+    internal static bool ShouldRecreateTask(string taskXml, string executablePath)
+    {
+        try
+        {
+            var task = XElement.Parse(taskXml);
+            var ns = task.Name.Namespace;
+            var command = task.Element(ns + "Actions")?.Element(ns + "Exec")?.Element(ns + "Command");
+            if (!string.Equals(command?.Value.Trim().Trim('"'), executablePath, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // schtasks 导出时会省略默认的 72 小时时限，只迁移旧默认值，保留用户设置的其他时长。
+            var limit = task.Element(ns + "Settings")?.Element(ns + "ExecutionTimeLimit");
+            return limit is null || XmlConvert.ToTimeSpan(limit.Value) == TimeSpan.FromHours(72);
+        }
+        catch (Exception ex) when (ex is XmlException or FormatException or OverflowException)
+        {
+            Debug.WriteLine($"无法解析跳过 UAC 的计划任务，保留已有配置。{ex.Message}");
+            return false;
         }
     }
 
@@ -193,7 +216,7 @@ internal class UACHelper
     }
 
     /// <summary>
-    /// 获取任务详细信息
+    /// 获取任务的 XML 定义
     /// </summary>
     public static TaskOperationResult GetTaskInfo(string taskName)
     {
@@ -202,7 +225,7 @@ internal class UACHelper
             if (string.IsNullOrWhiteSpace(taskName))
                 return TaskOperationResult.CreateFailure("任务名称不能为空");
 
-            return ExecuteSchTasksCommand($"/Query /TN \"{taskName}\" /FO LIST /V", "获取任务信息");
+            return ExecuteSchTasksCommand($"/Query /TN \"{taskName}\" /XML", "获取任务信息");
         }
         catch (Exception ex)
         {
@@ -367,9 +390,10 @@ internal class UACHelper
         };
     }
 
-    private static string CreateTaskXml(TaskConfiguration config)
+    internal static string CreateTaskXml(TaskConfiguration config)
     {
         string userSid = GetCurrentUserSid();
+        var limit = config.ExecutionTimeLimit > TimeSpan.Zero ? config.ExecutionTimeLimit : TimeSpan.Zero;
 
         var xml = new StringBuilder();
         xml.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-16\"?>");
@@ -402,7 +426,7 @@ internal class UACHelper
         xml.AppendLine($"    <Hidden>{config.Hidden.ToString().ToLower()}</Hidden>");
         xml.AppendLine("    <RunOnlyIfIdle>false</RunOnlyIfIdle>");
         xml.AppendLine("    <WakeToRun>false</WakeToRun>");
-        xml.AppendLine($"    <ExecutionTimeLimit>PT{config.ExecutionTimeLimit.TotalHours:F0}H</ExecutionTimeLimit>");
+        xml.AppendLine($"    <ExecutionTimeLimit>{XmlConvert.ToString(limit)}</ExecutionTimeLimit>");
         xml.AppendLine($"    <Priority>{(int)config.Priority}</Priority>");
         xml.AppendLine("  </Settings>");
         xml.AppendLine("  <Actions Context=\"Author\">");
@@ -447,7 +471,7 @@ internal class UACHelper
         public string? Author { get; set; }
         public string? WorkingDirectory { get; set; }
         public TaskPriority Priority { get; set; } = TaskPriority.Normal;
-        public TimeSpan ExecutionTimeLimit { get; set; } = TimeSpan.FromHours(72);
+        public TimeSpan ExecutionTimeLimit { get; set; } = TimeSpan.Zero;
         public bool AllowStartOnDemand { get; set; } = true;
         public bool DisallowStartIfOnBatteries { get; set; } = false;
         public bool StopIfGoingOnBatteries { get; set; } = false;

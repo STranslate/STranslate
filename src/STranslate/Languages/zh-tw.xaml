@@ -246,6 +246,7 @@
     <sys:String x:Key="AsImTranSvc">圖片翻譯</sys:String>
     <sys:String x:Key="ImTranOcrService">圖片翻譯OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">圖片翻譯OCR</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">圖片翻譯需要支援回傳文字座標的 OCR 服務</sys:String>
     <sys:String x:Key="TransExecMode">翻譯模式</sys:String>
     <sys:String x:Key="TransExecAutomatic">自動執行</sys:String>
     <sys:String x:Key="TransExecManual">手動執行</sys:String>
@@ -379,6 +380,7 @@
     <sys:String x:Key="DeleteAllHistory">刪除全部</sys:String>
     <sys:String x:Key="ExportAllHistory">匯出全部</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">全選/取消</sys:String>
+    <sys:String x:Key="HistorySelected">已選</sys:String>
 
 
     <sys:String x:Key="NoHistorySelected">尚未選擇任何紀錄</sys:String>
@@ -775,7 +777,7 @@
     <sys:String x:Key="PluginDeleteForRestart">外掛已標記刪除，重啟後生效</sys:String>
     <sys:String x:Key="Ok">好</sys:String>
     <sys:String x:Key="PluginUpgrade">外掛程式升級</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">外掛程式 {0} 已安裝版本 {1}。是否要升級？</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">外掛程式 {0} 已安裝版本 {1}。是否要升級至版本 {2}？</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">外掛程式升級準備就緒，重新啟動後生效</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">插件升級失敗</sys:String>
     <sys:String x:Key="RestartNow">立即重啟</sys:String>
@@ -872,7 +874,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">無法取得 OCR 服務</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">目前未配置或啟用 OCR 服務，請先前往「設定-服務-文字識別」配置後再使用此功能</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">無法取得圖片翻譯 OCR 服務</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">目前未配置圖片翻譯 OCR 服務且無可用 OCR 服務，請先前往「設定-服務-文字識別」進行配置</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">圖片翻譯 OCR 服務無法使用。請重試，或前往「設定-服務-文字識別」選擇支援文字座標的服務。</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">無法取得替換翻譯服務</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">目前未配置或啟用替換翻譯服務，請先前往「設定-服務-文字翻譯」配置後再使用此功能</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">語言檢測失敗</sys:String>

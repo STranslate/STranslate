@@ -17,7 +17,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MemoryBaseline\MemoryBaseline.csproj" />
     <ProjectReference Include="..\..\STranslate\STranslate.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.Google\STranslate.Plugin.Ocr.Google.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.OcrSpace\STranslate.Plugin.Ocr.OcrSpace.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.OpenAI\STranslate.Plugin.Translate.OpenAI.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.BigModel\STranslate.Plugin.Translate.BigModel.csproj" />
@@ -27,6 +29,13 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Compile Include="..\..\Plugins\STranslate.Plugin.Translate.Youdao\TranslationResponse.cs" Link="Youdao\TranslationResponse.cs" />
+  </ItemGroup>
+
+  <!-- 显式指定主程序词典，优先于项目引用传入的同名文件。内置插件按各自目录保留语言资源。 -->
+  <ItemGroup>
+    <None Include="..\..\STranslate\Languages\*.xaml" Link="Languages\%(Filename)%(Extension)" CopyToOutputDirectory="IfDifferent" />
+    <None Include="..\..\Plugins\**\Languages\*.xaml" Exclude="..\..\Plugins\ThirdPlugins\**"
+          Link="Plugins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

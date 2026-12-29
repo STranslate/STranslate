@@ -18,4 +18,18 @@ public partial class TtsService : BaseService
         LoadPlugins<ITtsPlugin>();
         LoadServices<ITtsPlugin>();
     }
+
+    // 只有调用方主动停止朗读时才返回 false。插件超时等异常仍由调用方处理。
+    internal static async Task<bool> TryPlayAsync(ITtsPlugin plugin, string text, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await plugin.PlayAudioAsync(text, cancellationToken);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
 }

@@ -241,6 +241,7 @@
     <sys:String x:Key="AsImTranSvc">이미지 번역으로 사용</sys:String>
     <sys:String x:Key="ImTranOcrService">이미지 번역 OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">이미지 번역 OCR로 사용</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">이미지 번역에는 텍스트 좌표를 반환할 수 있는 OCR 서비스가 필요합니다.</sys:String>
     <sys:String x:Key="TransExecMode">번역 모드</sys:String>
     <sys:String x:Key="TransExecAutomatic">자동 실행</sys:String>
     <sys:String x:Key="TransExecManual">수동 실행</sys:String>
@@ -370,6 +371,7 @@
     <sys:String x:Key="DeleteAllHistory">전체 삭제</sys:String>
     <sys:String x:Key="ExportAllHistory">전체 내보내기</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">모두 선택/해제</sys:String>
+    <sys:String x:Key="HistorySelected">선택됨</sys:String>
 
 
     <sys:String x:Key="NoHistorySelected">선택된 기록이 없습니다</sys:String>
@@ -849,7 +851,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">OCR 서비스를 가져올 수 없습니다</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCR 서비스가 설정되어 있지 않거나 활성화되어 있지 않습니다. 이 기능을 사용하기 전에 「설정-서비스-텍스트 인식」에서 설정해 주세요.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">이미지 번역 OCR 서비스를 가져올 수 없습니다</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">이미지 번역 OCR 서비스가 설정되어 있지 않고 사용 가능한 OCR 서비스도 없습니다. 「설정-서비스-텍스트 인식」에서 설정해 주세요.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">이미지 번역용 OCR 서비스를 사용할 수 없습니다. 다시 시도하거나 「설정 → 서비스 → 텍스트 인식」에서 텍스트 좌표를 제공하는 서비스를 선택하세요.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">바꾸기 번역 서비스를 가져올 수 없습니다</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">바꾸기 번역 서비스가 설정되어 있지 않거나 활성화되어 있지 않습니다. 이 기능을 사용하기 전에 「설정-서비스-번역」에서 설정해 주세요.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">언어 감지에 실패했습니다</sys:String>
@@ -900,6 +902,12 @@
     <sys:String x:Key="ImageTranslatePinnedCopyAll">전체 텍스트 복사</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">원본 이미지 표시</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">번역 표시</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">이미지 번역: OCR 서비스 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">이미지 번역: 번역 서비스 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">이미지 번역: 언어 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">이미지 번역: 텍스트 분할 방식 변경 시 즉시 번역</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">OCR 창: 서비스 변경 시 즉시 텍스트 인식</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">OCR 창: 언어 변경 시 즉시 텍스트 인식</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">번역 전 치환</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">메인 창 번역, 사전 조회, 대체 번역 및 이미지 번역에서 전송 전에 텍스트를 치환합니다.</sys:String>

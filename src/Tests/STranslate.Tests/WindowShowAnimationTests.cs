@@ -23,12 +23,17 @@ public class WindowShowAnimationTests
             window.Opacity = 1;
             byte? firstAlpha = null;
             byte? latestAlpha = null;
+            bool? firstTopmost = null;
             EventHandler observe = (_, _) =>
             {
                 var hwnd = new WindowInteropHelper(window).Handle;
                 if (IsCloaked(window) || !GetLayeredWindowAttributes(hwnd, out _, out var alpha, out _)) return;
-                firstAlpha ??= alpha;
                 latestAlpha = alpha;
+                if (firstAlpha.HasValue) return;
+                // 后台计时器可能在整个动画结束后才调度，在首个可见帧取样和取消。
+                firstAlpha = alpha;
+                firstTopmost = window.Topmost;
+                if (cancel) window.Hide();
             };
             try
             {
@@ -41,12 +46,10 @@ public class WindowShowAnimationTests
                 animation.Start();
                 PumpUntil(() => firstAlpha.HasValue);
                 Assert.InRange(firstAlpha ?? byte.MaxValue, (byte)0, (byte)254);
-                Assert.True(window.Topmost);
+                Assert.True(firstTopmost);
                 Assert.Equal(1, window.Opacity);
                 Assert.False(window.AllowsTransparency);
-                if (cancel)
-                    window.Hide();
-                else
+                if (!cancel)
                 {
                     PumpUntil(() => latestAlpha > firstAlpha);
                     PumpUntil(() => !animation.IsActive);
@@ -93,8 +96,7 @@ public class WindowShowAnimationTests
                         Assert.NotNull(animation);
                         window.Show();
                         Assert.Equal(bounds, GetBounds(window));
-                        animation.Start();
-                        PumpUntil(() => !IsCloaked(window));
+                        StartAndWaitForReveal(window, animation);
                         Assert.NotEqual(bounds.Top, GetBounds(window).Top);
                         var hwnd = new WindowInteropHelper(window).Handle;
                         Assert.True(monitor.Name == MonitorInfo.GetNearestDisplayMonitor(hwnd).Name,
@@ -231,9 +233,7 @@ public class WindowShowAnimationTests
                 Assert.NotNull(animation);
                 Assert.True(cloakedAtLoad);
                 var bounds = GetBounds(window);
-                animation.Start();
-                PumpUntil(() => !IsCloaked(window));
-                Assert.True(animation.IsActive);
+                StartAndWaitForReveal(window, animation);
                 Assert.True(window.IsVisible);
                 PumpUntil(() => !animation.IsActive);
                 Assert.Equal(bounds, GetBounds(window));
@@ -258,16 +258,13 @@ public class WindowShowAnimationTests
                 using var animation = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(animation);
                 var foreground = Win32Helper.GetForegroundWindow();
-                var revealed = false;
-                animation.Start(() => revealed = true);
-                PumpUntil(() => !IsCloaked(window));
+                StartAndWaitForReveal(window, animation);
                 Assert.True(window.Topmost);
                 Assert.False(source.Topmost);
                 Assert.Equal(foreground, Win32Helper.GetForegroundWindow());
                 source.Topmost = latestTopmost;
                 window.Hide();
                 Assert.False(animation.IsActive);
-                Assert.True(revealed);
                 Assert.False(window.IsVisible);
                 Assert.Same(binding, BindingOperations.GetBindingBase(window, Window.TopmostProperty));
                 Assert.Equal(latestTopmost, window.Topmost);
@@ -356,8 +353,7 @@ public class WindowShowAnimationTests
                 window.Show();
                 using var animation = WindowShowAnimation.TryCreate(window);
                 Assert.NotNull(animation);
-                animation.Start();
-                PumpUntil(() => !IsCloaked(window));
+                StartAndWaitForReveal(window, animation);
                 source.Top = 200;
                 var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
                     Environment.TickCount, Key.A) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
@@ -425,6 +421,22 @@ public class WindowShowAnimationTests
         return (cloaked & 1) != 0;
     }
 
+    // 由解除遮蔽的回调立即结束消息循环。等待后台计时器轮询可能错过整个 180 ms 动画。
+    private static void StartAndWaitForReveal(Window window, WindowShowAnimation animation)
+    {
+        var frame = new DispatcherFrame();
+        var revealed = false;
+        animation.Start(() =>
+        {
+            revealed = true;
+            frame.Continue = false;
+        });
+        PumpFor(TimeSpan.FromSeconds(3), frame);
+        Assert.True(revealed);
+        Assert.False(IsCloaked(window));
+        Assert.True(animation.IsActive);
+    }
+
     private static void PumpUntil(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(3);
@@ -432,9 +444,9 @@ public class WindowShowAnimationTests
         Assert.True(condition(), "等待窗口显示动画超时");
     }
 
-    private static void PumpFor(TimeSpan duration)
+    private static void PumpFor(TimeSpan duration, DispatcherFrame? frame = null)
     {
-        var frame = new DispatcherFrame();
+        frame ??= new DispatcherFrame();
         var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = duration };
         timer.Tick += (_, _) => frame.Continue = false;
         timer.Start();

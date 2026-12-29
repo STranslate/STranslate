@@ -282,6 +282,7 @@
                             <ComboBox
                                 Width="260"
                                 DisplayMemberPath="DisplayName"
+                                DropDownOpened="OnOcrOptionsOpened"
                                 ItemsSource="{Binding AvailableOcrServices}"
                                 SelectedItem="{Binding SelectedImageTranslateOcrService}" />
                             <Button Command="{Binding ClearImageTranslateOcrServiceCommand}" Content="{DynamicResource Clear}" />

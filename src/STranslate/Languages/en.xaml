@@ -268,6 +268,7 @@
     <sys:String x:Key="AsImTranSvc">Image Translation</sys:String>
     <sys:String x:Key="ImTranOcrService">Image OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">Image OCR</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">Image translation requires an OCR service that returns text coordinates.</sys:String>
     <sys:String x:Key="TransExecMode">Translation Mode</sys:String>
     <sys:String x:Key="TransExecAutomatic">Auto Execute</sys:String>
     <sys:String x:Key="TransExecManual">Manual Execute</sys:String>
@@ -401,6 +402,7 @@
     <sys:String x:Key="DeleteAllHistory">Delete All</sys:String>
     <sys:String x:Key="ExportAllHistory">Export All</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">Select All / Clear</sys:String>
+    <sys:String x:Key="HistorySelected">Selected</sys:String>
     <sys:String x:Key="NoHistorySelected">No history selected</sys:String>
     <sys:String x:Key="ExportSuccess">Export succeeded</sys:String>
     <sys:String x:Key="ExportFailed">Export failed</sys:String>
@@ -794,7 +796,7 @@
     <sys:String x:Key="PluginDeleteForRestart">The plugin has been marked for deletion. Restart to take effect.</sys:String>
     <sys:String x:Key="Ok">Ok</sys:String>
     <sys:String x:Key="PluginUpgrade">Plugin Upgrade</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">Plugin {0} is already installed with version {1}. Upgrade?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">Plugin {0} is already installed with version {1}. Upgrade to version {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Plugin upgrade is ready, will take effect after restart</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Plugin upgrade failed</sys:String>
     <sys:String x:Key="RestartNow">Restart Now</sys:String>
@@ -891,7 +893,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">Unable to get OCR service</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">OCR service is not configured or enabled. Go to "Settings-Services-Text Recognition" to configure it before using this feature.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Unable to get image translation OCR service</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Image translation OCR service is not configured and no OCR service is available. Go to "Settings-Services-Text Recognition" to configure one.</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">OCR for image translation is unavailable. Try again or choose a service that provides text coordinates in Settings → Services → Text Recognition.</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Unable to get replace translation service</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">Replace translation service is not configured or enabled. Go to "Settings-Services-Text Translation" to configure it before using this feature.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">Language detection failed</sys:String>

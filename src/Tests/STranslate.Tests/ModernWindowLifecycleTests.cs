@@ -2,19 +2,66 @@ using iNKORE.UI.WPF.Modern;
 using iNKORE.UI.WPF.Modern.Controls;
 using iNKORE.UI.WPF.Modern.Controls.Helpers;
 using iNKORE.UI.WPF.Modern.Controls.Primitives;
+using MemoryBaseline;
+using Microsoft.Extensions.DependencyInjection;
 using STranslate.Helpers;
 using System.Collections;
 using System.ComponentModel;
+using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace STranslate.Tests;
 
 [Collection("WPF UI")]
 public class ModernWindowLifecycleTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsProbeTracksReusedPageAndTraversesCurrentControlOnlyWhenRequested(bool walk)
+    {
+        RunOnStaThread(() =>
+        {
+            using var provider = new ServiceCollection().BuildServiceProvider();
+            using var scope = provider.CreateScope();
+            var lifetime = new SettingsLifetime(walk ? "CPeers" : "C");
+            var window = CreateModernWindow();
+            var page = new ContentControl();
+            var first = new UserControl { Content = new Button() };
+            var second = new UserControl { Content = new Button() };
+            try
+            {
+                window.Content = page;
+                foreach (var control in new[] { first, second, first })
+                {
+                    page.Content = control;
+                    window.UpdateLayout();
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    var button = (Button)control.Content;
+                    var before = UIElementAutomationPeer.FromElement(button);
+                    lifetime.Visit(window, page, control);
+                    var after = UIElementAutomationPeer.FromElement(button);
+                    if (walk) Assert.IsType<ButtonAutomationPeer>(after);
+                    else Assert.Same(before, after);
+                }
+            }
+            finally { window.Close(); }
+
+            Assert.Throws<InvalidDataException>(() => lifetime.Closed(window, scope));
+            scope.Dispose();
+            lifetime.Closed(window, scope);
+            var counts = Assert.IsType<SettingsSnapshot>(lifetime.Snapshot());
+            Assert.Equal((1, 3, 1, 2), (counts.Rounds, counts.Selections, counts.Pages, counts.Controls));
+            Assert.Equal(walk ? 3 : 0, counts.Walks);
+            Assert.Equal(walk, counts.VisitedPeers > 0);
+        });
+    }
+
     [Fact]
     public void DetachVisualTreeClearsWindowOwnedReferences()
     {
@@ -62,6 +109,7 @@ public class ModernWindowLifecycleTests
             Width = 1,
             Height = 1,
             Opacity = 0,
+            ShowActivated = false,
             ShowInTaskbar = false,
             Content = new Grid()
         };

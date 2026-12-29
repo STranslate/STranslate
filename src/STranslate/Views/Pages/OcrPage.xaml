@@ -18,6 +18,40 @@
 
     <ui:Page.Resources>
         <control:ImTranOcrServiceDropHandler x:Key="ImTranOcrDropHandler" />
+        <DataTemplate x:Key="OcrDragPreview">
+            <StackPanel IsHitTestVisible="False">
+                <Border
+                    MaxWidth="360"
+                    Margin="0,0,0,6"
+                    Padding="12,8"
+                    HorizontalAlignment="Center"
+                    Background="{DynamicResource {x:Static ui:ThemeKeys.SolidBackgroundFillColorSecondaryBrushKey}}"
+                    BorderBrush="{DynamicResource {x:Static ui:ThemeKeys.CardStrokeColorDefaultBrushKey}}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Visibility="{Binding IsCoordinateHintVisible, Source={StaticResource ImTranOcrDropHandler}, Converter={cnvt:BoolToVisibilityConverter}}">
+                    <DockPanel>
+                        <ui:FontIcon
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            FontSize="16"
+                            Foreground="{DynamicResource {x:Static ui:ThemeKeys.SystemFillColorCautionBrushKey}}"
+                            Icon="{x:Static ui:FluentSystemIcons.Warning_24_Regular}" />
+                        <TextBlock
+                            x:Name="CoordinateHint"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource {x:Static ui:ThemeKeys.TextFillColorPrimaryBrushKey}}"
+                            Text="{DynamicResource ImTranOcrServiceUnsupported}"
+                            TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                <ContentPresenter
+                    x:Name="ServiceSnapshot"
+                    HorizontalAlignment="Center"
+                    ContentTemplate="{Binding ServicePreview, Source={StaticResource ImTranOcrDropHandler}, Mode=OneTime}"
+                    Opacity="0.8" />
+            </StackPanel>
+        </DataTemplate>
     </ui:Page.Resources>
 
     <Grid Margin="20,10">
@@ -49,6 +83,7 @@
                     Text="&#xF4A3;"
                     ToolTip="{DynamicResource SpecialServiceInfo}" />
                 <Grid
+                    x:Name="ImageTranslateOcrSlot"
                     Grid.Column="1"
                     dd:DragDrop.DropHandler="{StaticResource ImTranOcrDropHandler}"
                     dd:DragDrop.IsDropTarget="True"
@@ -84,7 +119,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Image Source="{Binding Service.ImageTranslateOcrService.IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
+                            <control:PluginIcon Width="20" Height="20" File="{Binding Service.ImageTranslateOcrService.IconPath, Converter={cnvt:ImagePathToSourceConverter}}" />
                             <TextBlock
                                 Grid.Column="1"
                                 Margin="5,0"
@@ -147,9 +182,10 @@
                     x:Name="ServicePanel"
                     Grid.Row="0"
                     VerticalAlignment="Stretch"
+                    dd:DragDrop.DragAdornerTemplate="{StaticResource OcrDragPreview}"
+                    dd:DragDrop.DragHandler="{StaticResource ImTranOcrDropHandler}"
                     dd:DragDrop.IsDragSource="True"
                     dd:DragDrop.IsDropTarget="True"
-                    dd:DragDrop.UseDefaultDragAdorner="True"
                     ActiveImTranOcrCommand="{Binding ActiveImTranOcrCommand}"
                     DeleteCommand="{Binding DeleteCommand}"
                     DuplicateCommand="{Binding DuplicateCommand}"

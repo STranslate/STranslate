@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 tempfile = "3.27"
 clap = { version = "4.6", features = ["derive"] }
-zip = { version = "9.9", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "time", "zstd"] }
+zip = { version = "9.10", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "time", "zstd"] }
 
 [target.'cfg(windows)'.dependencies]
 time = { version = "0.3.55", features = ["formatting", "local-offset", "macros"] }

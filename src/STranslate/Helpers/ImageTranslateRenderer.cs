@@ -1,5 +1,4 @@
 using STranslate.Core;
-using STranslate.Plugin;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -7,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace STranslate.Helpers;
 
 /// <summary>
-/// 图片翻译的矢量译文覆盖文档与 OCR 标注图生成。
+/// 图片翻译的矢量译文覆盖文档与显示图导出。
 /// 从 <see cref="ViewModels.ImageTranslateWindowViewModel"/> 抽离的纯绘制逻辑，无 VM 状态依赖。
 /// </summary>
 internal static class ImageTranslateRenderer
@@ -81,7 +80,7 @@ internal static class ImageTranslateRenderer
     /// </summary>
     /// <param name="layoutBlocks">包含翻译后文本的布局块</param>
     /// <param name="overlayTheme">覆盖层主题（明/暗）</param>
-    /// <returns>矢量绘制项及原图坐标系中的可选译文字符</returns>
+    /// <returns>矢量绘制项及原图坐标系中的可选译文行</returns>
     internal static ImageTranslateOverlayDocument CreateTranslatedOverlay(
         IReadOnlyList<OcrLayoutBlock> layoutBlocks,
         ImageTranslateOverlayTheme overlayTheme)
@@ -104,13 +103,7 @@ internal static class ImageTranslateRenderer
 
         // 独立覆盖块可能恰好等高，分组可避免双击时把它们误判为同一视觉行。
         var selectableWords = OcrWordBuilder.CreateIndexedCollectionFromGroups(
-            overlays.Select(overlay =>
-                OcrWordBuilder.CreateFromFormattedText(
-                    overlay.Text,
-                    overlay.FormattedText,
-                    overlay.TextPosition,
-                    overlay.Plan.TextClipRect,
-                    scaleFactor: 1, preserveClippedText: true)), separateParagraphs: true);
+            overlays.Select(OcrWordBuilder.CreateTranslatedLines), separateParagraphs: true);
 
         return new ImageTranslateOverlayDocument(
             overlays.ToArray(),
@@ -140,57 +133,6 @@ internal static class ImageTranslateRenderer
             }
         }
         return new(items, OcrWordBuilder.CreateIndexedCollectionFromGroups(groups, separateParagraphs: true));
-    }
-
-    /// <summary>
-    /// 生成带有 OCR 识别边框标注的图像。
-    /// </summary>
-    /// <param name="ocrResult">OCR 识别结果</param>
-    /// <param name="image">原始图像</param>
-    /// <returns>标注边框后的图像；无位置信息则返回原图</returns>
-    internal static BitmapSource GenerateAnnotatedImage(OcrResult ocrResult, BitmapSource image)
-    {
-        ArgumentNullException.ThrowIfNull(image);
-
-        // 没有位置信息的话返回原图
-        if (!Utilities.HasBoxPoints(ocrResult))
-            return image;
-
-        var drawingVisual = new DrawingVisual();
-
-        using (var drawingContext = drawingVisual.RenderOpen())
-        {
-            // 绘制原始图像
-            drawingContext.DrawImage(image, new Rect(0, 0, image.PixelWidth, image.PixelHeight));
-
-            // 创建并冻结画笔以提高性能
-            var pen = new Pen(Brushes.Red, 2);
-            pen.Freeze();
-
-            // 绘制所有多边形
-            foreach (var item in ocrResult.OcrContents)
-            {
-                if (item.BoxPoints == null || item.BoxPoints.Count == 0)
-                    continue;
-
-                var geometry = CreatePolygonGeometry(item.BoxPoints);
-                drawingContext.DrawGeometry(null, pen, geometry);
-            }
-        }
-
-        // 使用标准 96 DPI，Viewbox 会自动处理高 DPI 屏幕的缩放
-        var renderBitmap = new RenderTargetBitmap(
-            image.PixelWidth,
-            image.PixelHeight,
-            96,
-            96,
-            PixelFormats.Pbgra32
-        );
-
-        renderBitmap.Render(drawingVisual);
-        renderBitmap.Freeze();
-
-        return renderBitmap;
     }
 
     /// <summary>
@@ -319,7 +261,7 @@ internal static class ImageTranslateRenderer
             text,
             System.Globalization.CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            new Typeface("Microsoft YaHei, Arial, SimSun"),
+            ImageTranslateOverlayItem.TextTypeface,
             fontSize,
             textBrush,
             numberSubstitution: null,
@@ -357,20 +299,4 @@ internal static class ImageTranslateRenderer
 
     private static bool IsLightColor(Color color) =>
         (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255d >= 0.5;
-
-    private static StreamGeometry CreatePolygonGeometry(List<BoxPoint> points)
-    {
-        var geometry = new StreamGeometry();
-        using (var ctx = geometry.Open())
-        {
-            ctx.BeginFigure(new Point(points[0].X, points[0].Y), false, true);
-
-            for (int i = 1; i < points.Count; i++)
-            {
-                ctx.LineTo(new Point(points[i].X, points[i].Y), true, false);
-            }
-        }
-        geometry.Freeze();
-        return geometry;
-    }
 }

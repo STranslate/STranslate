@@ -246,6 +246,7 @@
     <sys:String x:Key="AsImTranSvc">Перевод изображения</sys:String>
     <sys:String x:Key="ImTranOcrService">Распознавание для перевода изображения</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">Распознавание для перевода изображения</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">Для перевода изображений нужен сервис OCR, который возвращает координаты текста.</sys:String>
     <sys:String x:Key="TransExecMode">Режим перевода</sys:String>
     <sys:String x:Key="TransExecAutomatic">Автоматически</sys:String>
     <sys:String x:Key="TransExecManual">Вручную</sys:String>
@@ -379,6 +380,7 @@
     <sys:String x:Key="DeleteAllHistory">Удалить всё</sys:String>
     <sys:String x:Key="ExportAllHistory">Экспортировать всё</sys:String>
     <sys:String x:Key="HistorySelectAllOrClear">Выделить всё / снять выделение</sys:String>
+    <sys:String x:Key="HistorySelected">Выбрано</sys:String>
     <sys:String x:Key="NoHistorySelected">Не выбрано ни одной записи</sys:String>
     <sys:String x:Key="ExportSuccess">Экспорт выполнен</sys:String>
     <sys:String x:Key="ExportFailed">Не удалось экспортировать</sys:String>
@@ -772,7 +774,7 @@
     <sys:String x:Key="PluginDeleteForRestart">Плагин помечен для удаления. Изменения вступят в силу после перезапуска.</sys:String>
     <sys:String x:Key="Ok">ОК</sys:String>
     <sys:String x:Key="PluginUpgrade">Обновление плагина</sys:String>
-    <sys:String x:Key="PluginUpgradeConfirm">Плагин {0} уже установлен, версия {1}. Обновить?</sys:String>
+    <sys:String x:Key="PluginUpgradeConfirm">Плагин {0} уже установлен, версия {1}. Обновить до версии {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Обновление плагина подготовлено, вступит в силу после перезапуска</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Не удалось обновить плагин</sys:String>
     <sys:String x:Key="RestartNow">Перезапустить сейчас</sys:String>
@@ -869,7 +871,7 @@
     <sys:String x:Key="OcrServiceNotFoundTitle">Сервис распознавания текста не найден</sys:String>
     <sys:String x:Key="OcrServiceNotFoundMessage">Сервис распознавания текста не настроен или отключён. Настройте его в разделе «Настройки → Сервисы → Распознавание текста», прежде чем пользоваться этой функцией.</sys:String>
     <sys:String x:Key="ImageTranslateOcrServiceNotFoundTitle">Сервис распознавания для перевода изображения не найден</sys:String>
-    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Сервис распознавания для перевода изображения не настроен, и ни одного доступного сервиса распознавания нет. Настройте его в разделе «Настройки → Сервисы → Распознавание текста».</sys:String>
+    <sys:String x:Key="ImageTranslateOcrServiceNotFoundMessage">Сервис распознавания для перевода изображений недоступен. Повторите попытку или выберите сервис, который возвращает координаты текста, в разделе «Настройки → Сервисы → Распознавание текста».</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundTitle">Сервис перевода с заменой не найден</sys:String>
     <sys:String x:Key="ReplaceTranslateServiceNotFoundMessage">Сервис перевода с заменой не настроен или отключён. Настройте его в разделе «Настройки → Сервисы → Перевод», прежде чем пользоваться этой функцией.</sys:String>
     <sys:String x:Key="LanguageDetectionFailed">Не удалось определить язык</sys:String>
@@ -924,6 +926,12 @@
     <sys:String x:Key="ImageTranslatePinnedCopyAll">Копировать весь текст</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowOriginal">Показать оригинал</sys:String>
     <sys:String x:Key="ImageTranslatePinnedShowTranslation">Показать перевод</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnOcrServiceChanged">Перевод изображения: сразу переводить при смене сервиса OCR</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnTranslateServiceChanged">Перевод изображения: сразу переводить при смене сервиса перевода</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLanguageChanged">Перевод изображения: сразу переводить при смене языка</sys:String>
+    <sys:String x:Key="General_ImageTranslateOnLayoutChanged">Перевод изображения: сразу переводить при смене способа разбиения текста</sys:String>
+    <sys:String x:Key="General_OcrOnServiceChanged">Окно OCR: сразу распознавать текст при смене сервиса</sys:String>
+    <sys:String x:Key="General_OcrOnLanguageChanged">Окно OCR: сразу распознавать текст при смене языка</sys:String>
     <!-- 翻译前替换 -->
     <sys:String x:Key="General_TextPreprocessing">Замена перед переводом</sys:String>
     <sys:String x:Key="General_TextPreprocessingDescription">Замена текста перед переводом в главном окне, поиском в словаре, переводом с заменой и переводом изображений.</sys:String>

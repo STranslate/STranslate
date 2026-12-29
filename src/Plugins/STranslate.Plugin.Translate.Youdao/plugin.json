@@ -5,6 +5,7 @@
   "Author": "zggsong",
   "Version": "1.0.1",
   "Website": "https://github.com/STranslate/STranslate.Plugin.Translate.Youdao",
+  "PluginInterfaces": ["ITranslatePlugin"],
   "ExecuteFileName": "STranslate.Plugin.Translate.Youdao.dll",
   "IconPath": "icon.png"
 }

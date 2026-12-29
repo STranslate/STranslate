@@ -31,4 +31,7 @@ internal sealed record ImageTranslateOverlayItem(
     Brush BackgroundBrush,
     FormattedText ShadowText,
     FormattedText FormattedText,
-    Point TextPosition);
+    Point TextPosition)
+{
+    internal static readonly Typeface TextTypeface = new("Microsoft YaHei, Arial, SimSun");
+}
