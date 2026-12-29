@@ -264,7 +264,7 @@ fn generate_task_xml(
     <Hidden>false</Hidden>
     <RunOnlyIfIdle>false</RunOnlyIfIdle>
     <WakeToRun>false</WakeToRun>
-    <ExecutionTimeLimit>PT72H</ExecutionTimeLimit>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <Priority>4</Priority>
   </Settings>
   <Actions Context="Author">
@@ -295,4 +295,27 @@ fn get_current_user_sid() -> Result<String, Box<dyn Error>> {
     }
 
     Err("无法获取当前用户SID".into())
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::generate_task_xml;
+
+    // 跳过 UAC 的任务要一直开着，不能带 72 小时的运行上限。
+    #[test]
+    fn generated_task_xml_has_no_execution_time_limit() {
+        let xml = generate_task_xml(
+            "STranslateSkipUAC",
+            r"C:\Program Files\STranslate\STranslate.exe",
+            r"C:\Program Files\STranslate",
+            "STranslate 跳过 UAC 启动",
+            "highest",
+        )
+        .unwrap();
+        assert!(
+            xml.contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>"),
+            "{xml}"
+        );
+        assert!(!xml.contains("72H"), "{xml}");
+    }
 }
