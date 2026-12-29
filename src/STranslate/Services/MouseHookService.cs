@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -19,7 +20,8 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     private readonly Lock _eventDispatchLock = new();
     private Task _eventDispatchTask = Task.CompletedTask;
     private Thread? _hookThread;
-    private ManualResetEventSlim? _startupCompleted;
+    private TaskCompletionSource? _startupCompleted;
+    private bool _stopping;
     private UnhookWindowsHookExSafeHandle? _hookHandle;
     private HOOKPROC? _hookProc;
     private MouseSelectionGestureDetector? _gestureDetector;
@@ -30,7 +32,13 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     private bool _hasPreviewGesture;
     private long _pressedAt;
     private volatile nint _iconWindow;
-    private bool _disposed;
+    private volatile bool _shouldRun;
+    private readonly Lock _lifecycle = new();
+    private int _restartVersion;
+    private bool _systemEventsSubscribed;
+    private volatile bool _disposed;
+    public event Action? StartupRetryRequested;
+    bool IMouseHookService.IsRequested => _shouldRun;
 
     public nint IconWindow { get => _iconWindow; set => _iconWindow = value; }
 
@@ -53,7 +61,7 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         get
         {
             lock (_stateLock)
-                return _hookThread is { IsAlive: true } && _startupSucceeded;
+                return _hookThread is { IsAlive: true } && !_stopping && _startupSucceeded;
         }
     }
 
@@ -63,21 +71,37 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     /// <returns>Hook 是否成功安装。</returns>
     public bool Start()
     {
-        ManualResetEventSlim startupCompleted;
+        lock (_lifecycle)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            // 重建期间的额外启动只复用当前请求。暂时不可用时也不能撤销原有监听或作废恢复任务。
+            if (_shouldRun) return StartCore(Volatile.Read(ref _restartVersion));
+            _shouldRun = true;
+            Interlocked.Increment(ref _restartVersion);
+            SubscribeSystemEvents();
+            if (StartCore()) return true;
+            _shouldRun = false;
+            return false;
+        }
+    }
+
+    private bool StartCore(int? recoveryVersion = null)
+    {
+        TaskCompletionSource startupCompleted;
 
         lock (_stateLock)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
+            if (_disposed || !_shouldRun || !IsCurrentRecovery(recoveryVersion)) return false;
             if (_hookThread is { IsAlive: true })
             {
+                if (_stopping) return false;
                 startupCompleted = _startupCompleted!;
             }
             else
             {
                 _startupSucceeded = false;
-                _startupCompleted?.Dispose();
-                startupCompleted = new ManualResetEventSlim();
+                _stopping = false;
+                startupCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 _startupCompleted = startupCompleted;
                 _hookThread = new Thread(RunHookThread)
                 {
@@ -88,15 +112,15 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
             }
         }
 
-        if (!startupCompleted.Wait(ThreadTransitionTimeout))
+        if (!startupCompleted.Task.Wait(ThreadTransitionTimeout))
         {
             logger.LogError("Timed out while starting the global mouse hook thread.");
-            Stop();
+            StopHookCore(recoveryVersion);
             return false;
         }
 
         lock (_stateLock)
-            return _startupSucceeded;
+            return startupCompleted == _startupCompleted && !_stopping && _startupSucceeded;
     }
 
     /// <summary>
@@ -104,20 +128,31 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     /// </summary>
     public void Stop()
     {
-        Thread? hookThread;
-        uint hookThreadId;
+        lock (_lifecycle)
+        {
+            _shouldRun = false;
+            Interlocked.Increment(ref _restartVersion);
+            StopHookCore();
+        }
+    }
 
+    private bool IsCurrentRecovery(int? version) =>
+        version == null || version == Volatile.Read(ref _restartVersion);
+
+    private void StopHookCore(int? recoveryVersion = null)
+    {
+        Thread? hookThread;
         lock (_stateLock)
         {
+            if (!IsCurrentRecovery(recoveryVersion)) return;
             hookThread = _hookThread;
-            hookThreadId = _hookThreadId;
+            _stopping = true;
+            if (hookThread is null) return;
+
+            // 在线程标识仍受保护时投递退出消息，等待线程退出时不占用锁。
+            if (_hookThreadId != 0)
+                PInvoke.PostThreadMessage(_hookThreadId, PInvoke.WM_QUIT, default, default);
         }
-
-        if (hookThread is null)
-            return;
-
-        if (hookThreadId != 0)
-            PInvoke.PostThreadMessage(hookThreadId, PInvoke.WM_QUIT, default, default);
 
         if (hookThread != Thread.CurrentThread && !hookThread.Join(ThreadTransitionTimeout))
             logger.LogWarning("Timed out while stopping the global mouse hook thread.");
@@ -137,8 +172,12 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
     {
         try
         {
-            _hookThreadId = PInvoke.GetCurrentThreadId();
             PInvoke.PeekMessage(out _, HWND.Null, 0, 0, PEEK_MESSAGE_REMOVE_TYPE.PM_NOREMOVE);
+            lock (_stateLock)
+            {
+                if (_stopping || _disposed || !_shouldRun) return;
+                _hookThreadId = PInvoke.GetCurrentThreadId();
+            }
 
             var horizontalThreshold = Math.Max(1, PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXDRAG));
             var verticalThreshold = Math.Max(1, PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYDRAG));
@@ -162,14 +201,18 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
                 moduleHandle,
                 0);
 
-            _startupSucceeded = !_hookHandle.IsInvalid;
-            if (!_startupSucceeded)
+            if (_hookHandle.IsInvalid)
             {
                 logger.LogError("Failed to install global mouse hook. Error code: {ErrorCode}", Marshal.GetLastWin32Error());
                 return;
             }
 
-            _startupCompleted?.Set();
+            lock (_stateLock)
+            {
+                if (_stopping || _disposed || !_shouldRun) return;
+                _startupSucceeded = true;
+                _startupCompleted?.TrySetResult();
+            }
             logger.LogInformation("Global mouse hook started on dedicated thread {ThreadId}.", _hookThreadId);
             while (PInvoke.GetMessage(out var message, HWND.Null, 0, 0).Value > 0)
             {
@@ -183,7 +226,6 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         }
         finally
         {
-            _startupCompleted?.Set();
             _hookHandle?.Dispose();
             _hookHandle = null;
             _hookProc = null;
@@ -194,6 +236,7 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
             {
                 _startupSucceeded = false;
                 _hookThreadId = 0;
+                _startupCompleted?.TrySetResult();
             }
 
             logger.LogInformation("Global mouse hook stopped.");
@@ -271,8 +314,14 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         lock (_eventDispatchLock)
         {
             // Hook 回调不能等待业务逻辑；串行续接可在立即返回的同时保持按下/抬起事件顺序。
+            var source = _startupCompleted;
             _eventDispatchTask = _eventDispatchTask.ContinueWith(
-                _ => InvokeEventHandler(callback),
+                _ =>
+                {
+                    lock (_stateLock)
+                        if (source != _startupCompleted || _stopping || !_startupSucceeded) return;
+                    InvokeEventHandler(callback);
+                },
                 CancellationToken.None,
                 TaskContinuationOptions.None,
                 TaskScheduler.Default);
@@ -291,18 +340,85 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         }
     }
 
+    private void SubscribeSystemEvents()
+    {
+        if (_systemEventsSubscribed)
+            return;
+
+        _systemEventsSubscribed = true;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+    }
+
+    private void UnsubscribeSystemEvents()
+    {
+        if (!_systemEventsSubscribed)
+            return;
+
+        _systemEventsSubscribed = false;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+            ScheduleHookRestart("PowerResume");
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionUnlock)
+            ScheduleHookRestart("SessionUnlock");
+    }
+
+    private void ScheduleHookRestart(string reason)
+    {
+        // 系统事件线程只登记新版本，不等待上一次重建或线程退出。
+        if (_disposed) return;
+        var version = Interlocked.Increment(ref _restartVersion);
+
+        _ = Task.Run(async () =>
+        {
+            using var activity = App.BeginActivity();
+            try
+            {
+                foreach (var delay in new[] { 1000, 2000, 5000 })
+                {
+                    await Task.Delay(delay).ConfigureAwait(false);
+                    if (_disposed || !IsCurrentRecovery(version) || App.Current?.Dispatcher.HasShutdownStarted == true)
+                        return;
+                    if (!_shouldRun)
+                    {
+                        // 仅当协调服务仍有未成功的用户请求时，才会再次尝试安装。
+                        StartupRetryRequested?.Invoke();
+                        return;
+                    }
+                    // 仅在改变线程状态的短临界区核对版本，等待退出和启动时不占用生命周期锁。
+                    StopHookCore(version);
+                    if (StartCore(version) || !IsCurrentRecovery(version)) return;
+                }
+                logger.LogWarning("Could not refresh the mouse hook after {Reason}.", reason);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to refresh global mouse hook after {Reason}.", reason);
+            }
+        });
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
-        lock (_stateLock)
+        lock (_lifecycle)
         {
-            if (_disposed)
-                return;
-
+            if (_disposed) return;
             _disposed = true;
+            _shouldRun = false;
+            Interlocked.Increment(ref _restartVersion);
+            UnsubscribeSystemEvents();
+            StopHookCore();
         }
-
-        Stop();
         try
         {
             _eventDispatchTask.Wait(ThreadTransitionTimeout);
@@ -310,15 +426,6 @@ public sealed class MouseHookService(ILogger<MouseHookService> logger) : IMouseH
         catch (AggregateException ex)
         {
             logger.LogDebug(ex, "Ignored error while draining global mouse hook events.");
-        }
-
-        lock (_stateLock)
-        {
-            if (_hookThread is not { IsAlive: true })
-            {
-                _startupCompleted?.Dispose();
-                _startupCompleted = null;
-            }
         }
     }
 }
@@ -488,6 +595,8 @@ public interface IMouseHookService : IDisposable
 
     /// <summary>滚动或右击仅撤销划词预览，不影响已确认的取词。</summary>
     event EventHandler? PreviewCanceled { add { } remove { } }
+    /// <summary>解锁或唤醒时允许重试先前未能安装的常驻监听。</summary>
+    event Action? StartupRetryRequested { add { } remove { } }
 
     /// <summary>
     /// 鼠标左键开始操作时触发。
@@ -503,6 +612,9 @@ public interface IMouseHookService : IDisposable
     /// 获取 Hook 是否正在运行。
     /// </summary>
     bool IsRunning { get; }
+
+    /// <summary>重建期间旧线程可能已停止，但原监听请求仍需通过 Stop 显式取消。</summary>
+    internal bool IsRequested => IsRunning;
 
     /// <summary>
     /// 启动 Hook。

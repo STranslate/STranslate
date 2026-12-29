@@ -15,8 +15,11 @@ public sealed partial class MouseSelectionService : IDisposable
     private readonly Settings _settings;
     private readonly ILogger<MouseSelectionService> _logger;
     private readonly Func<int, CancellationToken, Task<string?>> _getSelectedTextAsync;
+    // 模式变更先锁定生命周期，再锁定选区。重试等待安装时不持有选区锁。
+    private readonly Lock _lifecycle = new();
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _captureLock = new(1, 1);
+    private CancellationTokenSource? _startupRetry;
     private bool _directTranslationEnabled;
     private bool _iconEnabled;
     private bool _incrementalEnabled;
@@ -73,6 +76,7 @@ public sealed partial class MouseSelectionService : IDisposable
         _icon = new(this, inspect ?? MouseSelectionProbe.InspectAsync);
         _automatic = new(this);
         _settings.PropertyChanged += OnSettingsChanged;
+        _mouseHookService.StartupRetryRequested += RetryPendingStartup;
         _mouseHookService.PreviewCanceled += OnPreviewCanceled;
         _mouseHookService.SelectionStarted += OnSelectionStarted;
         _mouseHookService.SelectionCompleted += OnSelectionCompleted;
@@ -113,29 +117,105 @@ public sealed partial class MouseSelectionService : IDisposable
     /// </summary>
     /// <param name="directTranslationEnabled">是否启用划词后直接翻译。</param>
     /// <param name="iconEnabled">是否启用划词后悬浮图标。</param>
-    /// <returns>底层 Hook 是否成功启动。</returns>
+    /// <returns>是否已就绪。安装失败时保留最新模式，待监听恢复后使用。</returns>
     public bool ApplyPersistentFeatures(bool directTranslationEnabled, bool iconEnabled)
     {
+        bool changed;
+        bool ready;
+        lock (_lifecycle)
         lock (_stateLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_directTranslationEnabled == directTranslationEnabled && _iconEnabled == iconEnabled)
-                return true;
+            changed = _directTranslationEnabled != directTranslationEnabled || _iconEnabled != iconEnabled;
+            if (changed)
+            {
+                CancelStartupRetry();
+                ResetSelection();
+                // 这两个开关是唯一的常驻模式。安装失败和重建都不会覆盖它们。
+                _directTranslationEnabled = directTranslationEnabled;
+                _iconEnabled = iconEnabled;
+            }
 
-            var shouldRun = directTranslationEnabled || iconEnabled;
-            if (shouldRun && !_mouseHookService.IsRunning && !_mouseHookService.Start())
-                return false;
-
-            ResetSelection();
-            _directTranslationEnabled = directTranslationEnabled;
-            _iconEnabled = iconEnabled;
-            if (!shouldRun)
-                StopHookWhenIdle();
+            ready = EnsurePersistentHook();
         }
 
-        IconDismissRequested?.Invoke(this, EventArgs.Empty);
-        StateChanged?.Invoke(this, EventArgs.Empty);
-        return true;
+        if (changed)
+        {
+            IconDismissRequested?.Invoke(this, EventArgs.Empty);
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        return ready;
+    }
+
+    private bool EnsurePersistentHook()
+    {
+        if (!_directTranslationEnabled && !_iconEnabled)
+        {
+            StopHookWhenIdle();
+            return true;
+        }
+
+        if (_mouseHookService.IsRunning || _mouseHookService.Start())
+        {
+            CancelStartupRetry();
+            return true;
+        }
+
+        if (_startupRetry == null)
+        {
+            _startupRetry = new();
+            _ = RetryStartupAsync(_startupRetry);
+        }
+        return false;
+    }
+
+    private void RetryPendingStartup()
+    {
+        lock (_lifecycle)
+        {
+            if (!_disposed && App.Current?.Dispatcher.HasShutdownStarted != true && (_directTranslationEnabled || _iconEnabled))
+                EnsurePersistentHook();
+        }
+    }
+
+    private void CancelStartupRetry()
+    {
+        var retry = _startupRetry;
+        _startupRetry = null;
+        retry?.Cancel();
+    }
+
+    private async Task RetryStartupAsync(CancellationTokenSource retry)
+    {
+        using var activity = App.BeginActivity();
+        try
+        {
+            foreach (var delay in new[] { 500, 1500, 4000 })
+            {
+                await Task.Delay(delay, retry.Token).ConfigureAwait(false);
+                lock (_lifecycle)
+                {
+                    if (_startupRetry != retry || _disposed || App.Current?.Dispatcher.HasShutdownStarted == true)
+                        return;
+                    if (_mouseHookService.IsRunning || _mouseHookService.Start())
+                        return;
+                }
+            }
+            _logger.LogWarning("划词监听安装失败，已保留设置，将在下次唤醒或解锁时重试。");
+        }
+        catch (OperationCanceledException) when (retry.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "重试安装划词监听失败。");
+        }
+        finally
+        {
+            lock (_lifecycle)
+            {
+                if (_startupRetry == retry) _startupRetry = null;
+                retry.Dispose();
+            }
+        }
     }
 
     /// <summary>
@@ -144,15 +224,17 @@ public sealed partial class MouseSelectionService : IDisposable
     /// <returns>底层 Hook 是否成功启动。</returns>
     public bool StartIncrementalCapture()
     {
+        lock (_lifecycle)
         lock (_stateLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_incrementalEnabled)
-                return true;
+                return _mouseHookService.IsRunning;
 
             if (!_mouseHookService.IsRunning && !_mouseHookService.Start())
                 return false;
 
+            CancelStartupRetry();
             ResetSelection();
             _incrementalEnabled = true;
         }
@@ -166,6 +248,7 @@ public sealed partial class MouseSelectionService : IDisposable
     /// </summary>
     public void StopIncrementalCapture()
     {
+        lock (_lifecycle)
         lock (_stateLock)
         {
             if (!_incrementalEnabled)
@@ -284,19 +367,21 @@ public sealed partial class MouseSelectionService : IDisposable
 
     private void StopHookWhenIdle()
     {
-        if (!_directTranslationEnabled && !_iconEnabled && !_incrementalEnabled)
+        if (!_directTranslationEnabled && !_iconEnabled && !_incrementalEnabled && _mouseHookService.IsRequested)
             _mouseHookService.Stop();
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        lock (_lifecycle)
         lock (_stateLock)
         {
             if (_disposed)
                 return;
 
             _disposed = true;
+            CancelStartupRetry();
             ResetSelection();
             _directTranslationEnabled = false;
             _iconEnabled = false;
@@ -304,6 +389,7 @@ public sealed partial class MouseSelectionService : IDisposable
         }
 
         _settings.PropertyChanged -= OnSettingsChanged;
+        _mouseHookService.StartupRetryRequested -= RetryPendingStartup;
         _mouseHookService.PreviewCanceled -= OnPreviewCanceled;
         _mouseHookService.SelectionStarted -= OnSelectionStarted;
         _mouseHookService.SelectionCompleted -= OnSelectionCompleted;

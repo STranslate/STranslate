@@ -1763,6 +1763,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void OnIncKeyPressed()
     {
+        if (!_mouseSelectionService.StartIncrementalCapture()) return;
         Show();
         AcquireManagedTopmost(ref _incrementalHasTopmostLease);
 
@@ -1771,12 +1772,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             InputText = string.Empty;
 
         UpdateCacheText();
-
-        _mouseSelectionService.StartIncrementalCapture();
     }
 
     public void OnIncKeyReleased()
     {
+        if (!_incrementalHasTopmostLease) return;
         ReleaseManagedTopmost(ref _incrementalHasTopmostLease);
         _mouseSelectionService.StopIncrementalCapture();
 

@@ -762,30 +762,9 @@ public partial class Settings : ObservableObject
         }
     }
 
-    private bool _isApplyingMouseSelectionFeatures;
-
-    private void ApplyMouseSelectionFeatures()
-    {
-        if (_isApplyingMouseSelectionFeatures)
-            return;
-
-        var mouseSelectionService = Ioc.Default.GetRequiredService<MouseSelectionService>();
-        if (mouseSelectionService.ApplyPersistentFeatures(
-                IsMouseSelectionTranslationEnabled,
-                IsMouseSelectionIconEnabled))
-            return;
-
-        try
-        {
-            _isApplyingMouseSelectionFeatures = true;
-            IsMouseSelectionTranslationEnabled = false;
-            IsMouseSelectionIconEnabled = false;
-        }
-        finally
-        {
-            _isApplyingMouseSelectionFeatures = false;
-        }
-    }
+    private void ApplyMouseSelectionFeatures() =>
+        Ioc.Default.GetRequiredService<MouseSelectionService>().ApplyPersistentFeatures(
+            IsMouseSelectionTranslationEnabled, IsMouseSelectionIconEnabled);
 
     #endregion
 }
