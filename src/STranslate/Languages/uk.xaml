@@ -246,6 +246,7 @@
     <sys:String x:Key="AsImTranSvc">Переклад зображення</sys:String>
     <sys:String x:Key="ImTranOcrService">Розпізнавання для перекладу зображення</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">Розпізнавання для перекладу зображення</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">Для перекладу зображень потрібен сервіс OCR, який повертає координати тексту.</sys:String>
     <sys:String x:Key="TransExecMode">Режим перекладу</sys:String>
     <sys:String x:Key="TransExecAutomatic">Автоматично</sys:String>
     <sys:String x:Key="TransExecManual">Вручну</sys:String>

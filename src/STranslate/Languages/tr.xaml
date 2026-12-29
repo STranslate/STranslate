@@ -247,6 +247,7 @@
     <sys:String x:Key="AsImTranSvc">Görsel Çeviri Olarak</sys:String>
     <sys:String x:Key="ImTranOcrService">Görsel OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">Görsel OCR Olarak</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">Görsel çevirisi için metin koordinatlarını döndürebilen bir OCR hizmeti gerekir.</sys:String>
     <sys:String x:Key="TransExecMode">Çeviri Modu</sys:String>
     <sys:String x:Key="TransExecAutomatic">Otomatik Yürüt</sys:String>
     <sys:String x:Key="TransExecManual">Manuel Yürüt</sys:String>

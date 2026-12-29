@@ -248,6 +248,7 @@
     <sys:String x:Key="AsImTranSvc">ترجمه تصویر</sys:String>
     <sys:String x:Key="ImTranOcrService">OCR ترجمه تصویر</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">OCR ترجمه تصویر</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">برای ترجمهٔ تصویر به سرویس OCR با قابلیت بازگرداندن مختصات متن نیاز است.</sys:String>
     <sys:String x:Key="TransExecMode">حالت ترجمه</sys:String>
     <sys:String x:Key="TransExecAutomatic">اجرای خودکار</sys:String>
     <sys:String x:Key="TransExecManual">اجرای دستی</sys:String>

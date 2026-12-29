@@ -246,6 +246,7 @@
     <sys:String x:Key="AsImTranSvc">圖片翻譯</sys:String>
     <sys:String x:Key="ImTranOcrService">圖片翻譯OCR</sys:String>
     <sys:String x:Key="AsImTranOcrSvc">圖片翻譯OCR</sys:String>
+    <sys:String x:Key="ImTranOcrServiceUnsupported">圖片翻譯需要支援回傳文字座標的 OCR 服務</sys:String>
     <sys:String x:Key="TransExecMode">翻譯模式</sys:String>
     <sys:String x:Key="TransExecAutomatic">自動執行</sys:String>
     <sys:String x:Key="TransExecManual">手動執行</sys:String>

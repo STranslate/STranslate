@@ -1,4 +1,6 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using GongSolutions.Wpf.DragDrop;
+using GongSolutions.Wpf.DragDrop.Utilities;
 using STranslate.Plugin;
 using STranslate.Services;
 using STranslate.ViewModels.Pages;
@@ -82,19 +84,35 @@ public class ImTranServiceDropHandler : IDropTarget
     }
 }
 
-public class ImTranOcrServiceDropHandler : IDropTarget
+[INotifyPropertyChanged]
+public partial class ImTranOcrServiceDropHandler : DefaultDragHandler, IDropTarget
 {
+    public DataTemplate? ServicePreview { get; private set; }
+
+    [ObservableProperty] public partial bool IsCoordinateHintVisible { get; private set; }
+
+    public override void StartDrag(IDragInfo dragInfo)
+    {
+        base.StartDrag(dragInfo);
+        ServicePreview = DragDropExtensions.GetCaptureScreenDataTemplate(dragInfo.VisualSourceItem, dragInfo.VisualSourceFlowDirection);
+    }
+
     public void DragOver(IDropInfo dropInfo)
     {
-        if (dropInfo.Data is Service service && OcrService.SupportsBoxPoints(service))
-        {
-            dropInfo.Effects = DragDropEffects.Copy;
-            dropInfo.DropTargetAdorner = DropTargetAdorners.Highlight;
-        }
-        else
-        {
-            dropInfo.Effects = DragDropEffects.None;
-        }
+        var service = dropInfo.Data as Service;
+        var canDrop = OcrService.SupportsBoxPoints(service);
+        IsCoordinateHintVisible = service != null && !canDrop;
+        dropInfo.Effects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
+        dropInfo.DropTargetAdorner = canDrop ? DropTargetAdorners.Highlight : null;
+    }
+
+    public void DragLeave(IDropInfo dropInfo) => IsCoordinateHintVisible = false;
+
+    public override void DragDropOperationFinished(DragDropEffects operationResult, IDragInfo dragInfo)
+    {
+        IsCoordinateHintVisible = false;
+        ServicePreview = null;
+        base.DragDropOperationFinished(operationResult, dragInfo);
     }
 
     public void Drop(IDropInfo dropInfo)
