@@ -926,6 +926,8 @@
     <sys:String x:Key="UpdateReady">更新准备就绪</sys:String>
     <sys:String x:Key="UpdateFailed">更新失败</sys:String>
     <sys:String x:Key="UpdateFailedMessage">应用程序更新失败。请检查您的网络连接。</sys:String>
+    <sys:String x:Key="UpdateRateLimitedMessage">GitHub API 请求频率受限且回退检查失败，请稍后重试或前往 Releases 页面手动下载。</sys:String>
+    <sys:String x:Key="UpdateOpenReleasesButton">打开 Releases 页面</sys:String>
     <sys:String x:Key="UpdateChangelogLoading">正在加载更新内容...</sys:String>
     <sys:String x:Key="UpdateChangelogLoadFailedMarkdown">更新内容加载失败。你可以[点击这里查看完整更新日志]({0})。</sys:String>
     <sys:String x:Key="NewVersionTips">新版本 {0} 已可用，是否重新启动 STranslate 以使用更新？</sys:String>

@@ -920,6 +920,8 @@ Alt+کلیک چپ -> تنظیمات ترجمه متن</sys:String>
     <sys:String x:Key="UpdateReady">به‌روزرسانی آماده است</sys:String>
     <sys:String x:Key="UpdateFailed">به‌روزرسانی ناموفق بود</sys:String>
     <sys:String x:Key="UpdateFailedMessage">خطا در به‌روزرسانی برنامه. لطفاً اتصال شبکه خود را بررسی کنید.</sys:String>
+    <sys:String x:Key="UpdateRateLimitedMessage">محدودیت نرخ درخواست API گیت‌هاب تکمیل شده و بررسی جایگزین نیز ناموفق بود. لطفاً بعداً دوباره تلاش کنید یا به‌صورت دستی از صفحه Releases دانلود کنید.</sys:String>
+    <sys:String x:Key="UpdateOpenReleasesButton">باز کردن Releases</sys:String>
     <sys:String x:Key="UpdateChangelogLoading">در حال بارگذاری تغییرات نسخه...</sys:String>
     <sys:String x:Key="UpdateChangelogLoadFailedMarkdown">بارگذاری یادداشت‌های نسخه ناموفق بود. می‌توانید [فهرست کامل تغییرات را از اینجا باز کنید]({0}).</sys:String>
     <sys:String x:Key="NewVersionTips">نسخه جدید {0} در دسترس است، آیا می‌خواهید STranslate را برای اعمال به‌روزرسانی راه‌اندازی مجدد کنید؟</sys:String>

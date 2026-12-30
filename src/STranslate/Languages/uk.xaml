@@ -903,6 +903,8 @@
     <sys:String x:Key="UpdateReady">Оновлення готове</sys:String>
     <sys:String x:Key="UpdateFailed">Не вдалося оновити</sys:String>
     <sys:String x:Key="UpdateFailedMessage">Не вдалося оновити застосунок. Перевірте підключення.</sys:String>
+    <sys:String x:Key="UpdateRateLimitedMessage">Перевищено ліміт запитів до API GitHub, а резервна перевірка не вдалася. Спробуйте пізніше або завантажте оновлення вручну зі сторінки Releases.</sys:String>
+    <sys:String x:Key="UpdateOpenReleasesButton">Відкрити Releases</sys:String>
     <sys:String x:Key="UpdateChangelogLoading">Завантаження списку змін...</sys:String>
     <sys:String x:Key="UpdateChangelogLoadFailedMarkdown">Не вдалося завантажити список змін. Можна [відкрити повний список тут]({0}).</sys:String>
     <sys:String x:Key="NewVersionTips">Доступна нова версія {0}. Перезапустити STranslate, щоб застосувати оновлення?</sys:String>

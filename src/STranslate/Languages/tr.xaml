@@ -905,6 +905,8 @@
     <sys:String x:Key="UpdateReady">Güncelleme Hazır</sys:String>
     <sys:String x:Key="UpdateFailed">Güncelleme Başarısız</sys:String>
     <sys:String x:Key="UpdateFailedMessage">Uygulama güncellenemedi. Lütfen bağlantınızı kontrol edin.</sys:String>
+    <sys:String x:Key="UpdateRateLimitedMessage">GitHub API hız sınırı aşıldı ve yedek kontrol de başarısız oldu. Lütfen daha sonra tekrar deneyin veya Releases sayfasından manuel olarak indirin.</sys:String>
+    <sys:String x:Key="UpdateOpenReleasesButton">Releases Sayfasını Aç</sys:String>
     <sys:String x:Key="UpdateChangelogLoading">Sürüm notları yükleniyor...</sys:String>
     <sys:String x:Key="UpdateChangelogLoadFailedMarkdown">Sürüm notları yüklenemedi. [Değişiklik günlüğünün tamamını buradan açabilirsiniz]({0}).</sys:String>
     <sys:String x:Key="NewVersionTips">Yeni sürüm {0} mevcut, STranslate'i güncellemeyi kullanmak için yeniden başlatmak ister misiniz?</sys:String>

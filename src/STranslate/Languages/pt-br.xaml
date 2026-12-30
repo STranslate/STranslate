@@ -925,6 +925,8 @@
     <sys:String x:Key="UpdateReady">Atualização pronta</sys:String>
     <sys:String x:Key="UpdateFailed">Falha na atualização</sys:String>
     <sys:String x:Key="UpdateFailedMessage">Falha ao atualizar o programa. Verifique sua conexão.</sys:String>
+    <sys:String x:Key="UpdateRateLimitedMessage">Limite de requisições da API do GitHub atingido e a verificação alternativa falhou. Tente novamente mais tarde ou baixe manualmente em Releases.</sys:String>
+    <sys:String x:Key="UpdateOpenReleasesButton">Abrir Releases</sys:String>
     <sys:String x:Key="UpdateChangelogLoading">Carregando as notas da versão...</sys:String>
     <sys:String x:Key="UpdateChangelogLoadFailedMarkdown">Falha ao carregar as notas da versão. Você pode [ver o histórico completo de alterações aqui]({0}).</sys:String>
     <sys:String x:Key="NewVersionTips">A nova versão {0} está disponível. Deseja reiniciar o STranslate para usar a atualização?</sys:String>

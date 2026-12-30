@@ -3,9 +3,7 @@ using Microsoft.Extensions.Logging;
 using STranslate.Controls;
 using STranslate.Helpers;
 using STranslate.Plugin;
-using System.Net;
-using System.Net.Http;
-using System.Net.Sockets;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using STranslate.Views;
@@ -37,7 +35,7 @@ public class UpdaterService(
         {
             notification.Show(i18n.GetTranslation("UpdateCheck"), i18n.GetTranslation("CheckingForUpdates"));
 
-            var updateManager = new UpdateManager(new GithubSource(Constant.Github, accessToken: default, prerelease: false));
+            var updateManager = CreateUpdateManager();
 
             var newUpdateInfo = await updateManager.CheckForUpdatesAsync();
 
@@ -94,13 +92,7 @@ public class UpdaterService(
         }
         catch (Exception e)
         {
-            if (e is HttpRequestException or WebException or SocketException ||
-                e.InnerException is TimeoutException)
-                logger.LogError(e, $"Check your connection and proxy settings to api.github.com.");
-            else
-                logger.LogError(e, $"Error Occurred");
-
-            notification.Show(i18n.GetTranslation("UpdateFailed"), i18n.GetTranslation("UpdateFailedMessage"));
+            HandleManualUpdateFailure(e);
         }
         finally
         {
@@ -118,7 +110,7 @@ public class UpdaterService(
         await UpdateLock.WaitAsync();
         try
         {
-            var updateManager = new UpdateManager(new GithubSource(Constant.Github, accessToken: default, prerelease: false));
+            var updateManager = CreateUpdateManager();
             var newUpdateInfo = await updateManager.CheckForUpdatesAsync();
 
             if (newUpdateInfo == null)
@@ -150,8 +142,11 @@ public class UpdaterService(
         }
         catch (Exception e)
         {
-            if (e is HttpRequestException or WebException or SocketException ||
-                e.InnerException is TimeoutException)
+            if (FallbackUpdateSource.IsRateLimitException(e))
+            {
+                logger.LogWarning(e, "Background update check hit GitHub API rate limit and fallback release feed failed.");
+            }
+            else if (FallbackUpdateSource.IsNetworkException(e))
             {
                 logger.LogWarning(e, "Background update check failed due to network/proxy issue.");
             }
@@ -165,6 +160,58 @@ public class UpdaterService(
         finally
         {
             UpdateLock.Release();
+        }
+    }
+
+    private UpdateManager CreateUpdateManager() =>
+        new(CreateUpdateSource(logger));
+
+    internal static IUpdateSource CreateUpdateSource(ILogger logger) =>
+        new FallbackUpdateSource(
+            new GithubSource(Constant.Github, accessToken: default, prerelease: false),
+            new SimpleWebSource(Constant.GithubLatestReleaseDownload),
+            ex => logger.LogWarning(
+                ex,
+                "GitHub Releases API returned HTTP 403/429; falling back to latest release feed {FallbackUrl}.",
+                Constant.GithubLatestReleaseDownload));
+
+    internal void HandleManualUpdateFailure(Exception e) =>
+        HandleManualUpdateFailure(e, i18n.GetTranslation);
+
+    internal void HandleManualUpdateFailure(Exception e, Func<string, string> translate)
+    {
+        if (FallbackUpdateSource.IsRateLimitException(e))
+        {
+            logger.LogError(e, "GitHub API rate limit exceeded and fallback release feed failed.");
+            notification.ShowWithButton(
+                translate("UpdateFailed"),
+                translate("UpdateOpenReleasesButton"),
+                OpenReleasesPage,
+                translate("UpdateRateLimitedMessage"));
+            return;
+        }
+
+        if (FallbackUpdateSource.IsNetworkException(e))
+            logger.LogError(e, "Check your connection and proxy settings to GitHub.");
+        else
+            logger.LogError(e, "Error Occurred");
+
+        notification.Show(translate("UpdateFailed"), translate("UpdateFailedMessage"));
+    }
+
+    private void OpenReleasesPage()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = Constant.GithubReleases,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to open GitHub Releases page from update notification.");
         }
     }
 
