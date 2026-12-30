@@ -128,9 +128,9 @@
 
 `TranslationResultCoordinator` 和 `TranslationOperation` 都是主程序内部类型，不属于插件 SDK；`ITranslatePlugin`、`IDictionaryPlugin` 和结果类型的公共接口保持不变。
 
-### 内置 OpenAI 和 BigModel 的流式显示
+### AI 翻译插件的流式显示
 
-两个插件编译时共用 [StreamingTextBuffer](../Plugins/Shared/StreamingTextBuffer.cs)。每次翻译独立累积文本，首个有效分片立即写入调用方提供的临时 `TranslateResult.Text`。之后按上一次发布的时间合并 50 ms 内的分片，最多挂起一个延时任务。即使下一片尚未到达，已收到的文本也会在延时结束时发布。流正常结束时立即写入尚未发布的尾部。
+SDK 提供 [StreamingTextBuffer](../STranslate.Plugin/Translate/StreamingTextBuffer.cs) 供流式 AI 翻译插件复用。每次翻译独立累积文本，首个有效分片立即写入调用方提供的临时 `TranslateResult.Text`。之后按上一次发布的时间合并 50 ms 内的分片，最多挂起一个延时任务。即使下一片尚未到达，已收到的文本也会在延时结束时发布。流正常结束时立即写入尚未发布的尾部。
 
 OpenAI 仍跳过推理标签内的内容和开头的纯空白分片，验证接口只检查是否收到有效文本。BigModel 保留空白和已有文本前缀。失败、取消时不补发尾部，释放缓冲区前会停止并等待延时任务退出。主窗口仍由 `TranslationResultCoordinator.Forward()` 根据通道和操作标识决定能否更新可见结果。
 

@@ -95,6 +95,7 @@
   - `StreamPostAsync(url, content, onDataReceived, options, cancellationToken)` 适合回调式消费。
   - `StreamPostAsyncEnumerable(url, content, options, cancellationToken)` 适合 `await foreach` 消费。
   - 两者均有带 `serviceName` 的重载，可复用指定服务 HTTP 客户端配置。
+- 流式翻译：可使用 `STranslate.Plugin.Translate.StreamingTextBuffer` 累积分片，并将界面更新合并到约 50 ms 的节奏。首个有效分片会立即发布，正常结束时会补发尾部。取消或异常时应释放缓冲区，不补发未完成文本。
 - 取消：插件实现必须把 `CancellationToken` 继续传给 HTTP 接口；流式取消会以取消状态向上传播。
 
 

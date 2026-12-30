@@ -2,8 +2,8 @@ using System.Text;
 
 namespace STranslate.Plugin.Translate;
 
-/// <summary>每次翻译独立累积文本，只在发布到本次请求的结果时生成快照。</summary>
-internal sealed class StreamingTextBuffer(TranslateResult result, CancellationToken cancellationToken, string? prefix = null)
+/// <summary>累积流式文本，并按固定节奏发布到本次请求的结果。</summary>
+public sealed class StreamingTextBuffer(TranslateResult result, CancellationToken cancellationToken, string? prefix = null)
     : IAsyncDisposable
 {
     private const int IntervalMs = 50;
@@ -13,6 +13,7 @@ internal sealed class StreamingTextBuffer(TranslateResult result, CancellationTo
     private long _lastPublished = Environment.TickCount64 - IntervalMs;
     private int _publishedLength = prefix?.Length ?? 0;
 
+    /// <summary>追加一个流式文本分片。</summary>
     public void Append(string delta)
     {
         lock (_text)
@@ -44,7 +45,7 @@ internal sealed class StreamingTextBuffer(TranslateResult result, CancellationTo
         }
     }
 
-    // 仅在流正常结束时调用。失败、取消只销毁缓冲区，不补发残缺的内容。
+    /// <summary>正常结束流并立即发布尚未显示的尾部文本。失败或取消时不补发残缺内容。</summary>
     public void Complete()
     {
         lock (_text)
@@ -62,6 +63,7 @@ internal sealed class StreamingTextBuffer(TranslateResult result, CancellationTo
         result.Text = _text.ToString();
     }
 
+    /// <summary>停止并等待尚未完成的延迟发布任务。</summary>
     public async ValueTask DisposeAsync()
     {
         Task? pending;

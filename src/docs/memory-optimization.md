@@ -1,4 +1,4 @@
-# STranslate 内存优化 TODO
+# STranslate 内存优化记录
 
 **补充复测（2026-12-28）**　新增[托盘空闲回收](runtime-bootstrap.md#托盘空闲时的内存回收)。在 21 个内置插件的隔离配置下，空闲 70 秒后，设置压力场景专用工作集中位数下降 59.4%，4K 图片翻译下降 11.4%，普通翻译未触发回收。下文单列复测方法和暂停代价，阶段 0–7 的原始验收数据保持不变。
 
@@ -1793,7 +1793,7 @@ dotnet $probe --summary "$out\natural-D-new-1.json" "$out\natural-D-new-2.json" 
 
 ### 5.4 合并流式翻译的界面更新 · 2026-12-25
 
-**采用按请求合并。** 内置 [OpenAI](../Plugins/STranslate.Plugin.Translate.OpenAI/Main.cs) 和 [BigModel](../Plugins/STranslate.Plugin.Translate.BigModel/Main.cs) 通过项目链接共用 [StreamingTextBuffer](../Plugins/Shared/StreamingTextBuffer.cs)，不更改插件 SDK。每次翻译独立使用 `StringBuilder` 累积文本。首个有效分片立即发布，之后按上次发布起算 50 ms 合并，最多保留一个延时任务，停顿期间仍会发出已有内容。正常结束立即发布未显示的尾部。取消或异常时停止并等待延时任务退出，不补发未完成内容。主窗口仍通过 `TranslationResultCoordinator` 校验操作标识，避免旧请求覆盖当前结果。
+**采用按请求合并。** 内置 [OpenAI](../Plugins/STranslate.Plugin.Translate.OpenAI/Main.cs) 和 [BigModel](../Plugins/STranslate.Plugin.Translate.BigModel/Main.cs) 共用 SDK 中的 [StreamingTextBuffer](../STranslate.Plugin/Translate/StreamingTextBuffer.cs)。每次翻译独立使用 `StringBuilder` 累积文本。首个有效分片立即发布，之后按上次发布起算 50 ms 合并，最多保留一个延时任务，停顿期间仍会发出已有内容。正常结束立即发布未显示的尾部。取消或异常时停止并等待延时任务退出，不补发未完成内容。主窗口仍通过 `TranslationResultCoordinator` 校验操作标识，避免旧请求覆盖当前结果。
 
 OpenAI 保留推理内容和开头纯空白分片的过滤规则，接口验证只判断是否收到有效文本。BigModel 保留原有文本前缀和空白分片。耗时取决于同步上下文与定时器调度，50 ms 为合并目标，首片和正常结束不等待这一间隔。
 
