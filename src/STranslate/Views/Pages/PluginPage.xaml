@@ -335,6 +335,14 @@
                                     ToolTip="{DynamicResource PluginActionPendingRestart}"
                                     Visibility="{Binding ActionStatus, Converter={cnvt:PluginActionStatusToVisibilityConverter}, ConverterParameter=PendingRestart}" />
 
+                                <ui:FontIcon
+                                    Margin="4"
+                                    FontSize="{DynamicResource STControlFontSize16}"
+                                    Foreground="{DynamicResource {x:Static ui:ThemeKeys.SystemFillColorCautionBrushKey}}"
+                                    Icon="{x:Static ui:FluentSystemIcons.Warning_24_Regular}"
+                                    ToolTip="{DynamicResource PluginUpgradeStagingInvalid}"
+                                    Visibility="{Binding ActionStatus, Converter={cnvt:PluginActionStatusToVisibilityConverter}, ConverterParameter=InvalidUpgrade}" />
+
                                 <TextBlock
                                     Style="{StaticResource MarketActionIconStyle}"
                                     Text="&#xF369;"

@@ -776,6 +776,8 @@
     <sys:String x:Key="PluginUpgrade">Оновлення плагіна</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">Плагін {0} уже встановлено, версія {1}. Оновити до версії {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Оновлення плагіна підготовлено, набере чинності після перезапуску</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">Оновлення плагіна «{0}» уже очікує на перезапуск. Версію {1} не імпортовано. Перезапустіть STranslate і повторіть спробу.</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">Підготовлені файли оновлення плагіна некоректні. Неможливо продовжити оновлення.</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Не вдалося оновити плагін</sys:String>
     <sys:String x:Key="RestartNow">Перезапустити зараз</sys:String>
     <sys:String x:Key="RestartLater">Перезапустити пізніше</sys:String>

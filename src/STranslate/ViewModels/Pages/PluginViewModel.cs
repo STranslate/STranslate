@@ -494,9 +494,10 @@ public partial class PluginViewModel : ObservableObject
             localPlugins.TryGetValue(marketPlugin.PluginId, out var localPlugin);
             marketPlugin.IsInstalled = localPlugin != null;
             marketPlugin.InstalledVersion = localPlugin?.Version;
-            // 刷新会重建市场条目。以安装目录旁的升级暂存目录为准，兼顾本地导入和市场升级。
-            marketPlugin.IsPendingRestart = localPlugin != null && PluginManager.HasPendingUpgrade(localPlugin);
-            marketPlugin.CanUpgrade = localPlugin != null && !marketPlugin.IsPendingRestart
+            // 刷新会重建市场条目，本地导入和市场升级共用同一暂存状态。
+            marketPlugin.UpgradeState = localPlugin == null
+                ? PluginUpgradeState.None : PluginManager.GetUpgradeState(localPlugin);
+            marketPlugin.CanUpgrade = localPlugin != null && marketPlugin.UpgradeState == PluginUpgradeState.None
                 && CompareVersions(localPlugin.Version, marketPlugin.Version) < 0;
         }
     }
@@ -771,12 +772,6 @@ public partial class PluginViewModel : ObservableObject
 
             if (installResult.RequiredUpgrade && installResult.ExistingPlugin != null)
             {
-                if (PluginManager.HasPendingUpgrade(installResult.ExistingPlugin))
-                {
-                    needRestart = true;
-                    continue;
-                }
-
                 // 插件已存在，询问是否升级
                 var result = await new ContentDialog
                 {
@@ -1004,12 +999,12 @@ public partial class PluginMarketInfo : ObservableObject
     /// </summary>
     public string? InstalledVersion { get; set; }
 
-    /// <summary>
-    /// 升级已暂存，等待重启生效。
-    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPendingRestart))]
     [NotifyPropertyChangedFor(nameof(ActionStatus))]
-    public partial bool IsPendingRestart { get; set; }
+    internal partial PluginUpgradeState UpgradeState { get; set; }
+
+    public bool IsPendingRestart => UpgradeState == PluginUpgradeState.PendingRestart;
 
     /// <summary>
     /// 获取操作状态
@@ -1022,6 +1017,8 @@ public partial class PluginMarketInfo : ObservableObject
                 return PluginActionStatus.Downloading;
             if (IsPendingRestart)
                 return PluginActionStatus.PendingRestart;
+            if (UpgradeState == PluginUpgradeState.Invalid)
+                return PluginActionStatus.InvalidUpgrade;
             if (!IsInstalled)
                 return PluginActionStatus.Download;
             if (CanUpgrade)
@@ -1059,7 +1056,12 @@ public enum PluginActionStatus
     /// <summary>
     /// 待重启（升级后选择延后重启）
     /// </summary>
-    PendingRestart
+    PendingRestart,
+
+    /// <summary>
+    /// 暂存内容异常，不能重复升级。
+    /// </summary>
+    InvalidUpgrade
 }
 
 /// <summary>

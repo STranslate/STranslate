@@ -798,6 +798,8 @@
     <sys:String x:Key="PluginUpgrade">Plugin Upgrade</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">Plugin {0} is already installed with version {1}. Upgrade to version {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">Plugin upgrade is ready, will take effect after restart</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">An upgrade for {0} is already pending. Version {1} was not imported. Restart STranslate and try again.</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">The staged plugin files are invalid. The upgrade cannot continue.</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Plugin upgrade failed</sys:String>
     <sys:String x:Key="RestartNow">Restart Now</sys:String>
     <sys:String x:Key="RestartLater">Restart Later</sys:String>

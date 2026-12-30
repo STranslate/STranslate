@@ -25,6 +25,7 @@ public class PluginActionStatusToStringConverter : MarkupExtension, IValueConver
                 PluginActionStatus.Upgrade => i18n.GetTranslation("PluginMarketUpgrade"),
                 PluginActionStatus.Downloading => $"{i18n.GetTranslation("PluginMarketDownloading")}...",
                 PluginActionStatus.PendingRestart => i18n.GetTranslation("PendingRestart"),
+                PluginActionStatus.InvalidUpgrade => i18n.GetTranslation("PluginUpgradeStagingInvalid"),
                 _ => string.Empty
             };
         }

@@ -8,6 +8,13 @@ using System.Text.Json;
 
 namespace STranslate.Core;
 
+internal enum PluginUpgradeState
+{
+    None,
+    PendingRestart,
+    Invalid
+}
+
 public class PluginManager : IDisposable
 {
     private readonly ILogger<PluginManager> _logger;
@@ -88,7 +95,15 @@ public class PluginManager : IDisposable
             if (existPluginMetaData != null)
             {
                 _logger.LogTrace($"Plugin '{existPluginMetaData.Name}({existPluginMetaData.Version})' with ID {metaData.PluginID} is already installed.");
-                return CheckSamePluginVersion(existPluginMetaData, metaData);
+                var i18n = Ioc.Default.GetRequiredService<Internationalization>();
+                var conflict = GetUpgradeConflict(existPluginMetaData, metaData.Version, i18n.GetTranslation);
+                if (conflict != null)
+                {
+                    isError = true;
+                    return conflict;
+                }
+
+                return CheckSamePluginVersion(existPluginMetaData, metaData, i18n);
             }
 
             var loadResult = GoonInstallPlugin(extractPath, metaData);
@@ -124,8 +139,27 @@ public class PluginManager : IDisposable
         }
     }
 
-    internal static bool HasPendingUpgrade(PluginMetaData plugin) =>
-        !string.IsNullOrEmpty(plugin.PluginDirectory) && Directory.Exists(plugin.PluginDirectory + Constant.NeedUpgrade);
+    internal static PluginUpgradeState GetUpgradeState(PluginMetaData plugin)
+    {
+        var stage = plugin.PluginDirectory + Constant.NeedUpgrade;
+        if (string.IsNullOrEmpty(plugin.PluginDirectory) || !Directory.Exists(stage))
+            return PluginUpgradeState.None;
+
+        // 只检查暂存文件，不加载程序集，也不覆盖或清理异常的暂存目录。
+        if (!File.Exists(Path.Combine(plugin.PluginDirectory, Constant.NeedDelete))
+            || File.Exists(Path.Combine(stage, Constant.NeedDelete)))
+            return PluginUpgradeState.Invalid;
+
+        var staged = GetPluginMeta(stage, null);
+        if (staged == null || string.IsNullOrWhiteSpace(staged.PluginID) || staged.PluginID != plugin.PluginID
+            || !Path.GetFullPath(staged.ExecuteFilePath).StartsWith(Path.GetFullPath(stage) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase)
+            || !Version.TryParse(staged.Version, out var version)
+            || (Version.TryParse(plugin.Version, out var installed) && version <= installed))
+            return PluginUpgradeState.Invalid;
+
+        return PluginUpgradeState.PendingRestart;
+    }
 
     public bool UpgradePlugin(PluginMetaData oldPlugin, string spkgFilePath)
     {
@@ -327,10 +361,19 @@ public class PluginManager : IDisposable
         return Path.Combine(_tempExtractPath, pluginName);
     }
 
-    private PluginInstallResult CheckSamePluginVersion(PluginMetaData existingPlugin, PluginMetaData incomingPlugin)
+    // 重复导入没有产生新的升级，不能触发升级成功后的重启提示。
+    internal static PluginInstallResult? GetUpgradeConflict(PluginMetaData plugin, string incomingVersion,
+        Func<string, string> translate) => GetUpgradeState(plugin) switch
     {
-        var i18n = Ioc.Default.GetRequiredService<Internationalization>();
+        PluginUpgradeState.PendingRestart => PluginInstallResult.Fail(
+            string.Format(translate("PluginUpgradeAlreadyStaged"), plugin.Name, incomingVersion), plugin),
+        PluginUpgradeState.Invalid => PluginInstallResult.Fail(translate("PluginUpgradeStagingInvalid"), plugin),
+        _ => null
+    };
 
+    private PluginInstallResult CheckSamePluginVersion(PluginMetaData existingPlugin, PluginMetaData incomingPlugin,
+        Internationalization i18n)
+    {
         if (!Version.TryParse(incomingPlugin.Version, out var incomingVersion))
         {
             _logger.LogTrace("无法解析插件版本: {Version}", incomingPlugin.Version);
@@ -482,7 +525,9 @@ public class PluginManager : IDisposable
         return allPluginMetaDatas;
     }
 
-    private PluginMetaData? GetPluginMeta(string pluginDirectory)
+    private PluginMetaData? GetPluginMeta(string pluginDirectory) => GetPluginMeta(pluginDirectory, _logger);
+
+    private static PluginMetaData? GetPluginMeta(string pluginDirectory, ILogger? logger)
     {
         if (!Directory.Exists(pluginDirectory))
         {
@@ -492,7 +537,7 @@ public class PluginManager : IDisposable
         string configPath = Path.Combine(pluginDirectory, Constant.PluginMetaFileName);
         if (!File.Exists(configPath))
         {
-            _logger.LogWarning($"Plugin config file not found: {configPath}");
+            logger?.LogWarning($"Plugin config file not found: {configPath}");
             return null;
         }
 
@@ -501,14 +546,14 @@ public class PluginManager : IDisposable
             var content = File.ReadAllText(configPath);
             if (string.IsNullOrWhiteSpace(content))
             {
-                _logger.LogWarning($"Plugin config file is empty: {configPath}");
+                logger?.LogWarning($"Plugin config file is empty: {configPath}");
                 return null;
             }
 
             var metaData = JsonSerializer.Deserialize<PluginMetaData>(content);
             if (metaData == null)
             {
-                _logger.LogWarning($"Failed to deserialize plugin metadata: {configPath}");
+                logger?.LogWarning($"Failed to deserialize plugin metadata: {configPath}");
                 return null;
             }
 
@@ -516,7 +561,7 @@ public class PluginManager : IDisposable
 
             if (!File.Exists(metaData.ExecuteFilePath))
             {
-                _logger.LogWarning($"Plugin executable file not found: {metaData.ExecuteFilePath}");
+                logger?.LogWarning($"Plugin executable file not found: {metaData.ExecuteFilePath}");
                 return null;
             }
 
@@ -528,12 +573,12 @@ public class PluginManager : IDisposable
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, $"Invalid JSON in plugin config {configPath}");
+            logger?.LogError(ex, $"Invalid JSON in plugin config {configPath}");
             return null;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"Error reading plugin config {configPath}");
+            logger?.LogError(ex, $"Error reading plugin config {configPath}");
             return null;
         }
     }

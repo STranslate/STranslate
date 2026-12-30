@@ -779,6 +779,8 @@
     <sys:String x:Key="PluginUpgrade">外掛程式升級</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">外掛程式 {0} 已安裝版本 {1}。是否要升級至版本 {2}？</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">外掛程式升級準備就緒，重新啟動後生效</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">外掛程式「{0}」已有升級等待重新啟動。本次未匯入版本 {1}，請重新啟動後再試。</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">外掛程式升級暫存檔異常，無法繼續升級。</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">插件升級失敗</sys:String>
     <sys:String x:Key="RestartNow">立即重啟</sys:String>
     <sys:String x:Key="RestartLater">稍後手動重啟</sys:String>

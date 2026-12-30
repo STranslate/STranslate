@@ -761,6 +761,8 @@
     <sys:String x:Key="PluginUpgrade">플러그인 업그레이드</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">플러그인 {0}의 설치된 버전 {1}, 새 버전 {2}. 업그레이드하시겠습니까?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">플러그인 업그레이드 준비 완료, 재시작 후 적용됩니다.</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">플러그인 ‘{0}’의 업데이트가 다시 시작을 기다리고 있습니다. 버전 {1}을 가져오지 않았습니다. 다시 시작한 후 재시도하세요.</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">플러그인 업데이트용 임시 파일이 올바르지 않아 업데이트를 계속할 수 없습니다.</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">플러그인 업그레이드 실패</sys:String>
     <sys:String x:Key="RestartNow">지금 재시작</sys:String>
     <sys:String x:Key="RestartLater">나중에 수동 재시작</sys:String>

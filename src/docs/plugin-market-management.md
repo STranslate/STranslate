@@ -26,7 +26,9 @@
    - 限流并发拉取每个插件 `plugin.json`（先 `main`，404 回退 `master`）。
    - 可选拉取 `Languages/zh-cn.json` 覆盖名称与描述。
    - 构建 `PluginMarketInfo`，在分批写入 UI 集合前调用 `UpdateInstallationStatus()`。
-4. 市场条目按 `PluginID` 匹配本地插件。安装目录旁存在 `_NeedUpgrade` 暂存目录时，条目显示“待重启”并禁用重复升级。刷新市场或重新打开页面时按目录状态重新计算。
+4. 市场条目按 `PluginID` 匹配本地插件。刷新市场或重新打开页面时，`PluginManager.GetUpgradeState()` 重新检查安装目录旁的 `_NeedUpgrade` 目录。
+   - 旧目录已标记删除、暂存目录未标记删除，且清单中的插件 ID 一致、版本有效并高于当前可解析的版本、入口文件存在于暂存目录内时，显示“待重启”。
+   - 暂存目录存在但校验失败时显示警告。两种状态均禁止重复升级。此检查只读取文件，不加载插件程序集，不清理暂存目录。
 
 ### 从入口到结果：市场下载到安装/升级
 1. `DownloadPluginAsync(plugin)` 创建取消令牌并显示进度。
@@ -40,7 +42,7 @@
    - 选择稍后重启或 Host 启动失败时，市场条目保留待重启状态。
 
 ### 从入口到结果：本地导入与卸载
-- 本地导入：文件选择或拖拽 `.spkg` 后同步市场状态。已有升级暂存目录时，保留已暂存的版本并提示重启。
+- 本地导入：文件选择或拖拽 `.spkg` 后同步市场状态。已有待重启的升级时，保留原暂存版本并提示本次未导入的版本。暂存内容异常时提示升级无法继续。仅当本批次实际暂存了新升级时才提示重启。
 - 卸载：`DeletePluginAsync()` 先确认，再调用 `_pluginService.UninstallPlugin()`，并提示重启使目录标记删除生效。
 
 ### 插件变更后的重启
@@ -52,7 +54,7 @@
 - `PluginMarketInfo`
   - 市场元信息：`PluginId/Name/Type/Version/DownloadUrl/IconUrl`。
   - 运行状态：`IsInstalled`、`CanUpgrade`、`IsDownloading`、`IsPendingRestart`。
-  - `ActionStatus`：`Download/Installed/Upgrade/Downloading/PendingRestart`。
+  - `ActionStatus`：`Download/Installed/Upgrade/Downloading/PendingRestart/InvalidUpgrade`。
 - 关键配置（`Settings`）
   - `PluginMarketCdnSource`
   - `CustomPluginMarketCdnUrl`
