@@ -164,6 +164,118 @@ public class UpdaterServiceTests
         Assert.Equal("UpdateFailedMessage", notifications.SimpleCalls[0].SubTitle);
     }
 
+    [Fact]
+    public async Task PrimaryRateLimited_ResolvesPinnedFallbackOnceAndReusesSameInstanceForDownload()
+    {
+        var pinnedFeed = CreateFeed("2.1.0");
+        var pinnedSource = new FakeUpdateSource(() => Task.FromResult(pinnedFeed));
+        var factoryCalls = 0;
+        var primary = new FakeUpdateSource(() => Task.FromException<VelopackAssetFeed>(
+            new HttpRequestException("Response status code does not indicate success: 403 (rate limit exceeded).", null, HttpStatusCode.Forbidden)));
+        var source = new FallbackUpdateSource(primary, () =>
+        {
+            factoryCalls++;
+            return Task.FromResult<IUpdateSource>(pinnedSource);
+        });
+
+        var feed = await source.GetReleaseFeed(NullVelopackLogger.Instance, "STranslate", "win");
+        await source.DownloadReleaseEntry(NullVelopackLogger.Instance, pinnedFeed.Assets[0], "app.nupkg", _ => { });
+
+        Assert.Same(pinnedFeed, feed);
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(1, pinnedSource.GetFeedCalls);
+        Assert.Equal(1, pinnedSource.DownloadCalls);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/STranslate/STranslate/releases/tag/v2.0.12", "https://github.com/STranslate/STranslate/releases/download/v2.0.12/")]
+    [InlineData("/STranslate/STranslate/releases/tag/v2.1.0", "https://github.com/STranslate/STranslate/releases/download/v2.1.0/")]
+    [InlineData("https://github.com/STranslate/STranslate/releases/tag/v2.1.0-beta%2B1?ref=latest#top", "https://github.com/STranslate/STranslate/releases/download/v2.1.0-beta%2B1/")]
+    public async Task ResolvePinnedLatestReleaseDownloadUrlAsync_PinsConcreteReleaseFromRedirect(string location, string expectedUrl)
+    {
+        using var client = new HttpClient(new FakeHttpMessageHandler(req =>
+        {
+            Assert.Equal(HttpMethod.Head, req.Method);
+            var resp = new HttpResponseMessage(HttpStatusCode.Redirect);
+            resp.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+            return Task.FromResult(resp);
+        }));
+
+        var resolved = await FallbackUpdateSource.ResolvePinnedLatestReleaseDownloadUrlAsync(
+            client,
+            Constant.GithubLatestRelease,
+            Constant.GithubLatestReleaseDownload);
+
+        Assert.Equal(expectedUrl, resolved);
+    }
+
+    [Fact]
+    public async Task ResolvePinnedLatestReleaseDownloadUrlAsync_RetriesWithGetOn405()
+    {
+        var methods = new List<HttpMethod>();
+        using var client = new HttpClient(new FakeHttpMessageHandler(req =>
+        {
+            methods.Add(req.Method);
+            if (req.Method == HttpMethod.Head)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.MethodNotAllowed));
+
+            var resp = new HttpResponseMessage(HttpStatusCode.Redirect);
+            resp.Headers.Location = new Uri("https://github.com/STranslate/STranslate/releases/tag/v2.1.0");
+            return Task.FromResult(resp);
+        }));
+
+        var resolved = await FallbackUpdateSource.ResolvePinnedLatestReleaseDownloadUrlAsync(
+            client,
+            Constant.GithubLatestRelease,
+            Constant.GithubLatestReleaseDownload);
+
+        Assert.Equal([HttpMethod.Head, HttpMethod.Get], methods);
+        Assert.Equal("https://github.com/STranslate/STranslate/releases/download/v2.1.0/", resolved);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/STranslate/STranslate/releases")]
+    [InlineData("https://github.com/STranslate/STranslate/releases/tag/")]
+    [InlineData("https://github.com/STranslate/STranslate/releases/tag/v2.0.12/extra")]
+    [InlineData("https://evil.example/STranslate/STranslate/releases/tag/v2.0.12")]
+    [InlineData("http://github.com/STranslate/STranslate/releases/tag/v2.0.12")]
+    public async Task ResolvePinnedLatestReleaseDownloadUrlAsync_FallsBackOnInvalidOrUnsafeRedirect(string location)
+    {
+        using var client = new HttpClient(new FakeHttpMessageHandler(_ =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.Redirect);
+            resp.Headers.Location = new Uri(location, UriKind.Absolute);
+            return Task.FromResult(resp);
+        }));
+
+        var resolved = await FallbackUpdateSource.ResolvePinnedLatestReleaseDownloadUrlAsync(
+            client,
+            Constant.GithubLatestRelease,
+            Constant.GithubLatestReleaseDownload);
+
+        Assert.Equal(Constant.GithubLatestReleaseDownload, resolved);
+    }
+
+    [Fact]
+    public async Task ResolvePinnedLatestReleaseDownloadUrlAsync_FallsBackOnNetworkError()
+    {
+        using var client = new HttpClient(new FakeHttpMessageHandler(_ =>
+            Task.FromException<HttpResponseMessage>(new HttpRequestException("temporary probe failure"))));
+
+        var resolved = await FallbackUpdateSource.ResolvePinnedLatestReleaseDownloadUrlAsync(
+            client,
+            Constant.GithubLatestRelease,
+            Constant.GithubLatestReleaseDownload);
+
+        Assert.Equal(Constant.GithubLatestReleaseDownload, resolved);
+    }
+
+    private sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            handler(request);
+    }
+
     private static VelopackAssetFeed CreateFeed(string version) =>
         VelopackAssetFeed.FromJson($$"""
             {

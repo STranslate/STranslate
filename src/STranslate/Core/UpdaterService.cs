@@ -4,6 +4,7 @@ using STranslate.Controls;
 using STranslate.Helpers;
 using STranslate.Plugin;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using STranslate.Views;
@@ -22,6 +23,7 @@ public class UpdaterService(
     INotification notification
     )
 {
+    private static readonly HttpClient RedirectProbeClient = CreateRedirectProbeClient();
     private SemaphoreSlim UpdateLock { get; } = new SemaphoreSlim(1);
 
     /// <summary>
@@ -163,17 +165,41 @@ public class UpdaterService(
         }
     }
 
+    private static HttpClient CreateRedirectProbeClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            ConnectTimeout = TimeSpan.FromSeconds(10)
+        };
+        var client = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+        if (!client.DefaultRequestHeaders.UserAgent.TryParseAdd($"{Constant.AppName}/{Constant.Version}"))
+            client.DefaultRequestHeaders.UserAgent.TryParseAdd(Constant.AppName);
+        return client;
+    }
+
     private UpdateManager CreateUpdateManager() =>
         new(CreateUpdateSource(logger));
 
     internal static IUpdateSource CreateUpdateSource(ILogger logger) =>
         new FallbackUpdateSource(
             new GithubSource(Constant.Github, accessToken: default, prerelease: false),
-            new SimpleWebSource(Constant.GithubLatestReleaseDownload),
+            async () =>
+            {
+                var downloadUrl = await FallbackUpdateSource.ResolvePinnedLatestReleaseDownloadUrlAsync(
+                    RedirectProbeClient,
+                    Constant.GithubLatestRelease,
+                    Constant.GithubLatestReleaseDownload,
+                    logger);
+                return new SimpleWebSource(downloadUrl);
+            },
             ex => logger.LogWarning(
                 ex,
-                "GitHub Releases API returned HTTP 403/429; falling back to latest release feed {FallbackUrl}.",
-                Constant.GithubLatestReleaseDownload));
+                "GitHub Releases API returned HTTP 403/429; falling back to GitHub latest release download feed."));
 
     internal void HandleManualUpdateFailure(Exception e) =>
         HandleManualUpdateFailure(e, i18n.GetTranslation);

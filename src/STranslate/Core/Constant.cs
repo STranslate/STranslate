@@ -28,6 +28,7 @@ public class Constant
 
     public const string Github = "https://github.com/STranslate/STranslate";
     public const string GithubReleases = $"{Github}/releases";
+    public const string GithubLatestRelease = $"{Github}/releases/latest";
     public const string GithubLatestReleaseDownload = $"{Github}/releases/latest/download/";
     public const string Sponsor = "https://github.com/STranslate/STranslate/tree/main?tab=readme-ov-file#donations";
     public const string Dev = "Dev";

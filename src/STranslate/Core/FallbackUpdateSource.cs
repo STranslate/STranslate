@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -9,17 +10,34 @@ namespace STranslate.Core;
 
 /// <summary>
 /// 包装主/备更新源：当 GitHub Releases API 返回 HTTP 403/429（常见于共享出口 IP 匿名限流）时，
-/// 自动回退到无需 API 配额的 GitHub latest release 下载目录。
+/// 自动回退到无需 API 配额的 GitHub release 下载目录（优先锁定到当前 latest 对应的具体 tag）。
 /// </summary>
-internal sealed class FallbackUpdateSource(
-    IUpdateSource primary,
-    IUpdateSource fallback,
-    Action<Exception>? onFallback = null) : IUpdateSource
+internal sealed class FallbackUpdateSource : IUpdateSource
 {
-    private readonly IUpdateSource _primary = primary;
-    private readonly IUpdateSource _fallback = fallback;
-    private readonly Action<Exception>? _onFallback = onFallback;
-    private volatile IUpdateSource _activeSource = primary;
+    private const string ReleaseTagPathMarker = "/releases/tag/";
+    private readonly IUpdateSource _primary;
+    private readonly Func<Task<IUpdateSource>> _fallbackFactory;
+    private readonly Action<Exception>? _onFallback;
+    private volatile IUpdateSource _activeSource;
+
+    public FallbackUpdateSource(
+        IUpdateSource primary,
+        IUpdateSource fallback,
+        Action<Exception>? onFallback = null)
+        : this(primary, () => Task.FromResult(fallback), onFallback)
+    {
+    }
+
+    public FallbackUpdateSource(
+        IUpdateSource primary,
+        Func<Task<IUpdateSource>> fallbackFactory,
+        Action<Exception>? onFallback = null)
+    {
+        _primary = primary;
+        _fallbackFactory = fallbackFactory;
+        _onFallback = onFallback;
+        _activeSource = primary;
+    }
 
     public async Task<VelopackAssetFeed> GetReleaseFeed(
         IVelopackLogger logger,
@@ -39,8 +57,9 @@ internal sealed class FallbackUpdateSource(
             _onFallback?.Invoke(ex);
             try
             {
-                var fallbackFeed = await _fallback.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease);
-                _activeSource = _fallback;
+                var fallbackSource = await _fallbackFactory();
+                var fallbackFeed = await fallbackSource.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease);
+                _activeSource = fallbackSource;
                 return fallbackFeed;
             }
             catch (Exception fallbackEx) when (fallbackEx is not OperationCanceledException)
@@ -61,6 +80,122 @@ internal sealed class FallbackUpdateSource(
         Action<int> progress,
         CancellationToken cancelToken = default) =>
         _activeSource.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken);
+
+    /// <summary>
+    /// 通过无 API 配额限制的 <c>/releases/latest</c> 重定向解析具体 release tag，
+    /// 返回固定版本的 <c>/releases/download/&lt;tag&gt;/</c> 基址，避免在确认弹窗期间 latest 变化导致下载 404。
+    /// </summary>
+    internal static async Task<string> ResolvePinnedLatestReleaseDownloadUrlAsync(
+        HttpClient httpClient,
+        string latestReleaseUrl,
+        string fallbackDownloadUrl,
+        ILogger? logger = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(latestReleaseUrl, UriKind.Absolute, out var latestUri))
+            return fallbackDownloadUrl;
+
+        try
+        {
+            using var headRequest = new HttpRequestMessage(HttpMethod.Head, latestUri);
+            using var headResponse = await httpClient.SendAsync(
+                headRequest,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+
+            var response = headResponse;
+            HttpResponseMessage? getResponse = null;
+            try
+            {
+                if (headResponse.StatusCode == HttpStatusCode.MethodNotAllowed)
+                {
+                    using var getRequest = new HttpRequestMessage(HttpMethod.Get, latestUri);
+                    getResponse = await httpClient.SendAsync(
+                        getRequest,
+                        HttpCompletionOption.ResponseHeadersRead,
+                        cancellationToken);
+                    response = getResponse;
+                }
+
+                var statusCode = (int)response.StatusCode;
+                if (statusCode is >= 300 and < 400 &&
+                    TryBuildPinnedDownloadUrl(latestUri, response.Headers.Location, out var pinnedFromRedirect))
+                {
+                    return pinnedFromRedirect;
+                }
+
+                if (response.IsSuccessStatusCode &&
+                    TryBuildPinnedDownloadUrl(latestUri, response.RequestMessage?.RequestUri, out var pinnedFromFinalUri))
+                {
+                    return pinnedFromFinalUri;
+                }
+            }
+            finally
+            {
+                getResponse?.Dispose();
+            }
+
+            logger?.LogDebug(
+                "Could not resolve concrete release tag from {LatestUrl}; using {FallbackUrl}.",
+                latestReleaseUrl,
+                fallbackDownloadUrl);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(
+                ex,
+                "Failed to resolve concrete release tag from {LatestUrl}; falling back to {FallbackUrl}.",
+                latestReleaseUrl,
+                fallbackDownloadUrl);
+        }
+
+        return fallbackDownloadUrl;
+    }
+
+    internal static bool TryBuildPinnedDownloadUrl(Uri baseUri, Uri? location, out string downloadUrl)
+    {
+        downloadUrl = string.Empty;
+        if (location == null)
+            return false;
+
+        Uri resolved;
+        try
+        {
+            resolved = location.IsAbsoluteUri ? location : new Uri(baseUri, location);
+        }
+        catch (UriFormatException)
+        {
+            return false;
+        }
+
+        if (!string.Equals(resolved.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(resolved.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase) ||
+            resolved.Port != baseUri.Port)
+        {
+            return false;
+        }
+
+        var path = resolved.AbsolutePath;
+        var markerIndex = path.IndexOf(ReleaseTagPathMarker, StringComparison.OrdinalIgnoreCase);
+        if (markerIndex < 0)
+            return false;
+
+        var prefix = path[..markerIndex];
+        var tag = path[(markerIndex + ReleaseTagPathMarker.Length)..].TrimEnd('/');
+        if (string.IsNullOrEmpty(tag) || tag.Contains('/'))
+            return false;
+
+        var candidate = $"{resolved.GetLeftPart(UriPartial.Authority)}{prefix}/releases/download/{tag}/";
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out _))
+            return false;
+
+        downloadUrl = candidate;
+        return true;
+    }
 
     internal static bool ShouldFallback(Exception exception) =>
         MatchesException(exception, static ex =>
