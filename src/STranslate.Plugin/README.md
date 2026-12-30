@@ -2,8 +2,10 @@ Reference this package to develop a plugin for [STranslate](https://github.com/S
 
 ## v1.0.17
 
+- 新增公开的 `StreamingTextBuffer`，用于在流式翻译中按固定节奏发布结果并支持取消与异步释放。
 - 新增 `IPluginContext.DetectLanguageAsync(text, cancellationToken)`，插件可使用宿主配置的检测器识别文本语种。选择在线检测器时，宿主会将文本发送给对应服务。
 - 调用该接口需要宿主内置 SDK 1.0.17 或更高版本。空白文本或识别失败返回 `LangEnum.Auto`，调用方取消时抛出 `OperationCanceledException`。
+- 新增共享提示词契约 `SharedPrompt`、`ISharedPromptPlugin`、`IServicePromptSelection` 及旧配置迁移接口，`TranslateRequest` 和 `OcrRequest` 支持携带提示词快照。
 
 ## v1.0.16
 
