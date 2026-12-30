@@ -14,10 +14,10 @@ internal class UACHelper
     /// <summary>
     /// 启动 Host，由它等待当前进程退出后按指定模式重新启动应用。
     /// </summary>
-    public static (bool Success, int? ExitCode, string ErrorMessage) Restart(StartMode mode)
-        => Utilities.ExecuteProgram(DataLocation.HostExePath, BuildRestartArguments(mode));
+    public static (bool Success, int? ExitCode, string ErrorMessage) Restart(StartMode mode, bool waitOnly)
+        => Utilities.ExecuteProgram(DataLocation.HostExePath, BuildRestartArguments(mode, waitOnly));
 
-    internal static string[] BuildRestartArguments(StartMode mode)
+    internal static string[] BuildRestartArguments(StartMode mode, bool waitOnly)
     {
         var (hostMode, target) = mode switch
         {
@@ -28,11 +28,13 @@ internal class UACHelper
         };
 
         // 旧实例尚未退出时，计划任务的 IgnoreNew 策略或单实例互斥量会拦下这次启动。
-        return
+        string[] args =
         [
             "start", "-m", hostMode, "-t", target,
-            "--wait-pid", Environment.ProcessId.ToString(), "--wait-timeout", "6"
+            "--wait-pid", Environment.ProcessId.ToString()
         ];
+        // 插件重启时必须允许应用完成清理。强制结束进程树也会终止负责重启的 Host。
+        return waitOnly ? [.. args, "--wait-only"] : [.. args, "--wait-timeout", "6"];
     }
 
     public static void Create()

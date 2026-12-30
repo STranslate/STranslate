@@ -785,6 +785,7 @@ dependencies = [
  "clap",
  "tempfile",
  "time",
+ "windows-sys 0.101.0",
  "zip",
 ]
 

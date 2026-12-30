@@ -12,11 +12,26 @@ public class UACHelperTests
     [InlineData(StartMode.Normal, "direct")]
     [InlineData(StartMode.Admin, "elevated")]
     [InlineData(StartMode.SkipUACAdmin, "task")]
-    public void RestartWaitsForCurrentProcessBeforeLaunchingSelectedTarget(StartMode mode, string hostMode)
+    public void PluginRestartWaitsWithoutKillingTheProcessTree(StartMode mode, string hostMode)
     {
         var target = mode == StartMode.SkipUACAdmin ? Constant.TaskName : DataLocation.AppExePath;
 
-        var args = UACHelper.BuildRestartArguments(mode);
+        var args = UACHelper.BuildRestartArguments(mode, waitOnly: true);
+
+        Assert.Equal(new[]
+        {
+            "start", "-m", hostMode, "-t", target,
+            "--wait-pid", Environment.ProcessId.ToString(), "--wait-only"
+        }, args);
+    }
+
+    [Theory]
+    [InlineData(StartMode.Admin, "elevated")]
+    [InlineData(StartMode.SkipUACAdmin, "task")]
+    public void StartupElevationRetainsTheExistingTimeout(StartMode mode, string hostMode)
+    {
+        var target = mode == StartMode.SkipUACAdmin ? Constant.TaskName : DataLocation.AppExePath;
+        var args = UACHelper.BuildRestartArguments(mode, waitOnly: false);
 
         Assert.Equal(new[]
         {

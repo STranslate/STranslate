@@ -44,9 +44,9 @@
 - 卸载：`DeletePluginAsync()` 先确认，再调用 `_pluginService.UninstallPlugin()`，并提示重启使目录标记删除生效。
 
 ### 插件变更后的重启
-市场升级、本地升级和卸载确认重启后，`RestartAfterPluginChange()` 调用 `UACHelper.Restart(_settings.StartMode)`。Host 启动成功后，应用通过 `App.RequestShutdown(AppShutdownReason.PluginChange)` 退出。若 Host 进程无法启动，应用保留当前窗口，记录错误并提示用户手动重启。
+市场升级、本地升级和卸载确认重启后，`RestartAfterPluginChange()` 调用 `UACHelper.Restart(_settings.StartMode, waitOnly: true)`。Host 启动成功后，应用通过 `App.RequestShutdown(AppShutdownReason.PluginChange)` 退出。若 Host 进程无法启动，应用保留当前窗口，记录错误并提示用户手动重启。
 
-Host 根据 `--wait-pid` 等待旧进程退出，再按原启动模式拉起新实例。这样可避免新实例被单实例互斥量拦截，也可避免跳过 UAC 的计划任务因 `IgnoreNew` 忽略重启请求。
+插件重启使用 `--wait-pid <pid> --wait-only`。Host 等待旧进程句柄发出退出信号，随后按原启动模式启动新实例，避免单实例互斥量或计划任务的 `IgnoreNew` 策略拦截启动。即使退出超过 6 秒也不会强制结束进程树。若旧进程一直未退出，Host 将继续等待。
 
 ## 关键数据结构/配置
 - `PluginMarketInfo`

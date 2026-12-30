@@ -487,7 +487,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
                 UACHelper.Create();
             }
 
-            UACHelper.Restart(mode);
+            UACHelper.Restart(mode, waitOnly: false);
             return true;
         }
         catch (Exception ex)

@@ -691,7 +691,7 @@ public partial class PluginViewModel : ObservableObject
 
     private void RestartAfterPluginChange()
     {
-        var result = UACHelper.Restart(_settings.StartMode);
+        var result = UACHelper.Restart(_settings.StartMode, waitOnly: true);
         if (!result.Success)
         {
             Serilog.Log.Error("插件变更后无法启动重启程序，{ErrorMessage}", result.ErrorMessage);
