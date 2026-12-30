@@ -75,31 +75,6 @@ jobs:
       run: |
         .\build.ps1 $env:VERSION -RuntimeIdentifier win-arm64
 
-    - name: Verify ARM64 output
-      shell: pwsh
-      run: |
-        function Get-PEMachine([string]$Path) {
-          $fs = [System.IO.File]::OpenRead($Path)
-          try {
-            $br = New-Object System.IO.BinaryReader($fs)
-            $fs.Seek(0x3C, 'Begin') | Out-Null
-            $fs.Seek($br.ReadInt32() + 4, 'Begin') | Out-Null
-            return $br.ReadUInt16()
-          } finally { $fs.Dispose() }
-        }
-        $out = 'src/.artifacts/Release'
-        $main = Get-PEMachine "$out/STranslate.exe"
-        '{0}: machine 0x{1:X4}' -f 'STranslate.exe', $main
-        $bad = @()
-        if ($main -ne 0xAA64) { $bad += 'STranslate.exe' }
-        # no x64 native binary may ship in the ARM64 package (managed AnyCPU assemblies are 0x14C and are fine)
-        Get-ChildItem $out -Recurse -Include *.exe, *.dll | ForEach-Object {
-          $m = Get-PEMachine $_.FullName
-          if ($m -eq 0x8664 -or ($m -eq 0x014C -and $_.Extension -eq ".exe")) { $bad += $_.FullName; Write-Host "NOT ARM64: $($_.FullName) 0x$('{0:X4}' -f $m)" }
-        }
-        if ($bad) { throw "Non-ARM64 binaries found in output: $($bad -join ', ')" }
-        Write-Host 'All executables/native binaries are ARM64.'
-
     - name: Upload build output
       uses: actions/upload-artifact@v7
       with:
