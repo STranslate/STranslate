@@ -124,6 +124,9 @@ public class PluginManager : IDisposable
         }
     }
 
+    internal static bool HasPendingUpgrade(PluginMetaData plugin) =>
+        !string.IsNullOrEmpty(plugin.PluginDirectory) && Directory.Exists(plugin.PluginDirectory + Constant.NeedUpgrade);
+
     public bool UpgradePlugin(PluginMetaData oldPlugin, string spkgFilePath)
     {
         try

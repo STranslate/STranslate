@@ -25,8 +25,8 @@
    - 调用 `GetPluginsJsonUrl()` 获取插件 ID 列表。
    - 限流并发拉取每个插件 `plugin.json`（先 `main`，404 回退 `master`）。
    - 可选拉取 `Languages/zh-cn.json` 覆盖名称与描述。
-   - 构建 `PluginMarketInfo` 并分批写入 UI 集合。
-4. `UpdatePluginStatus()` 以 `PluginID` 对比本地插件，计算 `IsInstalled`、`CanUpgrade`、`InstalledVersion`。
+   - 构建 `PluginMarketInfo`，在分批写入 UI 集合前调用 `UpdateInstallationStatus()`。
+4. 市场条目按 `PluginID` 匹配本地插件。安装目录旁存在 `_NeedUpgrade` 暂存目录时，条目显示“待重启”并禁用重复升级。刷新市场或重新打开页面时按目录状态重新计算。
 
 ### 从入口到结果：市场下载到安装/升级
 1. `DownloadPluginAsync(plugin)` 创建取消令牌并显示进度。
@@ -40,7 +40,7 @@
    - 选择稍后重启或 Host 启动失败时，市场条目保留待重启状态。
 
 ### 从入口到结果：本地导入与卸载
-- 本地导入：文件选择或拖拽 `.spkg` 后走与市场同一安装流程。
+- 本地导入：文件选择或拖拽 `.spkg` 后同步市场状态。已有升级暂存目录时，保留已暂存的版本并提示重启。
 - 卸载：`DeletePluginAsync()` 先确认，再调用 `_pluginService.UninstallPlugin()`，并提示重启使目录标记删除生效。
 
 ### 插件变更后的重启
