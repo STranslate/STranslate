@@ -3,7 +3,6 @@ using STranslate.Plugin.Translate.MicrosoftBuiltIn.ViewModel;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Controls;
 
@@ -15,17 +14,10 @@ public class Main : TranslatePluginBase
     private Settings Settings { get; set; } = null!;
     private IPluginContext Context { get; set; } = null!;
 
-    private readonly SemaphoreSlim _edgeTokenLock = new(1, 1);
-    private string? _edgeToken;
-    private DateTimeOffset _edgeTokenExpiresAt = DateTimeOffset.MinValue;
-
     private const string LegacyApiEndpoint = "api.cognitive.microsofttranslator.com";
-    private const string EdgeAuthUrl = "https://edge.microsoft.com/translate/auth";
-    private const string EdgeApiEndpoint = "api-edge.cognitive.microsofttranslator.com";
+    private const string EdgeTranslateUrl = "https://edge.microsoft.com/translate/translatetext";
     private const string ApiVersion = "3.0";
     private const int MaxTextLength = 1000;
-    private static readonly TimeSpan EdgeTokenRefreshSkew = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan EdgeTokenFallbackTtl = TimeSpan.FromMinutes(5);
 
     public override Control GetSettingUI()
     {
@@ -123,7 +115,6 @@ public class Main : TranslatePluginBase
     public override void Dispose()
     {
         _viewModel?.Dispose();
-        _edgeTokenLock.Dispose();
     }
 
     public override async Task TranslateAsync(TranslateRequest request, TranslateResult result, CancellationToken cancellationToken = default)
@@ -141,7 +132,7 @@ public class Main : TranslatePluginBase
 
         var response = Settings.RequestMode switch
         {
-            RequestMode.EdgeToken => await TranslateWithEdgeTokenAsync(request.Text, sourceStr, targetStr, cancellationToken),
+            RequestMode.EdgeToken => await TranslateWithEdgeAsync(request.Text, sourceStr, targetStr, cancellationToken),
             _ => await TranslateWithLegacySignatureAsync(request.Text, sourceStr, targetStr, cancellationToken)
         };
 
@@ -168,16 +159,19 @@ public class Main : TranslatePluginBase
         return await PostTranslateAsync($"https://{requestPath}", text, options, cancellationToken);
     }
 
-    private async Task<string> TranslateWithEdgeTokenAsync(
+    /// <summary>
+    ///     微软已停用 Edge 的 Token 接口（/translate/auth 返回 404），现接口无需授权，请求体为字符串数组。
+    /// </summary>
+    private async Task<string> TranslateWithEdgeAsync(
         string text,
         string sourceStr,
         string targetStr,
         CancellationToken cancellationToken)
     {
-        var token = await GetEdgeTokenAsync(cancellationToken);
-        var requestPath = BuildTranslatePath(EdgeApiEndpoint, sourceStr, targetStr, omitAutoSource: true);
-        var options = CreateEdgeTokenOptions(token);
-        return await PostTranslateAsync($"https://{requestPath}", text, options, cancellationToken);
+        var url = $"{EdgeTranslateUrl}?to={targetStr}";
+        if (sourceStr != "auto")
+            url += $"&from={sourceStr}";
+        return await Context.HttpService.PostAsync(url, new[] { text }, new Options(), cancellationToken);
     }
 
     private async Task<string> PostTranslateAsync(string url, string text, Options options, CancellationToken cancellationToken)
@@ -204,87 +198,6 @@ public class Main : TranslatePluginBase
                 { "X-MT-Signature", GetSignature(requestPath) }
             }
         };
-    }
-
-    private static Options CreateEdgeTokenOptions(string token)
-    {
-        return new Options
-        {
-            Headers = new Dictionary<string, string>
-            {
-                { "Authorization", $"Bearer {token}" }
-            }
-        };
-    }
-
-    private async Task<string> GetEdgeTokenAsync(CancellationToken cancellationToken)
-    {
-        if (TryGetCachedEdgeToken(out var cachedToken))
-            return cachedToken;
-
-        await _edgeTokenLock.WaitAsync(cancellationToken);
-        try
-        {
-            if (TryGetCachedEdgeToken(out cachedToken))
-                return cachedToken;
-
-            var tokenResponse = await Context.HttpService.GetAsync(EdgeAuthUrl, new Options(), cancellationToken);
-            var token = tokenResponse.Trim().Trim('"');
-            if (string.IsNullOrWhiteSpace(token))
-                throw new Exception("Get edge token failed.");
-
-            _edgeToken = token;
-            _edgeTokenExpiresAt = ParseJwtExpireAt(token) ?? DateTimeOffset.UtcNow.Add(EdgeTokenFallbackTtl);
-
-            return token;
-        }
-        finally
-        {
-            _edgeTokenLock.Release();
-        }
-    }
-
-    private bool TryGetCachedEdgeToken(out string token)
-    {
-        token = string.Empty;
-        if (string.IsNullOrWhiteSpace(_edgeToken))
-            return false;
-
-        // 提前刷新，避免请求发出后 token 在链路中途过期。
-        if (DateTimeOffset.UtcNow >= _edgeTokenExpiresAt - EdgeTokenRefreshSkew)
-            return false;
-
-        token = _edgeToken;
-        return true;
-    }
-
-    private static DateTimeOffset? ParseJwtExpireAt(string token)
-    {
-        try
-        {
-            var segments = token.Split('.');
-            if (segments.Length < 2)
-                return null;
-
-            var payload = segments[1]
-                .Replace('-', '+')
-                .Replace('_', '/');
-
-            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
-            var payloadBytes = Convert.FromBase64String(payload);
-            using var document = JsonDocument.Parse(payloadBytes);
-
-            if (!document.RootElement.TryGetProperty("exp", out var expElement))
-                return null;
-            if (!expElement.TryGetInt64(out var expUnixSeconds))
-                return null;
-
-            return DateTimeOffset.FromUnixTimeSeconds(expUnixSeconds);
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     /// <summary>

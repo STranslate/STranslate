@@ -77,7 +77,7 @@ public class LanguageDetectorCodeTests
                 "test.niutrans.com" => JsonSerializer.Serialize(new { language = query["src_text"] }),
                 "translate.yandex.net" => JsonSerializer.Serialize(new { lang = query["text"] }),
                 "translate.google.com" => JsonSerializer.Serialize(new object?[] { null, null, query["q"] }),
-                "edge.microsoft.com" => "token",
+                "edge.microsoft.com" => JsonSerializer.Serialize(new[] { new { detectedLanguage = new { language = JsonDocument.Parse(body).RootElement[0].GetString() } } }),
                 _ => JsonSerializer.Serialize(new[] { new { language = JsonDocument.Parse(body).RootElement[0].GetProperty("text").GetString() } })
             };
 
