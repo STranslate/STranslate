@@ -205,6 +205,7 @@ internal sealed class FallbackUpdateSource : IUpdateSource
     internal static bool IsRateLimitException(Exception exception) =>
         MatchesException(exception, static ex => ex switch
         {
+            GithubApiHttpRequestException { IsRateLimited: true } => true,
             HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => true,
             HttpRequestException { StatusCode: HttpStatusCode.Forbidden } httpEx =>
                 ContainsRateLimitHint(httpEx.Message),

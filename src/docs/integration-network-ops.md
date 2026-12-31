@@ -63,7 +63,7 @@
 
 ### 从入口到结果：应用更新（手动）
 1. `UpdaterService.UpdateAppAsync()` 使用 `UpdateLock` 防止并发更新。
-2. 通过 Velopack `GithubSource` 检查新版本。
+2. 通过 Velopack `GithubSource` 检查新版本。若 GitHub API 返回 403 或 429，`FallbackUpdateSource` 会解析 `releases/latest` 的具体 tag，并从对应 Release 的静态 feed 读取更新资产。
 3. 非静默检查时弹出 `UpdateChangelogDialog`：
    - 默认先显示加载动画（`ProgressRing`）。
    - 通过 `IHttpService` 拉取 `https://raw.githubusercontent.com/STranslate/STranslate/refs/heads/main/CHANGELOG.md` 并用 `MarkdownViewer` 渲染完整更新内容。
@@ -115,6 +115,7 @@
 - `STranslate/ViewModels/Pages/NetworkViewModel.cs`
 - `STranslate/Core/ExternalCallService.cs`
 - `STranslate/Core/UpdaterService.cs`
+- `STranslate/Core/FallbackUpdateSource.cs`
 - `STranslate/Controls/UpdateChangelogDialog.xaml`
 - `STranslate/Controls/UpdateChangelogDialog.xaml.cs`
 - `STranslate/Core/AutoUpdateCheckerService.cs`

@@ -187,7 +187,11 @@ public class UpdaterService(
 
     internal static IUpdateSource CreateUpdateSource(ILogger logger) =>
         new FallbackUpdateSource(
-            new GithubSource(Constant.Github, accessToken: default, prerelease: false),
+            new GithubSource(
+                Constant.Github,
+                accessToken: default,
+                prerelease: false,
+                downloader: new GithubApiFileDownloader()),
             async () =>
             {
                 var downloadUrl = await FallbackUpdateSource.ResolvePinnedLatestReleaseDownloadUrlAsync(

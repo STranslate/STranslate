@@ -139,6 +139,37 @@ public class UpdaterServiceTests
     }
 
     [Fact]
+    public void ExceptionClassification_UsesGithubRateLimitResponseBodyAndHeaders()
+    {
+        using var bodyResponse = new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            ReasonPhrase = "Forbidden"
+        };
+        var bodyException = GithubApiHttpRequestException.FromResponse(
+            bodyResponse,
+            "{\"message\":\"API rate limit exceeded\"}");
+
+        using var headerResponse = new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            ReasonPhrase = "Forbidden"
+        };
+        headerResponse.Headers.Add("X-RateLimit-Remaining", "0");
+        var headerException = GithubApiHttpRequestException.FromResponse(headerResponse, string.Empty);
+
+        using var genericResponse = new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            ReasonPhrase = "Forbidden"
+        };
+        var genericException = GithubApiHttpRequestException.FromResponse(
+            genericResponse,
+            "{\"message\":\"Resource not accessible\"}");
+
+        Assert.True(FallbackUpdateSource.IsRateLimitException(bodyException));
+        Assert.True(FallbackUpdateSource.IsRateLimitException(headerException));
+        Assert.False(FallbackUpdateSource.IsRateLimitException(genericException));
+    }
+
+    [Fact]
     public void HandleManualUpdateFailure_ShowsOpenReleasesButtonOnRateLimitAndStandardToastOtherwise()
     {
         var notifications = new RecordingNotification();
