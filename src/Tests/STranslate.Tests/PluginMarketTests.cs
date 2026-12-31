@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using STranslate.Core;
 using STranslate.Plugin;
 using STranslate.ViewModels.Pages;
@@ -9,11 +10,27 @@ public sealed class PluginMarketTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("STranslate-market-");
 
-    private PluginMetaData Install(string id = "test") => new()
+    private PluginMetaData Install(string id = "test")
     {
-        PluginID = id, Name = "Test", Version = "1.0.0",
-        PluginDirectory = _root.CreateSubdirectory(id).FullName
-    };
+        var directory = _root.CreateSubdirectory(id).FullName;
+        const string entry = "Test.dll";
+        File.Copy(typeof(PluginMarketTests).Assembly.Location, Path.Combine(directory, entry));
+        File.WriteAllText(Path.Combine(directory, Constant.PluginMetaFileName), JsonSerializer.Serialize(new
+        {
+            PluginID = id,
+            Name = "Test",
+            Version = "1.0.0",
+            ExecuteFileName = entry
+        }));
+        return new PluginMetaData
+        {
+            PluginID = id,
+            Name = "Test",
+            Version = "1.0.0",
+            ExecuteFileName = entry,
+            PluginDirectory = directory
+        };
+    }
 
     private static string Stage(PluginMetaData plugin)
     {
@@ -136,6 +153,70 @@ public sealed class PluginMarketTests : IDisposable
         };
         PluginViewModel.UpdateInstallationStatus([entry], []);
         Assert.Equal(PluginActionStatus.Download, entry.ActionStatus);
+    }
+
+    [Fact]
+    public void UninstallMarksAStagedUpgradeForDeletion()
+    {
+        var plugin = Install();
+        var staged = Stage(plugin);
+        using var manager = new PluginManager(NullLogger<PluginManager>.Instance);
+
+        Assert.True(manager.UninstallPlugin(plugin));
+        Assert.True(File.Exists(Path.Combine(plugin.PluginDirectory, Constant.NeedDelete)));
+        Assert.True(File.Exists(Path.Combine(staged, Constant.NeedDelete)));
+    }
+
+    [Theory]
+    [InlineData("no-marker")]
+    [InlineData("malformed")]
+    public void InvalidStagedUpgradeDoesNotDeleteTheOriginalPluginOnStartup(string defect)
+    {
+        var plugin = Install();
+        var staged = Stage(plugin);
+        var manifest = Path.Combine(staged, Constant.PluginMetaFileName);
+        if (defect == "no-marker")
+            File.Delete(Path.Combine(plugin.PluginDirectory, Constant.NeedDelete));
+        else
+            File.WriteAllText(manifest, "{");
+
+        using var manager = new PluginManager(NullLogger<PluginManager>.Instance);
+        var loaded = manager.GetAllPluginMetaData([_root.FullName]);
+
+        Assert.Single(loaded);
+        Assert.Equal(plugin.PluginID, loaded[0].PluginID);
+        Assert.True(Directory.Exists(plugin.PluginDirectory));
+        Assert.True(Directory.Exists(staged));
+    }
+
+    [Fact]
+    public void ValidStagedUpgradeIsPromotedOnStartup()
+    {
+        var plugin = Install();
+        var staged = Stage(plugin);
+        using var manager = new PluginManager(NullLogger<PluginManager>.Instance);
+
+        var loaded = manager.GetAllPluginMetaData([_root.FullName]);
+
+        Assert.Single(loaded);
+        Assert.Equal("1.0.1", loaded[0].Version);
+        Assert.False(Directory.Exists(staged));
+        Assert.True(Directory.Exists(plugin.PluginDirectory));
+    }
+
+    [Fact]
+    public void UninstallRemovesBothOriginalAndStagedDirectoriesOnStartup()
+    {
+        var plugin = Install();
+        var staged = Stage(plugin);
+        using var manager = new PluginManager(NullLogger<PluginManager>.Instance);
+        manager.UninstallPlugin(plugin);
+
+        var loaded = manager.GetAllPluginMetaData([_root.FullName]);
+
+        Assert.Empty(loaded);
+        Assert.False(Directory.Exists(plugin.PluginDirectory));
+        Assert.False(Directory.Exists(staged));
     }
 
     public void Dispose() => _root.Delete(recursive: true);

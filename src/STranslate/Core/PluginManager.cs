@@ -194,9 +194,11 @@ public class PluginManager : IDisposable
     public bool UninstallPlugin(PluginMetaData metaData)
     {
         var combineName = Helper.GetPluginDicrtoryName(metaData);
+        var stagedPluginDirectory = metaData.PluginDirectory + Constant.NeedUpgrade;
 
         // 标记相关目录以便在下次启动时删除
         MarkDirectoryForDeletion(metaData.PluginDirectory);
+        MarkDirectoryForDeletion(stagedPluginDirectory);
         MarkDirectoryForDeletion(Path.Combine(DataLocation.PluginSettingsDirectory, combineName));
         MarkDirectoryForDeletion(Path.Combine(DataLocation.PluginCacheDirectory, combineName));
 
@@ -490,40 +492,88 @@ public class PluginManager : IDisposable
 
     #region 元数据处理
 
-    private List<PluginMetaData> GetAllPluginMetaData(string[] pluginDirectories)
+    internal List<PluginMetaData> GetAllPluginMetaData(string[] pluginDirectories)
     {
         var allPluginMetaDatas = new List<PluginMetaData>();
-        var directories = pluginDirectories.SelectMany(Directory.EnumerateDirectories);
-
-        foreach (var directory in directories)
+        foreach (var pluginDirectory in pluginDirectories)
         {
-            var tmp = directory;
-            if (Helper.ShouldDeleteDirectory(tmp))
+            var directories = Directory.EnumerateDirectories(pluginDirectory).ToList();
+            var handledOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var preservedOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            void AddPluginMetadata(string directory)
             {
-                _logger.LogDebug($"Deleting marked directory: {tmp}");
-                Helper.TryDeleteDirectory(tmp);
-                continue;
+                _logger.LogTrace($"Loading plugin metadata from directory: {directory}");
+                var metadata = GetPluginMeta(directory);
+                if (metadata != null)
+                {
+                    _logger.LogTrace($"Found plugin: {metadata.Name} v{metadata.Version} (ID: {metadata.PluginID})");
+                    allPluginMetaDatas.Add(metadata);
+                }
             }
 
-            if (tmp.EndsWith(Constant.NeedUpgrade))
+            foreach (var stagedDirectory in directories.Where(IsUpgradeDirectory))
             {
-                _logger.LogDebug($"Upgrading plugin directory: {tmp}");
-                var getOriginDirectory = tmp[..^Constant.NeedUpgrade.Length];
-                Directory.Move(tmp, getOriginDirectory);
-                tmp = getOriginDirectory;
+                var originDirectory = stagedDirectory[..^Constant.NeedUpgrade.Length];
+                if (Helper.ShouldDeleteDirectory(stagedDirectory))
+                {
+                    _logger.LogDebug($"Deleting marked staged plugin directory: {stagedDirectory}");
+                    Helper.TryDeleteDirectory(stagedDirectory);
+                    continue;
+                }
+
+                var originMetadata = GetPluginMeta(originDirectory);
+                var upgradeState = originMetadata == null
+                    ? PluginUpgradeState.Invalid
+                    : GetUpgradeState(originMetadata);
+                if (upgradeState != PluginUpgradeState.PendingRestart)
+                {
+                    if (File.Exists(Path.Combine(originDirectory, Constant.NeedDelete)))
+                        preservedOrigins.Add(originDirectory);
+
+                    _logger.LogWarning($"Skipping invalid staged plugin directory: {stagedDirectory}");
+                    continue;
+                }
+
+                _logger.LogDebug($"Upgrading plugin directory: {stagedDirectory}");
+                if (!Helper.TryDeleteDirectory(originDirectory))
+                {
+                    preservedOrigins.Add(originDirectory);
+                    _logger.LogWarning($"Unable to remove the previous plugin directory: {originDirectory}");
+                    continue;
+                }
+
+                try
+                {
+                    Directory.Move(stagedDirectory, originDirectory);
+                    handledOrigins.Add(originDirectory);
+                    AddPluginMetadata(originDirectory);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, $"Failed to promote staged plugin directory: {stagedDirectory}");
+                }
             }
 
-            _logger.LogTrace($"Loading plugin metadata from directory: {tmp}");
-            var metadata = GetPluginMeta(tmp);
-            if (metadata != null)
+            foreach (var directory in directories.Where(directory =>
+                         !IsUpgradeDirectory(directory) && !handledOrigins.Contains(directory)))
             {
-                _logger.LogTrace($"Found plugin: {metadata.Name} v{metadata.Version} (ID: {metadata.PluginID})");
-                allPluginMetaDatas.Add(metadata);
+                if (Helper.ShouldDeleteDirectory(directory) && !preservedOrigins.Contains(directory))
+                {
+                    _logger.LogDebug($"Deleting marked directory: {directory}");
+                    Helper.TryDeleteDirectory(directory);
+                    continue;
+                }
+
+                AddPluginMetadata(directory);
             }
         }
 
         return allPluginMetaDatas;
     }
+
+    private static bool IsUpgradeDirectory(string directory)
+        => directory.EndsWith(Constant.NeedUpgrade, StringComparison.Ordinal);
 
     private PluginMetaData? GetPluginMeta(string pluginDirectory) => GetPluginMeta(pluginDirectory, _logger);
 

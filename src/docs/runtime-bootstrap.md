@@ -30,7 +30,7 @@
 - `STranslate/Core/AppMessageBox.cs`
   - 应用级 MessageBox 入口：优先使用当前活动窗口作为 owner，缺省时用主屏中心的临时透明 owner 承载 iNKORE 弹窗。
 - `STranslate/Helpers/UACHelper.cs`
-  - `Run()`：通过 Host 进程按普通/提权/计划任务模式拉起应用。
+- `Restart()`：通过 Host 进程按普通/提权/计划任务模式拉起应用，并区分超时等待与仅等待退出。
 - `STranslate.Host/src/commands/start.rs`
   - `start` 命令：延迟启动、等待旧进程退出、必要时清理旧进程。
 
@@ -41,7 +41,7 @@
 2. 普通启动先由 `SingleInstance<App>.InitializeAsFirstInstance()` 判定实例。第二实例通过命名管道通知首实例触发 `OnSecondAppStarted()` 并退出，首实例执行 `MainWindowViewModel.Show()`。
 3. 只有首实例继续执行 Velopack 的常规启动流程。
 4. 执行 `NeedAdmin()`：若启动模式要求提权，先清理单实例资源，再交给 `UACHelper` 重启进程后当前实例返回。
-   - `UACHelper.Restart(mode)` 会把当前进程 ID 和 6 秒等待超时传给 Host。
+   - `UACHelper.Restart(mode, waitOnly: false)` 会把当前进程 ID 和 6 秒等待超时传给 Host。
    - Host 启动前等待旧进程退出；超时后尝试 `taskkill /PID <pid> /T /F`，并输出 `handover ...` 报告。
 5. 创建 `App` 实例：从 `AppStorage<T>` 读取 `Settings`、`HotkeySettings`、`ServiceSettings`。
 6. 在 `App()` 内配置 DI：注册核心服务（插件/服务管理、翻译链、HTTP、窗口 VM、更新、外部调用、数据库等）。
@@ -72,7 +72,7 @@
 
 ### 从入口到结果：管理员/后台启动交接
 1. 主进程判断需要以其他启动模式重启时，调用 `SingleInstance<App>.Cleanup()` 释放 Mutex 和命名管道。
-2. 启动提权和插件变更重启共用 `UACHelper.Restart()`，由它组装 Host `start` 命令参数：
+2. 启动提权和插件变更重启共用 `UACHelper.Restart(mode, waitOnly)`，由它组装 Host `start` 命令参数：
    - `--mode direct/elevated/task`
    - `--target <path_or_task>`
    - `--wait-pid <pid>`
