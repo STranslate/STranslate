@@ -761,9 +761,12 @@
     <sys:String x:Key="PluginUpgrade">プラグイン更新</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">プラグイン {0} の既知のバージョン {1}、新バージョン {2}。更新しますか？</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">プラグイン更新の準備が完了しました。再起動後に反映されます。</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">プラグイン「{0}」の更新は再起動待ちです。バージョン {1} はインポートされませんでした。再起動後にもう一度お試しください。</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">プラグインの更新用ファイルに問題があるため、更新を続行できません。</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">プラグイン更新に失敗しました</sys:String>
     <sys:String x:Key="RestartNow">今すぐ再起動</sys:String>
     <sys:String x:Key="RestartLater">後で手動で再起動</sys:String>
+    <sys:String x:Key="PluginRestartFailed">自動再起動に失敗しました。プラグインの変更を反映するには、STranslate を手動で再起動してください。</sys:String>
     <sys:String x:Key="PendingRestart">再起動待ち</sys:String>
     <sys:String x:Key="BatchOperation">一括操作</sys:String>
     <sys:String x:Key="DeleteSelected">選択項目を削除</sys:String>

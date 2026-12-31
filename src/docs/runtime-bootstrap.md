@@ -30,7 +30,7 @@
 - `STranslate/Core/AppMessageBox.cs`
   - 应用级 MessageBox 入口：优先使用当前活动窗口作为 owner，缺省时用主屏中心的临时透明 owner 承载 iNKORE 弹窗。
 - `STranslate/Helpers/UACHelper.cs`
-  - `Run()`：通过 Host 进程按普通/提权/计划任务模式拉起应用。
+- `Restart()`：通过 Host 进程按普通/提权/计划任务模式拉起应用，并区分超时等待与仅等待退出。
 - `STranslate.Host/src/commands/start.rs`
   - `start` 命令：延迟启动、等待旧进程退出、必要时清理旧进程。
 
@@ -41,7 +41,7 @@
 2. 普通启动先由 `SingleInstance<App>.InitializeAsFirstInstance()` 判定实例。第二实例通过命名管道通知首实例触发 `OnSecondAppStarted()` 并退出，首实例执行 `MainWindowViewModel.Show()`。
 3. 只有首实例继续执行 Velopack 的常规启动流程。
 4. 执行 `NeedAdmin()`：若启动模式要求提权，先清理单实例资源，再交给 `UACHelper` 重启进程后当前实例返回。
-   - `UACHelper.Run(mode, waitPid: Environment.ProcessId, waitTimeoutSec: 6)` 会把当前进程 ID 传给 Host。
+   - `UACHelper.Restart(mode, waitOnly: false)` 会把当前进程 ID 和 6 秒等待超时传给 Host。
    - Host 启动前等待旧进程退出；超时后尝试 `taskkill /PID <pid> /T /F`，并输出 `handover ...` 报告。
 5. 创建 `App` 实例：从 `AppStorage<T>` 读取 `Settings`、`HotkeySettings`、`ServiceSettings`。
 6. 在 `App()` 内配置 DI：注册核心服务（插件/服务管理、翻译链、HTTP、窗口 VM、更新、外部调用、数据库等）。
@@ -72,13 +72,13 @@
 
 ### 从入口到结果：管理员/后台启动交接
 1. 主进程判断需要以其他启动模式重启时，调用 `SingleInstance<App>.Cleanup()` 释放 Mutex 和命名管道。
-2. `UACHelper.Run()` 组装 Host `start` 命令参数：
+2. 启动提权和插件变更重启共用 `UACHelper.Restart(mode, waitOnly)`，由它组装 Host `start` 命令参数：
    - `--mode direct/elevated/task`
-   - `--delay <seconds>`
+   - `--target <path_or_task>`
    - `--wait-pid <pid>`
-   - `--wait-timeout <seconds>`
+   - 启动提权使用 `--wait-timeout 6`，插件变更使用 `--wait-only`，两者互斥。
 3. Host 先等待旧 PID 退出，避免新实例注册单实例、热键或托盘资源时撞上旧进程残留。
-4. 等待超时才尝试清理旧进程；启动结果和清理结果会写入标准输出/错误，方便排查后台拉起失败。
+4. 启动提权保留超时清理逻辑。插件重启时 Host 仅等待旧进程自行退出，避免 `taskkill /T` 同时终止负责重启的 Host。等待句柄打开失败时，若旧 PID 已不存在则继续启动，其他错误会中止启动并写入标准错误。
 
 ### 从入口到结果：窗口显示与前台激活
 托盘单击始终切换主窗口显示：双击功能为 `None` 时立即响应；启用双击功能时，由 `TaskbarIcon.NoLeftClickDelay=false` 按系统双击间隔延迟单击，识别到双击后取消待执行的单击，仅执行所选双击操作。设置切换通过样式触发器即时更新。
@@ -164,4 +164,4 @@
 - 调整首次向导：优先改 `App` 中启动前配置文件存在性判断、主窗口创建时机和 `WelcomeSetupWindow`，避免用额外设置项控制是否已完成。
 - 设置页新增导航项：同步修改 `SettingsWindow.xaml` 菜单与 `SettingsWindow.xaml.cs` 的 `Navigate` 映射。
 - 新增阻断性弹窗：统一调用 `AppMessageBox.Show()`，保持活动窗口优先、透明 owner 兜底的策略。
-- 调整管理员或后台启动：同步修改 `UACHelper.Run()` 与 Host `start` 命令参数，确保主进程和 Host 协议一致。
+- 调整管理员或后台启动：同步检查 `UACHelper.BuildRestartArguments()` 与 Host `start` 命令参数，确保主进程和 Host 协议一致。

@@ -799,9 +799,12 @@
     <sys:String x:Key="PluginUpgrade">插件升级</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">插件 {0} 已安装版本 {1}，新版本 {2}。是否要升级？</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">插件升级准备就绪，重启后生效</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">插件“{0}”已有待重启的升级。本次未导入版本 {1}，请重启后再试。</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">插件升级暂存文件异常，无法继续升级。</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">插件升级失败</sys:String>
     <sys:String x:Key="RestartNow">立即重启</sys:String>
     <sys:String x:Key="RestartLater">稍后手动重启</sys:String>
+    <sys:String x:Key="PluginRestartFailed">自动重启失败。请手动重启 STranslate 以应用插件变更。</sys:String>
     <sys:String x:Key="PendingRestart">待重启</sys:String>
     <sys:String x:Key="BatchOperation">批量操作</sys:String>
     <sys:String x:Key="DeleteSelected">删除选中</sys:String>

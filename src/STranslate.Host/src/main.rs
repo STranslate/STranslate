@@ -106,6 +106,14 @@ fn main() {
                         .value_parser(clap::value_parser!(u32)),
                 )
                 .arg(
+                    Arg::new("wait-only")
+                        .long("wait-only")
+                        .requires("wait-pid")
+                        .conflicts_with("wait-timeout")
+                        .action(ArgAction::SetTrue)
+                        .help("仅等待指定进程退出，不超时或强制结束进程"),
+                )
+                .arg(
                     Arg::new("wait-timeout")
                         .long("wait-timeout")
                         .value_name("SECONDS")

@@ -788,9 +788,12 @@ localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
     <sys:String x:Key="PluginUpgrade">ارتقای افزونه</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">نسخه {1} افزونه {0} نصب شده است. به نسخه {2} ارتقا داده شود؟</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">ارتقای افزونه آماده است و پس از راه‌اندازی مجدد اعمال می‌شود</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">به‌روزرسانی افزونهٔ «{0}» در انتظار راه‌اندازی مجدد است. نسخهٔ {1} وارد نشد. پس از راه‌اندازی مجدد STranslate دوباره تلاش کنید.</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">فایل‌های آماده‌شده برای به‌روزرسانی افزونه نامعتبرند. ادامهٔ به‌روزرسانی ممکن نیست.</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">ارتقای افزونه ناموفق بود</sys:String>
     <sys:String x:Key="RestartNow">راه‌اندازی مجدد اکنون</sys:String>
     <sys:String x:Key="RestartLater">راه‌اندازی مجدد بعداً</sys:String>
+    <sys:String x:Key="PluginRestartFailed">راه‌اندازی مجدد خودکار ناموفق بود. برای اعمال تغییرات افزونه، STranslate را به‌صورت دستی دوباره راه‌اندازی کنید.</sys:String>
     <sys:String x:Key="PendingRestart">در انتظار راه‌اندازی مجدد</sys:String>
     <sys:String x:Key="BatchOperation">عملیات گروهی</sys:String>
     <sys:String x:Key="DeleteSelected">حذف موارد انتخابی</sys:String>

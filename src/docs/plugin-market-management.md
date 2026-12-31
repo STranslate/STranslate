@@ -25,8 +25,10 @@
    - 调用 `GetPluginsJsonUrl()` 获取插件 ID 列表。
    - 限流并发拉取每个插件 `plugin.json`（先 `main`，404 回退 `master`）。
    - 可选拉取 `Languages/zh-cn.json` 覆盖名称与描述。
-   - 构建 `PluginMarketInfo` 并分批写入 UI 集合。
-4. `UpdatePluginStatus()` 以 `PluginID` 对比本地插件，计算 `IsInstalled`、`CanUpgrade`、`InstalledVersion`。
+   - 构建 `PluginMarketInfo`，在分批写入 UI 集合前调用 `UpdateInstallationStatus()`。
+4. 市场条目按 `PluginID` 匹配本地插件。刷新市场或重新打开页面时，`PluginManager.GetUpgradeState()` 重新检查安装目录旁的 `_NeedUpgrade` 目录。
+   - 旧目录已标记删除、暂存目录未标记删除，且清单中的插件 ID 一致、版本有效并高于当前可解析的版本、入口文件存在于暂存目录内时，显示“待重启”。
+   - 暂存目录存在但校验失败时显示警告。两种状态均禁止重复升级。此检查只读取文件，不加载插件程序集，不清理暂存目录。
 
 ### 从入口到结果：市场下载到安装/升级
 1. `DownloadPluginAsync(plugin)` 创建取消令牌并显示进度。
@@ -36,18 +38,23 @@
    - 新安装成功：立即生效并刷新状态。
    - 返回 `RequiredUpgrade`：弹窗确认升级，调用 `_pluginService.UpgradePlugin()`。
 5. 升级成功后进入重启策略：
-   - 立即重启：`UACHelper.Run(_settings.StartMode)` + `App.Current.Shutdown()`。
-   - 稍后重启：标记 `plugin.IsPendingRestart = true`。
+   - 立即重启时调用 `RestartAfterPluginChange()`。
+   - 选择稍后重启或 Host 启动失败时，市场条目保留待重启状态。
 
 ### 从入口到结果：本地导入与卸载
-- 本地导入：文件选择或拖拽 `.spkg` 后走与市场同一安装流程。
+- 本地导入：文件选择或拖拽 `.spkg` 后同步市场状态。已有待重启的升级时，保留原暂存版本并提示本次未导入的版本。暂存内容异常时提示升级无法继续。仅当本批次实际暂存了新升级时才提示重启。
 - 卸载：`DeletePluginAsync()` 先确认，再调用 `_pluginService.UninstallPlugin()`，并提示重启使目录标记删除生效。
+
+### 插件变更后的重启
+市场升级、本地升级和卸载确认重启后，`RestartAfterPluginChange()` 调用 `UACHelper.Restart(_settings.StartMode, waitOnly: true)`。Host 启动成功后，应用通过 `App.RequestShutdown(AppShutdownReason.PluginChange)` 退出。若 Host 进程无法启动，应用保留当前窗口，记录错误并提示用户手动重启。
+
+插件重启使用 `--wait-pid <pid> --wait-only`。Host 等待旧进程句柄发出退出信号，随后按原启动模式启动新实例，避免单实例互斥量或计划任务的 `IgnoreNew` 策略拦截启动。即使退出超过 6 秒也不会强制结束进程树。若旧进程一直未退出，Host 将继续等待。
 
 ## 关键数据结构/配置
 - `PluginMarketInfo`
   - 市场元信息：`PluginId/Name/Type/Version/DownloadUrl/IconUrl`。
   - 运行状态：`IsInstalled`、`CanUpgrade`、`IsDownloading`、`IsPendingRestart`。
-  - `ActionStatus`：`Download/Installed/Upgrade/Downloading/PendingRestart`。
+  - `ActionStatus`：`Download/Installed/Upgrade/Downloading/PendingRestart/InvalidUpgrade`。
 - 关键配置（`Settings`）
   - `PluginMarketCdnSource`
   - `CustomPluginMarketCdnUrl`

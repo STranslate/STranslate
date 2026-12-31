@@ -311,6 +311,7 @@ public partial class PluginViewModel : ObservableObject
 
             // 3. 分批添加到集合，降低主线程一次性通知压力
             var availablePlugins = plugins.Where(p => p != null).Cast<PluginMarketInfo>().ToList();
+            UpdateInstallationStatus(availablePlugins, _pluginService.PluginMetaDatas);
             for (int i = 0; i < availablePlugins.Count; i += PluginUiBatchSize)
             {
                 var batch = availablePlugins.Skip(i).Take(PluginUiBatchSize);
@@ -322,9 +323,7 @@ public partial class PluginViewModel : ObservableObject
                 await Task.Yield();
             }
 
-            // 4. 更新安装状态
-            UpdatePluginStatus();
-
+            UpdatePluginCounts();
             LoadingStatus = null;
         }
         catch (Exception ex)
@@ -482,36 +481,25 @@ public partial class PluginViewModel : ObservableObject
 
     private void UpdatePluginStatus()
     {
-        // 创建本地插件字典
-        var localPlugins = _pluginService.PluginMetaDatas
-            .ToDictionary(p => p.PluginID, p => p);
-
-        foreach (var marketPlugin in Plugins)
-        {
-            if (localPlugins.TryGetValue(marketPlugin.PluginId, out var localPlugin))
-            {
-                if (!marketPlugin.IsInstalled)
-                    marketPlugin.IsInstalled = true;
-                marketPlugin.InstalledVersion = localPlugin.Version;
-
-                // 比较版本
-                var comparison = CompareVersions(localPlugin.Version, marketPlugin.Version);
-                var canUpgrade = comparison < 0;
-                if (marketPlugin.CanUpgrade != canUpgrade)
-                    marketPlugin.CanUpgrade = canUpgrade;
-            }
-            else
-            {
-                if (marketPlugin.IsInstalled)
-                    marketPlugin.IsInstalled = false;
-                if (marketPlugin.CanUpgrade)
-                    marketPlugin.CanUpgrade = false;
-                marketPlugin.InstalledVersion = null;
-            }
-        }
-
-        // 更新分类计数
+        UpdateInstallationStatus(Plugins, _pluginService.PluginMetaDatas);
         UpdatePluginCounts();
+    }
+
+    internal static void UpdateInstallationStatus(IEnumerable<PluginMarketInfo> marketPlugins,
+        IEnumerable<PluginMetaData> installedPlugins)
+    {
+        var localPlugins = installedPlugins.ToDictionary(p => p.PluginID);
+        foreach (var marketPlugin in marketPlugins)
+        {
+            localPlugins.TryGetValue(marketPlugin.PluginId, out var localPlugin);
+            marketPlugin.IsInstalled = localPlugin != null;
+            marketPlugin.InstalledVersion = localPlugin?.Version;
+            // 刷新会重建市场条目，本地导入和市场升级共用同一暂存状态。
+            marketPlugin.UpgradeState = localPlugin == null
+                ? PluginUpgradeState.None : PluginManager.GetUpgradeState(localPlugin);
+            marketPlugin.CanUpgrade = localPlugin != null && marketPlugin.UpgradeState == PluginUpgradeState.None
+                && CompareVersions(localPlugin.Version, marketPlugin.Version) < 0;
+        }
     }
 
     private void UpdatePluginCounts()
@@ -531,7 +519,7 @@ public partial class PluginViewModel : ObservableObject
     private async Task DownloadPluginAsync(PluginMarketInfo plugin)
     {
         using var activity = App.BeginActivity();
-        if (plugin.IsDownloading || plugin.ActionStatus == PluginActionStatus.Installed) return;
+        if (plugin.ActionStatus is not (PluginActionStatus.Download or PluginActionStatus.Upgrade)) return;
 
         // 创建新的取消令牌源
         plugin.CancellationTokenSource = new CancellationTokenSource();
@@ -635,7 +623,7 @@ public partial class PluginViewModel : ObservableObject
                     // 刷新所有插件的安装状态
                     UpdatePluginStatus();
                     // 提示重启
-                    await PromptRestartAsync(plugin);
+                    await PromptRestartAsync();
                 }
                 else
                 {
@@ -670,7 +658,7 @@ public partial class PluginViewModel : ObservableObject
         catch { }
     }
 
-    private async Task PromptRestartAsync(PluginMarketInfo plugin)
+    private async Task PromptRestartAsync()
     {
         var restartResult = await new ContentDialog
         {
@@ -683,14 +671,21 @@ public partial class PluginViewModel : ObservableObject
 
         if (restartResult == ContentDialogResult.Primary)
         {
-            UACHelper.Run(_settings.StartMode);
-            App.RequestShutdown(AppShutdownReason.PluginChange);
+            RestartAfterPluginChange();
         }
-        else
+    }
+
+    private void RestartAfterPluginChange()
+    {
+        var result = UACHelper.Restart(_settings.StartMode, waitOnly: true);
+        if (!result.Success)
         {
-            // 用户选择稍后重启，标记为待重启状态
-            plugin.IsPendingRestart = true;
+            Serilog.Log.Error("插件变更后无法启动重启程序，{ErrorMessage}", result.ErrorMessage);
+            _snackbar.ShowError(_i18n.GetTranslation("PluginRestartFailed"));
+            return;
         }
+
+        App.RequestShutdown(AppShutdownReason.PluginChange);
     }
 
     #endregion
@@ -819,20 +814,8 @@ public partial class PluginViewModel : ObservableObject
 
         if (needRestart)
         {
-            var restartResult = await new ContentDialog
-            {
-                Title = _i18n.GetTranslation("Prompt"),
-                Content = _i18n.GetTranslation("PluginUpgradeSuccess"),
-                PrimaryButtonText = _i18n.GetTranslation("RestartNow"),
-                CloseButtonText = _i18n.GetTranslation("RestartLater"),
-                DefaultButton = ContentDialogButton.Primary,
-            }.ShowAsync();
-
-            if (restartResult == ContentDialogResult.Primary)
-            {
-                UACHelper.Run(_settings.StartMode);
-                App.RequestShutdown(AppShutdownReason.PluginChange);
-            }
+            UpdatePluginStatus();
+            await PromptRestartAsync();
         }
     }
 
@@ -881,8 +864,7 @@ public partial class PluginViewModel : ObservableObject
             Content = _i18n.GetTranslation("PluginDeleteForRestart"),
         }.ShowAsync() == ContentDialogResult.Primary)
         {
-            UACHelper.Run(_settings.StartMode);
-            App.RequestShutdown(AppShutdownReason.PluginChange);
+            RestartAfterPluginChange();
         }
     }
 
@@ -1017,12 +999,12 @@ public partial class PluginMarketInfo : ObservableObject
     /// </summary>
     public string? InstalledVersion { get; set; }
 
-    /// <summary>
-    /// 是否待重启（升级后选择延后重启）
-    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPendingRestart))]
     [NotifyPropertyChangedFor(nameof(ActionStatus))]
-    public partial bool IsPendingRestart { get; set; }
+    internal partial PluginUpgradeState UpgradeState { get; set; }
+
+    public bool IsPendingRestart => UpgradeState == PluginUpgradeState.PendingRestart;
 
     /// <summary>
     /// 获取操作状态
@@ -1035,6 +1017,8 @@ public partial class PluginMarketInfo : ObservableObject
                 return PluginActionStatus.Downloading;
             if (IsPendingRestart)
                 return PluginActionStatus.PendingRestart;
+            if (UpgradeState == PluginUpgradeState.Invalid)
+                return PluginActionStatus.InvalidUpgrade;
             if (!IsInstalled)
                 return PluginActionStatus.Download;
             if (CanUpgrade)
@@ -1072,7 +1056,12 @@ public enum PluginActionStatus
     /// <summary>
     /// 待重启（升级后选择延后重启）
     /// </summary>
-    PendingRestart
+    PendingRestart,
+
+    /// <summary>
+    /// 暂存内容异常，不能重复升级。
+    /// </summary>
+    InvalidUpgrade
 }
 
 /// <summary>

@@ -798,9 +798,12 @@
     <sys:String x:Key="PluginUpgrade">Atualização de plugin</sys:String>
     <sys:String x:Key="PluginUpgradeConfirm">O plugin {0} já está instalado na versão {1}. Atualizar para a versão {2}?</sys:String>
     <sys:String x:Key="PluginUpgradeSuccess">A atualização do plugin está pronta e será aplicada após reiniciar</sys:String>
+    <sys:String x:Key="PluginUpgradeAlreadyStaged">Já há uma atualização pendente para {0}. A versão {1} não foi importada. Reinicie o STranslate e tente novamente.</sys:String>
+    <sys:String x:Key="PluginUpgradeStagingInvalid">Os arquivos de atualização do plugin são inválidos. Não é possível continuar a atualização.</sys:String>
     <sys:String x:Key="PluginUpgradeFailed">Falha ao atualizar o plugin</sys:String>
     <sys:String x:Key="RestartNow">Reiniciar agora</sys:String>
     <sys:String x:Key="RestartLater">Reiniciar depois</sys:String>
+    <sys:String x:Key="PluginRestartFailed">Falha ao reiniciar automaticamente. Reinicie o STranslate manualmente para aplicar as alterações nos plugins.</sys:String>
     <sys:String x:Key="PendingRestart">Aguardando reinício</sys:String>
     <sys:String x:Key="BatchOperation">Operação em lote</sys:String>
     <sys:String x:Key="DeleteSelected">Excluir selecionados</sys:String>

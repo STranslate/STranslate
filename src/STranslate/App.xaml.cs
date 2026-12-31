@@ -487,7 +487,7 @@ public partial class App : ISingleInstanceApp, INavigation, IDisposable
                 UACHelper.Create();
             }
 
-            UACHelper.Run(mode, waitPid: Environment.ProcessId, waitTimeoutSec: 6);
+            UACHelper.Restart(mode, waitOnly: false);
             return true;
         }
         catch (Exception ex)

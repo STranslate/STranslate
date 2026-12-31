@@ -45,6 +45,7 @@ pub fn handle_start_command(matches: &ArgMatches) -> Result<(), Box<dyn Error>> 
         .collect();
     let delay = *matches.get_one::<u64>("delay").unwrap();
     let wait_pid = matches.get_one::<u32>("wait-pid").copied();
+    let wait_only = matches.get_flag("wait-only");
     let wait_timeout_sec = (*matches.get_one::<u64>("wait-timeout").unwrap()).max(1);
     let verbose = matches.get_flag("verbose");
 
@@ -60,7 +61,11 @@ pub fn handle_start_command(matches: &ArgMatches) -> Result<(), Box<dyn Error>> 
         }
         if let Some(pid) = wait_pid {
             println!("   等待退出PID: {}", pid);
-            println!("   等待超时: {} 秒", wait_timeout_sec);
+            if wait_only {
+                println!("   等待旧进程自行退出");
+            } else {
+                println!("   等待超时: {} 秒", wait_timeout_sec);
+            }
         }
     }
 
@@ -71,18 +76,21 @@ pub fn handle_start_command(matches: &ArgMatches) -> Result<(), Box<dyn Error>> 
         thread::sleep(Duration::from_secs(delay));
     }
 
-    let report = wait_and_cleanup_previous_process(wait_pid, wait_timeout_sec, verbose);
+    let report = if wait_only {
+        let pid = wait_pid.ok_or("--wait-only 需要 --wait-pid")?;
+        let started = Instant::now();
+        wait_for_exit(pid)?;
+        let mut report = WaitKillReport::new(Some(pid), 0);
+        report.wait_elapsed_ms = started.elapsed().as_millis();
+        report
+    } else {
+        wait_and_cleanup_previous_process(wait_pid, wait_timeout_sec, verbose)
+    };
     let launch_mode = mode_name(mode);
     let launch_result = match mode {
-        StartMode::Direct => {
-            start_direct_process(target, &args, verbose)
-        }
-        StartMode::Elevated => {
-            start_elevated_process(target, &args, verbose)
-        }
-        StartMode::Task => {
-            start_task_scheduler(target, verbose)
-        }
+        StartMode::Direct => start_direct_process(target, &args, verbose),
+        StartMode::Elevated => start_elevated_process(target, &args, verbose),
+        StartMode::Task => start_task_scheduler(target, verbose),
     };
 
     let launch_success = launch_result.is_ok();
@@ -99,6 +107,44 @@ fn mode_name(mode: &StartMode) -> &'static str {
         StartMode::Elevated => "elevated",
         StartMode::Task => "task",
     }
+}
+
+// 插件重启时 Host 本身就是旧进程的子进程，不能通过 taskkill /T 清理进程树。
+#[cfg(windows)]
+fn wait_for_exit(pid: u32) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::Foundation::{ERROR_INVALID_PARAMETER, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    };
+
+    if pid == 0 || pid == std::process::id() {
+        return Err(Error::new(ErrorKind::InvalidInput, "无效的等待进程 ID"));
+    }
+
+    // 仅申请同步权限，持有同一个进程句柄，避免循环启动 tasklist 及 PID 复用。
+    let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+    if handle.is_null() {
+        let error = Error::last_os_error();
+        // 旧进程可能在 Host 打开句柄前就已经退出。
+        if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) {
+            return Ok(());
+        }
+        return Err(error);
+    }
+
+    // OpenProcess 成功后句柄归当前进程所有，等待结束时自动关闭。
+    let process = unsafe { OwnedHandle::from_raw_handle(handle) };
+    if unsafe { WaitForSingleObject(process.as_raw_handle(), INFINITE) } != WAIT_OBJECT_0 {
+        return Err(Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn wait_for_exit(_pid: u32) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 fn wait_and_cleanup_previous_process(
@@ -193,7 +239,12 @@ fn try_kill_process(pid: u32, verbose: bool) -> (bool, Option<i32>, String, Stri
     }
 
     #[allow(unreachable_code)]
-    (false, None, String::new(), "taskkill is only available on Windows".to_string())
+    (
+        false,
+        None,
+        String::new(),
+        "taskkill is only available on Windows".to_string(),
+    )
 }
 
 fn is_process_running(pid: u32) -> bool {
