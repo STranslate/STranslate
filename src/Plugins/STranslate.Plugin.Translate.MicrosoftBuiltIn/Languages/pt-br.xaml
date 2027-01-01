@@ -6,7 +6,7 @@
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft">Introdução</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_Content">Este plugin oferece acesso gratuito ao serviço Microsoft Translator.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode">Modo de requisição</sys:String>
-    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">Padrão mantém o fluxo de assinatura antigo; EdgeToken usa o novo fluxo de autorização. Se um modo falhar, tente o outro.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">Padrão usa o fluxo de assinatura legado. EdgeToken chama o endpoint de tradução do navegador Edge sem autenticação. O nome da opção é mantido para compatibilidade com as configurações existentes.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Legacy">Padrão</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Edge">EdgeToken</sys:String>
 

@@ -187,7 +187,7 @@ LangEnum language = await context.DetectLanguageAsync(text, cancellationToken);
 - 通用登记要求：新增官方内置或预装插件时，必须将其 `plugin.json` 中的 `PluginID` 添加到 `STranslate/Core/Constant.cs` 的 `PrePluginIDs`；该列表用于判断插件是否安装到预装目录，普通社区插件无需登记。
 - Microsoft 内置翻译：
   - `Settings.RequestMode` 支持 `Default` 与 `EdgeToken` 两种请求方案。
-  - `EdgeToken` 模式会缓存授权 Token，并在过期前刷新。
+  - `EdgeToken` 模式调用 Edge 浏览器的翻译接口，该接口已无需授权 Token，选项名称仅为兼容旧配置而保留。
 - Google 内置翻译：
   - `Settings.RequestMode` 支持 `CustomApi` 与 `Direct` 两种请求方案。
   - `CustomApi` 使用可配置的 Deno 兼容中转地址；`Direct` 由客户端直接访问 Google 翻译网站接口。

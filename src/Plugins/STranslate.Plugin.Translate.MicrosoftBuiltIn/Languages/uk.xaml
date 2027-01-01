@@ -6,7 +6,7 @@
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft">Опис</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_Content">Плагін дає безкоштовний доступ до перекладача Microsoft.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode">Режим запиту</sys:String>
-    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">«Типово» зберігає попередній спосіб підпису, «EdgeToken» використовує новий спосіб авторизації; якщо один режим не працює, спробуйте інший.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">«Типово» використовує попередній спосіб підпису. «EdgeToken» звертається до кінцевої точки перекладу браузера Edge без авторизації. Назву параметра збережено для сумісності з наявними налаштуваннями.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Legacy">Типово</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Edge">EdgeToken</sys:String>
 

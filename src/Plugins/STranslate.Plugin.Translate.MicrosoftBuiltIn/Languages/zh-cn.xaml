@@ -6,7 +6,7 @@
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft">介绍</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_Content">本插件可免费使用微软翻译服务</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode">请求方案</sys:String>
-    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">Default 为兼容旧签名方案，EdgeToken 为新授权方案；若当前方案请求失败，可切换到另一方案重试。</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">Default 使用旧版签名流程。EdgeToken 直接调用无需授权的 Edge 浏览器翻译接口。为兼容已有设置，选项名称保持不变。</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Legacy">Default</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Edge">EdgeToken</sys:String>
 

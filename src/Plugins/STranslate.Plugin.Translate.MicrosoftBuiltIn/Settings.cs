@@ -22,7 +22,7 @@ public enum RequestMode
     Default = 1,
 
     /// <summary>
-    /// EdgeToken：Authorization Bearer 方案。
+    /// EdgeToken：Edge 浏览器翻译接口，无需授权（名称仅为兼容旧配置而保留）。
     /// </summary>
     EdgeToken = 2
 }

@@ -415,40 +415,15 @@ public class LanguageDetector
 
         try
         {
-            const string tokenUrl = "https://edge.microsoft.com/translate/auth";
-            var getToken = await _httpService.GetAsync(url: tokenUrl, cancellationToken: token).ConfigureAwait(false);
-
-            const string url = "https://api-edge.cognitive.microsofttranslator.com/detect";
-            var headers = new Dictionary<string, string>
-            {
-                { "accept", "*/*" },
-                { "accept-language", "zh-TW,zh;q=0.9,ja;q=0.8,zh-CN;q=0.7,en-US;q=0.6,en;q=0.5" },
-                { "authorization", "Bearer " + getToken },
-                { "cache-control", "no-cache" },
-                { "pragma", "no-cache" },
-                { "sec-ch-ua", "\"Microsoft Edge\";v=\"113\", \"Chromium\";v=\"113\", \"Not-A.Brand\";v=\"24\"" },
-                { "sec-ch-ua-mobile", "?0" },
-                { "sec-ch-ua-platform", "\"Windows\"" },
-                { "sec-fetch-dest", "empty" },
-                { "sec-fetch-mode", "cors" },
-                { "sec-fetch-site", "cross-site" },
-                { "Referer", "https://appsumo.com/" },
-                { "Referrer-Policy", "strict-origin-when-cross-origin" },
-                {
-                    "User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/113.0.0.0 Safari/537.36 Edg/113.0.1774.42"
-                }
-            };
-
-            var queryParams = new Dictionary<string, string> { { "api-version", "3.0" } };
-            var content = new[] { new { Text = text } };
+            // Edge 的 Token 接口已停用（返回 404），现接口无需授权，翻译结果中附带识别出的语种。
+            // 该接口会拒绝旧版 Edge 的 User-Agent，因此使用 HttpClient 默认的 User-Agent。
+            const string url = "https://edge.microsoft.com/translate/translatetext";
             var option = new Options
             {
-                QueryParams = queryParams,
-                Headers = headers,
+                QueryParams = new Dictionary<string, string> { { "to", "en" } },
             };
 
-            var resp = await _httpService.PostAsync(url, content, option, token).ConfigureAwait(false);
+            var resp = await _httpService.PostAsync(url, new[] { text }, option, token).ConfigureAwait(false);
 
             if (string.IsNullOrEmpty(resp))
                 return LangEnum.Auto;
@@ -458,7 +433,8 @@ public class LanguageDetector
             if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
             {
                 var first = doc.RootElement[0];
-                if (first.TryGetProperty("language", out var langElem))
+                if (first.TryGetProperty("detectedLanguage", out var detected) &&
+                    detected.TryGetProperty("language", out var langElem))
                 {
                     lan = langElem.GetString() ?? "";
                 }

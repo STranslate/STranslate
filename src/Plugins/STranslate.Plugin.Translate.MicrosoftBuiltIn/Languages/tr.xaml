@@ -6,7 +6,7 @@
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft">Tanıtım</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_Content">Bu eklenti Microsoft Translator hizmetine ücretsiz erişim sağlar.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode">İstek Modu</sys:String>
-    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">"Varsayılan" eski imza akışını kullanır, "EdgeToken" ise yeni yetkilendirme akışını kullanır. Bir mod başarısız olursa diğer moda geçmeyi deneyin.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">"Varsayılan" eski imza akışını kullanır. "EdgeToken", kimlik doğrulaması olmadan Edge tarayıcısının çeviri uç noktasını çağırır. Seçenek adı mevcut ayarlarla uyumluluk için korunmuştur.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Legacy">Varsayılan</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Edge">EdgeToken</sys:String>
 
