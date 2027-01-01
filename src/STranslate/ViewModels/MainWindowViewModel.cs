@@ -2790,14 +2790,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private string BuildIdentifiedLanguageText(IdentifiedLanguageState state)
     {
-        return state.Kind switch
-        {
-            IdentifiedLanguageStateKind.None => string.Empty,
-            IdentifiedLanguageStateKind.Cache when state.Language.HasValue => GetLanguageDisplayText(state.Language.Value),
-            IdentifiedLanguageStateKind.Cache => _i18n.GetTranslation("IdentifiedUnknown"),
-            IdentifiedLanguageStateKind.Detected when state.Language.HasValue => GetLanguageDisplayText(state.Language.Value),
-            _ => string.Empty
-        };
+        if (state.Language is LangEnum language)
+            return GetLanguageDisplayText(language);
+
+        return state.Kind == IdentifiedLanguageStateKind.Cache
+            ? _i18n.GetTranslation("IdentifiedUnknown")
+            : string.Empty;
     }
 
     private string GetLanguageDisplayText(LangEnum language)
@@ -3050,9 +3048,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsIdentifyProcessing = true;
     }
     private void FinishProcess() => IsIdentifyProcessing = false;
-    private void CompleteProcess(bool _, LangEnum source)
+    private void CompleteProcess(bool isSuccess, LangEnum source)
     {
-        ApplyIdentifiedLanguageState(CreateDetectedIdentifiedLanguageState(source));
+        ApplyIdentifiedLanguageState(isSuccess
+            ? CreateDetectedIdentifiedLanguageState(source)
+            : new(IdentifiedLanguageStateKind.Fallback, source));
     }
 
     #endregion

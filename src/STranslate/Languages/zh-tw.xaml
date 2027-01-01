@@ -527,6 +527,7 @@
     <sys:String x:Key="IdentifiedCache">緩存</sys:String>
     <sys:String x:Key="IdentifiedUnknown">未知</sys:String>
     <sys:String x:Key="IdentifiedCacheTooltip">識別結果來自歷史快取</sys:String>
+    <sys:String x:Key="IdentifiedFallbackTooltip">語言偵測失敗，已改用預設來源語言</sys:String>
     <sys:String x:Key="CopyServiceNotFound">未找到第 {0} 項服務</sys:String>
     <sys:String x:Key="CopiedToClipboard">已複製「{0}」結果</sys:String>
     <sys:String x:Key="SaveToVocabulary">添加到生詞本</sys:String>

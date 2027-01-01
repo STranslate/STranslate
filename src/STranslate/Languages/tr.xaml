@@ -526,6 +526,7 @@
     <sys:String x:Key="IdentifiedCache">Önbellek</sys:String>
     <sys:String x:Key="IdentifiedUnknown">Bilinmiyor</sys:String>
     <sys:String x:Key="IdentifiedCacheTooltip">Geçmiş önbelleğinden tanıma sonucu</sys:String>
+    <sys:String x:Key="IdentifiedFallbackTooltip">Dil algılanamadı. Varsayılan kaynak dil kullanıldı.</sys:String>
     <sys:String x:Key="CopyServiceNotFound">{0} hizmeti bulunamadı</sys:String>
     <sys:String x:Key="CopiedToClipboard">'{0}' sonucu panoya kopyalandı</sys:String>
     <sys:String x:Key="SaveToVocabulary">Sözlüğe Kaydet</sys:String>

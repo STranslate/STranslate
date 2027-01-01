@@ -18,5 +18,10 @@ public enum IdentifiedLanguageStateKind
     /// <summary>
     /// 识别语言来自本次检测或用户手动选择。
     /// </summary>
-    Detected
+    Detected,
+
+    /// <summary>
+    /// 自动检测失败，本次翻译使用默认源语言。
+    /// </summary>
+    Fallback
 }

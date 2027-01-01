@@ -525,6 +525,7 @@
     <sys:String x:Key="IdentifiedCache">Кеш</sys:String>
     <sys:String x:Key="IdentifiedUnknown">Неизвестно</sys:String>
     <sys:String x:Key="IdentifiedCacheTooltip">Результат определения из кеша истории</sys:String>
+    <sys:String x:Key="IdentifiedFallbackTooltip">Не удалось определить язык. Использован исходный язык по умолчанию.</sys:String>
     <sys:String x:Key="CopyServiceNotFound">Сервис {0} не найден</sys:String>
     <sys:String x:Key="CopiedToClipboard">Скопирован результат «{0}»</sys:String>
     <sys:String x:Key="SaveToVocabulary">Сохранить в словарь</sys:String>

@@ -88,6 +88,7 @@ public class LanguageDetector
             try
             {
                 var detected = await DetectAsync(content, options, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 isSuccess = detected != LangEnum.Auto;
                 source = isSuccess ? detected : options.SourceLangIfAuto;
 

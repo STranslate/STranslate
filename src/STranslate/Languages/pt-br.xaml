@@ -547,6 +547,7 @@
     <sys:String x:Key="IdentifiedCache">Cache</sys:String>
     <sys:String x:Key="IdentifiedUnknown">Desconhecido</sys:String>
     <sys:String x:Key="IdentifiedCacheTooltip">Resultado de reconhecimento vindo do cache do histórico</sys:String>
+    <sys:String x:Key="IdentifiedFallbackTooltip">Falha ao detectar o idioma. Foi usado o idioma de origem padrão.</sys:String>
     <sys:String x:Key="CopyServiceNotFound">Serviço {0} não encontrado</sys:String>
     <sys:String x:Key="CopiedToClipboard">Resultado de '{0}' copiado</sys:String>
     <sys:String x:Key="SaveToVocabulary">Salvar no vocabulário</sys:String>

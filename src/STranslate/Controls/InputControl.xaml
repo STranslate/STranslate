@@ -246,6 +246,14 @@
                                             Icon="{x:Static ui:FluentSystemIcons.Database_16_Regular}"
                                             ToolTip="{DynamicResource IdentifiedCacheTooltip}"
                                             Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=IdentifiedLanguageState, Converter={cnvt:IdentifiedLanguageStateKindVisibilityConverter}, ConverterParameter=Cache}" />
+                                        <ui:FontIcon
+                                            Margin="0,0,2,0"
+                                            VerticalAlignment="Center"
+                                            FontSize="{DynamicResource STControlFontSize12}"
+                                            Foreground="{DynamicResource {x:Static ui:ThemeKeys.SystemFillColorCautionBrushKey}}"
+                                            Icon="{x:Static ui:FluentSystemIcons.Warning_16_Regular}"
+                                            ToolTip="{DynamicResource IdentifiedFallbackTooltip}"
+                                            Visibility="{Binding RelativeSource={RelativeSource Mode=TemplatedParent}, Path=IdentifiedLanguageState, Converter={cnvt:IdentifiedLanguageStateKindVisibilityConverter}, ConverterParameter=Fallback}" />
                                         <ComboBox
                                             x:Name="PART_IdentifiedLanguageComboBox"
                                             DisplayMemberPath="Display"

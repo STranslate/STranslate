@@ -535,6 +535,7 @@ localhost;127.*;10.*;192.168.*;*.example.com</sys:String>
     <sys:String x:Key="IdentifiedCache">حافظه پنهان</sys:String>
     <sys:String x:Key="IdentifiedUnknown">ناشناخته</sys:String>
     <sys:String x:Key="IdentifiedCacheTooltip">نتیجه تشخیص از حافظه پنهان تاریخچه</sys:String>
+    <sys:String x:Key="IdentifiedFallbackTooltip">تشخیص زبان ناموفق بود. از زبان مبدأ پیش‌فرض استفاده شد.</sys:String>
     <sys:String x:Key="CopyServiceNotFound">سرویس {0} یافت نشد</sys:String>
     <sys:String x:Key="CopiedToClipboard">نتیجه «{0}» کپی شد</sys:String>
     <sys:String x:Key="SaveToVocabulary">ذخیره در جعبه واژگان</sys:String>
