@@ -6,7 +6,7 @@
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft">소개</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_Content">이 플러그인은 Microsoft 번역 서비스에 무료로 액세스할 수 있습니다.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode">요청 방식</sys:String>
-    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">Default는 기존 서명 방식을, EdgeToken은 새 인증 방식을 사용합니다. 현재 방식이 실패하면 다른 방식으로 전환해 다시 시도해 보세요.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">Default는 기존 서명 방식을 사용합니다. EdgeToken은 인증 없이 Edge 브라우저 번역 엔드포인트를 호출합니다. 기존 설정과의 호환성을 위해 옵션 이름은 유지됩니다.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Legacy">Default</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Edge">EdgeToken</sys:String>
 

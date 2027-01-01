@@ -4,7 +4,7 @@
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft">معرفی</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_Content">این افزونه دسترسی رایگان به سرویس ترجمه مایکروسافت را فراهم می‌کند.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode">حالت درخواست</sys:String>
-    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">حالت پیش‌فرض از روش امضای قدیمی استفاده می‌کند و EdgeToken از روش احراز هویت جدید؛ اگر یک حالت ناموفق بود، حالت دیگر را امتحان کنید.</sys:String>
+    <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Description">حالت پیش‌فرض از روش امضای قدیمی استفاده می‌کند. EdgeToken بدون احراز هویت، رابط ترجمه مرورگر Edge را فراخوانی می‌کند. نام این گزینه برای سازگاری با تنظیمات موجود حفظ شده است.</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Legacy">پیش‌فرض</sys:String>
     <sys:String x:Key="STranslate_Plugin_Translate_Microsoft_RequestMode_Edge">توکن ایج (EdgeToken)</sys:String>
 </ResourceDictionary>
