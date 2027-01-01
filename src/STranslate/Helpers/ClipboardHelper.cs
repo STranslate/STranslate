@@ -101,17 +101,15 @@ public class ClipboardHelper
         if (foregroundWindow == 0)
             return null;
 
-        var text = preferUia ? await _uiaTextReader.TryGetSelectedTextAsync(timeout, cancellation) : null;
+        var result = preferUia ? await _uiaTextReader.TryReadAsync(timeout, cancellation) : default;
         cancellation.ThrowIfCancellationRequested();
 
         // 等待 UIA 时用户可能切换窗口，不向新的前台窗口发送复制按键。
         if (Win32Helper.GetForegroundWindow() != foregroundWindow)
             return null;
 
-        if (!string.IsNullOrEmpty(text))
-            return text;
-
-        return await GetSelectedTextFromClipboardAsync(timeout, cancellation);
+        // 明确的密码选区必须在模拟复制之前停止。
+        return result.CanFallback ? await GetSelectedTextFromClipboardAsync(timeout, cancellation) : result.Text;
     }
 
     /// <summary>

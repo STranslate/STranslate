@@ -116,9 +116,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _mouseSelectionService.TextSelected += OnMouseSelectionTextSelected;
         _mouseSelectionService.IncrementalTextSelected += OnIncrementalMouseTextSelected;
         _mouseSelectionService.SelectionStarted += OnMouseSelectionStarted;
-        _mouseSelectionService.IconRequested += OnMouseSelectionIconRequested;
+        _mouseSelectionService.IconReady += OnMouseSelectionIconRequested;
         _mouseSelectionService.IconDismissRequested += OnMouseSelectionIconDismissRequested;
         _mouseSelectionIconWindow.TranslateRequested += OnMouseSelectionIconTranslateRequested;
+        _mouseSelectionIconWindow.IsSelectionCurrent = _mouseSelectionService.IsCurrentIcon;
+        _mouseSelectionIconWindow.Dismissed += OnSelectionIconDismissed;
+        _mouseSelectionIconWindow.SourceInitialized += OnSelectionIconInitialized;
 
         TranslateService.Services.CollectionChanged += OnQuickServiceCollectionChanged;
         OcrService.Services.CollectionChanged += OnQuickServiceCollectionChanged;
@@ -1760,6 +1763,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void OnIncKeyPressed()
     {
+        if (!_mouseSelectionService.StartIncrementalCapture()) return;
         Show();
         AcquireManagedTopmost(ref _incrementalHasTopmostLease);
 
@@ -1768,12 +1772,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             InputText = string.Empty;
 
         UpdateCacheText();
-
-        _mouseSelectionService.StartIncrementalCapture();
     }
 
     public void OnIncKeyReleased()
     {
+        if (!_incrementalHasTopmostLease) return;
         ReleaseManagedTopmost(ref _incrementalHasTopmostLease);
         _mouseSelectionService.StopIncrementalCapture();
 
@@ -1811,14 +1814,22 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void ToggleMouseSelectionTranslation() =>
         Settings.IsMouseSelectionTranslationEnabled = !Settings.IsMouseSelectionTranslationEnabled;
 
-    private async void OnMouseSelectionIconRequested(object? sender, System.Drawing.Point drawingPoint)
+    private void OnSelectionIconInitialized(object? sender, EventArgs e) =>
+        _mouseSelectionService.IconWindow = new System.Windows.Interop.WindowInteropHelper(_mouseSelectionIconWindow).Handle;
+
+    private void OnSelectionIconDismissed(object? sender, long id) =>
+        _mouseSelectionService.DismissIcon(id);
+
+    private async void OnMouseSelectionIconRequested(object? sender, MouseSelectionIconRequest request)
     {
+        var (drawingPoint, id) = request;
         try
         {
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
+                if (!_mouseSelectionService.IsCurrentIcon(id)) return;
                 var point = new System.Windows.Point(drawingPoint.X, drawingPoint.Y);
-                _mouseSelectionIconWindow.ShowAt(point);
+                _mouseSelectionIconWindow.ShowAt(point, id);
             });
         }
         catch (Exception ex)
@@ -1845,7 +1856,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async void OnMouseSelectionIconTranslateRequested(object? sender, EventArgs e)
     {
-        var text = await _mouseSelectionService.CaptureIconSelectedTextAsync();
+        var text = await _mouseSelectionService.CaptureIconSelectedTextAsync(_mouseSelectionIconWindow.SelectionId);
         if (!string.IsNullOrWhiteSpace(text))
             ExecuteTranslate(HandleCapturedText(text, TextSeparatorHandleScope.MouseSelection));
     }
@@ -3075,9 +3086,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             _mouseSelectionService.TextSelected -= OnMouseSelectionTextSelected;
             _mouseSelectionService.IncrementalTextSelected -= OnIncrementalMouseTextSelected;
             _mouseSelectionService.SelectionStarted -= OnMouseSelectionStarted;
-            _mouseSelectionService.IconRequested -= OnMouseSelectionIconRequested;
+            _mouseSelectionService.IconReady -= OnMouseSelectionIconRequested;
             _mouseSelectionService.IconDismissRequested -= OnMouseSelectionIconDismissRequested;
             _mouseSelectionIconWindow.TranslateRequested -= OnMouseSelectionIconTranslateRequested;
+            _mouseSelectionIconWindow.IsSelectionCurrent = null;
+            _mouseSelectionIconWindow.Dismissed -= OnSelectionIconDismissed;
+            _mouseSelectionIconWindow.SourceInitialized -= OnSelectionIconInitialized;
             _clipboardMonitor?.OnClipboardTextChanged -= OnClipboardTextChanged;
             Settings.PropertyChanged -= OnSettingsPropertyChanged;
             _translationCoordinator.ProcessingStateChanged -= NotifyManualTranslationCanExecuteChanged;
