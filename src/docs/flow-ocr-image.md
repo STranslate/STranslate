@@ -62,11 +62,14 @@
 - [Google OCR](../Plugins/STranslate.Plugin.Ocr.Google/Main.cs) 将原始图像字节交给 [GoogleOcrContent](../Plugins/STranslate.Plugin.Ocr.Google/GoogleOcrContent.cs)，经宿主 `PostAsync()` 发送到 `/v1/images:annotate`。保留 `TEXT_DETECTION` 和 `requests[0].image.content`，请求体是有确定长度的单份 JSON。
 - 每次读取最多 48 KiB 图片，编码到租用的 64 KiB 缓冲区，再写入请求流。完整块按 3 字节对齐，仅末块需要处理 Base64 填充。每次写入传递取消令牌，退出时清空并归还缓冲区。
 - HTTP 错误保留状态码。接口返回顶层或单图错误时只展示数字错误码，避免回显原图、密钥和识别内容。成功时仍跳过整图聚合文本，读取词级标注与坐标。
+- [GoogleOcrResponse](../Plugins/STranslate.Plugin.Ocr.Google/GoogleOcrResponse.cs) 额外解析 `fullTextAnnotation`，供图片翻译使用。`EOL_SURE_SPACE` 是续行，`HYPHEN` 标记断词，`LINE_BREAK` 结束段落。归一化顶点按请求的实际图片尺寸转换，坐标分量省略时按零处理。
 
 ## OCR 结果模型
 - `OcrResult.OcrContents`：兼容旧插件的扁平 OCR 文本块列表。
 - `OcrResult.Regions`：结构化区域，层级为 `OcrRegion -> OcrParagraph -> OcrContent`。
 - `OcrContent.BoxPoints`：文本坐标框顶点，使用图片像素坐标，普通 OCR 可为空。
+- `OcrContent.Words` 保留字词与可用的原图框。腾讯按顺序核对字与 `WordCoordPoint`，微信优先采用有效的四角坐标，有道保留段落、行与字，OCR.Space 保留原行和词框。坐标缺失时仍保留识别出的文字。
+- 插件可按实际响应提供 `RecognitionConfidence`、`BlockType`、`IsVertical` 和 `BreakAfter`。字段约定见 [图片翻译 OCR 插件要求](plugin-sdk-development.md#图片翻译-ocr-插件要求)。
 - `OcrResult.Text`：优先从 `OcrContents` 聚合；没有扁平内容时从 `Regions` 聚合段落文本。
 
 结构化 OCR 和图片翻译分段逻辑的细节见 [flow-image-translation.md](flow-image-translation.md)。

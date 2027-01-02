@@ -186,7 +186,7 @@ public class LazyExecutionTests
     };
 
     // 只提供已发现的插件和服务，避免创建或清理宿主共享的插件目录。
-    private static (PluginManager, ServiceManager) Managers(params Service[] services)
+    internal static (PluginManager, ServiceManager) Managers(params Service[] services)
     {
         var plugins = (PluginManager)RuntimeHelpers.GetUninitializedObject(typeof(PluginManager));
         var manager = (ServiceManager)RuntimeHelpers.GetUninitializedObject(typeof(ServiceManager));

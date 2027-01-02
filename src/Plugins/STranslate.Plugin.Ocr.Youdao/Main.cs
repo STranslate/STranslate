@@ -3,6 +3,7 @@ using STranslate.Plugin.Ocr.Youdao.View;
 using STranslate.Plugin.Ocr.Youdao.ViewModel;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Controls;
 
@@ -66,7 +67,6 @@ public class Main : ObservableObject, IOcrPlugin
 
     public async Task<OcrResult> RecognizeAsync(OcrRequest request, CancellationToken cancellationToken)
     {
-        var ocrResult = new OcrResult();
         var target = LangConverter(request.Language)
             ?? throw new Exception($"unsupportted language[{request.Language}]");
 
@@ -85,55 +85,83 @@ public class Main : ObservableObject, IOcrPlugin
         if (string.IsNullOrEmpty(resp))
             throw new Exception("请求结果为空");
 
-        // 解析JSON数据
-        var parsedData = JsonNode.Parse(resp) ?? throw new Exception($"反序列化失败: {resp}");
+        return ParseResponse(resp);
+    }
+
+    internal static OcrResult ParseResponse(string resp)
+    {
+        var ocrResult = new OcrResult();
+        JsonObject? parsedData;
+        try
+        {
+            parsedData = JsonNode.Parse(resp) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            parsedData = null;
+        }
+        if (parsedData == null)
+            return ocrResult.Fail("有道 OCR 响应格式无效");
 
         if (parsedData["errorCode"]?.ToString() != "0")
-            return ocrResult.Fail(parsedData["msg"]?.ToString() ?? resp);
+            return ocrResult.Fail(parsedData["msg"]?.ToString() ?? "有道 OCR 请求失败");
 
-        // 提取识别内容
-        var regions = parsedData["Result"]?["regions"]?.AsArray();
-        if (regions is null)
+        if (parsedData["Result"] is not JsonObject data || data["regions"] is not JsonArray regions)
             return ocrResult;
 
-        foreach (var region in regions)
+        foreach (var region in regions.OfType<JsonObject>())
         {
-            // 取每 region 的首行文本与坐标
-            var line = region?["lines"]?.AsArray()?.FirstOrDefault();
-            var text = line?["text"]?.ToString();
-            if (string.IsNullOrEmpty(text))
+            if (region["lines"] is not JsonArray lines)
                 continue;
 
-            var content = new OcrContent { Text = text };
-            ocrResult.OcrContents.Add(content);
-
-            // 处理区域信息: boundingBox = "x1,y1,x2,y2,x3,y3,x4,y4"（左上、右上、右下、左下）
-            var location = line?["boundingBox"]?.ToString();
-            if (string.IsNullOrEmpty(location))
-                continue;
-            // 容错解析: 非法坐标时仅保留文本，不添加坐标框
-            var parts = location.Split(',');
-            if (parts.Length < 8)
-                continue;
-            var nums = new int[8];
-            var ok = true;
-            for (var i = 0; i < 8; i++)
+            // 有道的每个 region 对应一个段落，普通 OCR 仍按原顺序输出行。
+            var paragraph = new OcrParagraph { BoxPoints = ParseBox(region["boundingBox"]?.ToString()) };
+            bool? vertical = region["dir"]?.ToString() switch { "v" => true, "h" => false, _ => null };
+            foreach (var line in lines.OfType<JsonObject>())
             {
-                if (!int.TryParse(parts[i].Trim(), out nums[i]))
+                var text = (line["text"] as JsonValue)?.ToString();
+                if (string.IsNullOrWhiteSpace(text))
+                    continue;
+
+                var content = new OcrContent
                 {
-                    ok = false;
-                    break;
-                }
+                    Text = text,
+                    IsVertical = vertical,
+                    BoxPoints = ParseBox(line["boundingBox"]?.ToString()),
+                    Words = line["words"] is JsonArray words ? words.OfType<JsonObject>()
+                        .Where(word => word["word"] is JsonValue value && !string.IsNullOrWhiteSpace(value.ToString()))
+                        .Select(word => new OcrContent
+                        {
+                            Text = word["word"]!.ToString(),
+                            IsVertical = vertical,
+                            BoxPoints = ParseBox(word["boundingBox"]?.ToString())
+                        }).ToArray() : []
+                };
+                paragraph.Lines.Add(content);
+                ocrResult.OcrContents.Add(content);
             }
-            if (!ok)
-                continue;
-            content.BoxPoints.Add(new BoxPoint(nums[0], nums[1]));
-            content.BoxPoints.Add(new BoxPoint(nums[2], nums[3]));
-            content.BoxPoints.Add(new BoxPoint(nums[4], nums[5]));
-            content.BoxPoints.Add(new BoxPoint(nums[6], nums[7]));
+            if (paragraph.Lines.Count > 0)
+                ocrResult.Regions.Add(new OcrRegion { BoxPoints = paragraph.BoxPoints, Paragraphs = [paragraph] });
         }
 
         return ocrResult;
+    }
+
+    private static List<BoxPoint> ParseBox(string? location)
+    {
+        // 服务商按左上、右上、右下、左下返回四对坐标。坐标残缺时仍保留行文本。
+        var parts = location?.Split(',');
+        if (parts is not { Length: 8 })
+            return [];
+
+        var points = new List<BoxPoint>(4);
+        for (var i = 0; i < 8; i += 2)
+        {
+            if (!int.TryParse(parts[i], out var x) || !int.TryParse(parts[i + 1], out var y))
+                return [];
+            points.Add(new BoxPoint(x, y));
+        }
+        return BoxPoint.IsValidQuadrilateral(points) ? points : [];
     }
 
     /// <summary>

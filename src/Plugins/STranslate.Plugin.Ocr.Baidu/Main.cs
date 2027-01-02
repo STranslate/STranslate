@@ -264,16 +264,11 @@ public class Main : ObservableObject, IOcrPlugin
         ];
     }
 
-    private OcrContent CreateContent(Words_resultItem item)
+    private OcrContent CreateContent(Words_resultItem item) => new()
     {
-        var content = new OcrContent { Text = item.words };
-        foreach (var point in Converter(item.location).Where(point => point.X != 0 || point.Y != 0))
-        {
-            content.BoxPoints.Add(new BoxPoint(point.X, point.Y));
-        }
-
-        return content;
-    }
+        Text = item.words,
+        BoxPoints = item.location is { width: > 0, height: > 0 } location ? Converter(location) : []
+    };
 
     private static void AddStructuredLayout(
         OcrResult ocrResult,
@@ -296,7 +291,7 @@ public class Main : ObservableObject, IOcrPlugin
                 if (string.IsNullOrWhiteSpace(content.Text))
                     continue;
 
-                paragraph.Lines.Add(CloneContent(content));
+                paragraph.Lines.Add(content);
             }
 
             if (paragraph.Lines.Count == 0)
@@ -312,15 +307,6 @@ public class Main : ObservableObject, IOcrPlugin
         region.BoxPoints = CreateUnionBoxPoints(region.Paragraphs.Select(paragraph => paragraph.BoxPoints));
         ocrResult.Regions.Add(region);
     }
-
-    private static OcrContent CloneContent(OcrContent content) => new()
-    {
-        Text = content.Text,
-        BoxPoints = CloneBoxPoints(content.BoxPoints)
-    };
-
-    private static List<BoxPoint> CloneBoxPoints(IEnumerable<BoxPoint> points) =>
-        points.Select(point => new BoxPoint(point.X, point.Y)).ToList();
 
     private static List<BoxPoint> CreateUnionBoxPoints(IEnumerable<IReadOnlyList<BoxPoint>> boxPointGroups)
     {

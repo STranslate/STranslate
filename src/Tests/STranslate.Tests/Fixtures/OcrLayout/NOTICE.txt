@@ -1,0 +1,40 @@
+图片翻译离线回放数据
+
+HierText-50.tsv
+数据来自 Google Research 的 HierText v1.0 验证集，按 CC BY-SA 4.0 许可发布。这份改编后的标注文件使用相同许可。
+作者为 Shangbang Long、Siyang Qin、Dmitry Panteleev、Alessandro Bissacco、Yasuhisa Fujii、Michalis Raptis。
+论文为 Towards End-to-End Unified Scene Text Detection and Layout Analysis（CVPR 2022）。
+数据源 https://github.com/google-research-datasets/hiertext/blob/70b6620b2b112597d8219e11eee9773a1403827c/gt/validation.jsonl.gz
+许可 https://creativecommons.org/licenses/by-sa/4.0/
+
+筛选可读的印刷横排文字，行框为四点，顶边与水平方向夹角不超过 12°，行长为 1 到 120 个字符。
+依次取保留 4 到 16 行、至少两段且至少一段包含多行的前 50 张图。保留原图 ID、段落归属和坐标，
+按原框起点排序，将文字、数字替换为占位字符。原数据没有承诺段内行序。此文件保留的是人工标注。
+
+GapTree.tsv
+选自 hiroi-sora 的 GapTree_Sort_Algorithm 公开 OCR 输出 2、3、5、5_r、6 和 6_r。
+2 和 5_r 分别取原始 data 数组中从 0 开始的第 64～81 项和第 10～30 项，覆盖双栏正文和倾斜网页。
+数据源 https://github.com/hiroi-sora/GapTree_Sort_Algorithm/tree/281987caf36a9f5a7b40e8fcb690a7634502cab4/test
+保留坐标，替换文本，人工标注待检查的局部分组和阅读顺序。下附原作者许可。
+
+MIT License
+
+Copyright (c) 2024 hiroi-sora
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

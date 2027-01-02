@@ -45,6 +45,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="STranslate.Tests" />
         <ProjectReference Include="..\..\STranslate.Plugin\STranslate.Plugin.csproj" />
     </ItemGroup>
 

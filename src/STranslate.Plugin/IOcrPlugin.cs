@@ -142,6 +142,12 @@ public class OcrResult
 /// </summary>
 public class OcrRegion
 {
+    /// <summary>服务商返回的原始区域类型，如 TEXT 或 TABLE。</summary>
+    public string? BlockType { get; set; }
+
+    /// <summary>区域文字识别置信度，范围为 0 到 1。未提供时为空。</summary>
+    public float? RecognitionConfidence { get; set; }
+
     /// <summary>
     /// 区域内的段落集合。
     /// </summary>
@@ -158,6 +164,9 @@ public class OcrRegion
 /// </summary>
 public class OcrParagraph
 {
+    /// <summary>段落文字识别置信度，范围为 0 到 1。未提供时为空。</summary>
+    public float? RecognitionConfidence { get; set; }
+
     /// <summary>
     /// 段落内按阅读顺序排列的文本行。
     /// </summary>
@@ -174,6 +183,15 @@ public class OcrParagraph
 /// </summary>
 public class OcrContent
 {
+    /// <summary>行或词的文字识别置信度，范围为 0 到 1。未提供时为空，与分段置信度无关。</summary>
+    public float? RecognitionConfidence { get; set; }
+
+    /// <summary>原图中的文字是否竖排。服务商未指定时为空。</summary>
+    public bool? IsVertical { get; set; }
+
+    /// <summary>服务商标注的词尾或行尾断点。前缀断点记在前一个词后。</summary>
+    public OcrBreakType BreakAfter { get; set; }
+
     /// <summary>
     /// 识别出的文本内容。
     /// </summary>
@@ -183,6 +201,28 @@ public class OcrContent
     /// 文本对应的包围盒坐标点集合。
     /// </summary>
     public List<BoxPoint> BoxPoints { get; set; } = [];
+
+    /// <summary>
+    /// 可选的行内词或字，按阅读顺序排列。缺少可靠原图坐标时词框为空，行文本仍以 Text 为准。
+    /// </summary>
+    public IReadOnlyList<OcrContent> Words { get; set; } = [];
+}
+
+/// <summary>OCR 识别出的文字分隔方式。</summary>
+public enum OcrBreakType
+{
+    /// <summary>未提供。</summary>
+    None,
+    /// <summary>普通空格。</summary>
+    Space,
+    /// <summary>宽空格。</summary>
+    SureSpace,
+    /// <summary>段内折行。</summary>
+    LineWrap,
+    /// <summary>行末断词连字符。</summary>
+    Hyphen,
+    /// <summary>段落结束。</summary>
+    LineBreak
 }
 
 /// <summary>
@@ -190,6 +230,26 @@ public class OcrContent
 /// </summary>
 public class BoxPoint(float x, float y)
 {
+    /// <summary>检查四个角是否沿边依次构成非退化凸四边形。原点是合法顶点。</summary>
+    public static bool IsValidQuadrilateral(IReadOnlyList<BoxPoint> points)
+    {
+        if (points.Count != 4)
+            return false;
+
+        var sign = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            var a = points[i];
+            var b = points[(i + 1) % 4];
+            var c = points[(i + 2) % 4];
+            var cross = (b.X - a.X) * (c.Y - b.Y) - (b.Y - a.Y) * (c.X - b.X);
+            if (!float.IsFinite(cross) || cross == 0 || i > 0 && Math.Sign(cross) != sign)
+                return false;
+            sign = Math.Sign(cross);
+        }
+        return true;
+    }
+
     /// <summary>
     /// X 坐标值。
     /// </summary>

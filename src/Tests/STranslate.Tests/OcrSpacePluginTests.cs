@@ -103,6 +103,31 @@ public class OcrSpacePluginTests
         AssertBoxPoint(contents[0].BoxPoints[1], 25, 0);   // 右上
         AssertBoxPoint(contents[0].BoxPoints[2], 25, 15);  // 右下
         AssertBoxPoint(contents[0].BoxPoints[3], 0, 15);   // 左下
+        Assert.Equal(["A", "B", "C"], contents[0].Words.Select(word => word.Text));
+        AssertBoxPoint(contents[0].Words[1].BoxPoints[0], 10, 10);
+        AssertBoxPoint(contents[0].Words[1].BoxPoints[2], 15, 15);
+    }
+
+    [Fact]
+    public void BuildContentsFromLines_KeepsLineTextWhenSomeWordBoxesAreInvalid()
+    {
+        var line = new Main.Line
+        {
+            LineText = "A B C",
+            Words =
+            [
+                new() { WordText = "A", Width = 0, Height = 5 },
+                new() { WordText = "B", Left = 10, Top = 10, Width = 5, Height = 5 },
+                new() { WordText = "C", Left = float.NaN, Width = 5, Height = 5 }
+            ]
+        };
+
+        var content = Assert.Single(Main.BuildContentsFromLines([line]));
+
+        Assert.Equal("A B C", content.Text);
+        Assert.Equal("B", Assert.Single(content.Words).Text);
+        AssertBoxPoint(content.BoxPoints[0], 10, 10);
+        AssertBoxPoint(content.BoxPoints[2], 15, 15);
     }
 
     private static void AssertBoxPoint(BoxPoint point, float x, float y)

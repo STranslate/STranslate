@@ -79,12 +79,16 @@
 - 如果返回结构化分段：
   - `OcrResult.Regions` 应按服务商真实区域、段落、行填充。
   - `OcrParagraph.Lines` 内的每个 `OcrContent` 应带文本和坐标。
+  - `OcrContent.Words` 可携带按阅读顺序排列的词或字。明细不完整时保留行原文。扁平结果和结构行应共享对应词的文字与原图坐标，便于 `Auto` 匹配。
+  - `OcrContent.IsVertical` 指明横竖排，未知时保留空值。`BreakAfter` 记录词尾或行尾断点，区分空格、段内折行、连字符断词和段落结束。服务商的前缀断点可记在前一词的末尾。
+  - `OcrRegion.BlockType` 保留服务商返回的区域类型。区域、段落、行和词的 `RecognitionConfidence` 为 0～1 的可选识别置信度。宿主另行计算分段置信度。
   - `OcrParagraph.BoxPoints` 可直接返回服务商段落框；不返回时宿主会用行框求外接框。
   - `OcrRegion.BoxPoints` 可返回区域框；不返回不影响图片翻译。
 - 如果只返回扁平 `OcrContents`：
   - 每个 `OcrContent` 仍必须有坐标框，否则图片翻译无法稳定覆盖和选中。
   - 宿主会使用本地 `Smart` 分段推断段落、表格和网格项。
 - 坐标必须对应传入图片的像素空间；如服务商返回归一化坐标，插件需要用 `OcrRequest.PixelWidth` / `PixelHeight` 换算后再写入 `BoxPoints`。
+- `BoxPoint.IsValidQuadrilateral()` 可校验顺序排列的四角。原点是合法顶点，词级位置只有单点时应保留词文本并省略词框。
 - 插件侧不要把整张表格、整列列表或整页正文合成单个 `OcrContent`；这会让宿主无法恢复准确翻译粒度。
 
 ### HTTP 与流式接口

@@ -19,8 +19,12 @@
   <ItemGroup>
     <ProjectReference Include="..\MemoryBaseline\MemoryBaseline.csproj" />
     <ProjectReference Include="..\..\STranslate\STranslate.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.Baidu\STranslate.Plugin.Ocr.Baidu.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.Google\STranslate.Plugin.Ocr.Google.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.OcrSpace\STranslate.Plugin.Ocr.OcrSpace.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.Tencent\STranslate.Plugin.Ocr.Tencent.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.WeChatBuiltIn\STranslate.Plugin.Ocr.WeChatBuiltIn.csproj" />
+    <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Ocr.Youdao\STranslate.Plugin.Ocr.Youdao.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.OpenAI\STranslate.Plugin.Translate.OpenAI.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.BigModel\STranslate.Plugin.Translate.BigModel.csproj" />
     <ProjectReference Include="..\..\Plugins\STranslate.Plugin.Translate.MicrosoftBuiltIn\STranslate.Plugin.Translate.MicrosoftBuiltIn.csproj" />
@@ -29,6 +33,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Update="Fixtures\OcrLayout\*.tsv" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\Plugins\STranslate.Plugin.Translate.Youdao\TranslationResponse.cs" Link="Youdao\TranslationResponse.cs" />
   </ItemGroup>
 

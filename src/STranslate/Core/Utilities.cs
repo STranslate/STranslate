@@ -1086,6 +1086,9 @@ public class Utilities
             ProjectStructuredLayoutToContents(ocrResult);
     }
 
+    // 普通 OCR 使用段落投影。图片翻译需要区分宿主生成的段落和插件真实返回的扁平块。
+    internal sealed class ProjectedOcrParagraph : OcrContent { }
+
     private static void ProjectStructuredLayoutToContents(OcrResult ocrResult)
     {
         foreach (var paragraph in ocrResult.Regions.SelectMany(region => region.Paragraphs))
@@ -1094,9 +1097,13 @@ public class Utilities
             if (lines.Count == 0)
                 continue;
 
-            ocrResult.OcrContents.Add(new OcrContent
+            ocrResult.OcrContents.Add(new ProjectedOcrParagraph
             {
                 Text = JoinOcrLines(lines),
+                RecognitionConfidence = paragraph.RecognitionConfidence,
+                IsVertical = lines.All(line => line.IsVertical == lines[0].IsVertical) ? lines[0].IsVertical : null,
+                BreakAfter = lines[^1].BreakAfter,
+                Words = lines.Count == 1 ? lines[0].Words : [],
                 BoxPoints = paragraph.BoxPoints.Count > 0
                     ? CloneBoxPoints(paragraph.BoxPoints)
                     : UnionBoxPoints(lines.Select(line => line.BoxPoints).ToList())

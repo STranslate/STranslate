@@ -8,7 +8,7 @@
 
 ## 关键入口
 - `STranslate/ViewModels/ImageTranslateWindowViewModel.cs`
-  - `ExecuteAsync(Bitmap)`：图片翻译窗口主执行命令。
+  - `ExecuteAsync` 接收截图或导入的位图，处理当前图片时传空参数。显式重试先使 OCR 快照失效，再从窗口原图构造请求。
   - `ApplyLayoutAnalysis(OcrResult)`：按分段模式生成 `OcrLayoutBlock`。
   - `ImageTranslateRenderer.CreateTranslatedOverlay(...)`：生成译文矢量绘制文档和原图坐标系中的选择框。
   - `RefreshSelectableOcrWords()`：在原文标注图和矢量译文视图之间切换图片文本选中数据源。
@@ -37,17 +37,17 @@
 
 ## 从入口到结果
 1. 入口来自主窗口图片翻译命令、图片翻译窗口导入文件、剪贴板图片、重新执行或窗口内截图。
-2. 主窗口图片翻译入口会先关闭已打开的图片翻译独立窗口或精简窗口，再截图，避免把旧结果截入新图片。
+2. 主窗口图片翻译入口会先隐藏已打开的图片翻译独立窗口或精简窗口，再截图，避免把旧结果截入新图片。
 3. `IScreenshot.GetScreenshotCaptureAsync()` 调用 `ScreenGrabber.CaptureWithRegionAsync`，截图时即回传选区物理坐标；精简窗口优先按该坐标贴回选区，仅异常情况下回退到光标附近定位。
 4. `Settings.ImageTranslateWindowMode` 决定使用 `ImageTranslateWindow` 还是 `ImageTranslateCompactWindow` 承载同一个 `ImageTranslateWindowViewModel`。
 5. `ImageTranslateWindowViewModel.ExecuteAsync(bitmap)` 清空旧状态，按本次画质生成冻结的 `_sourceImage` 并显示原图。BMP、PNG 直接复制像素，JPEG 复制原有画质的解码结果。OCR 请求单独按当前格式编码。重试与 [OCR 窗口](flow-ocr-image.md#ocr-窗口执行) 共用转换逻辑。
 6. `RefreshOcrEngines()` 让图片翻译窗口的选中项和本次执行使用同一个 OCR 实例。配置了专用服务时只使用该服务，即使它在主列表中已禁用。初始化失败、查询坐标能力抛错或不支持坐标时停止识别并保留选择，用户可以重试或手动切换。展开下拉框时才逐个查询其他候选的 `SupportBoxPoints()`。只有未指定专用服务时，才自动选择已启用且支持坐标的 OCR 服务。
 7. 宿主用真实图片尺寸构造 `OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height)`，插件必须返回图片像素坐标 `BoxPoints`。
-8. OCR 返回后调用 `Utilities.PrepareOcrResult()`；如果插件只填充结构化 `Regions`，宿主会投影出兼容的 `OcrContents`。
-9. `OcrWordBuilder.CreateFromLayoutBlocks()` 使用布局块保留的原始 OCR 内容生成原文选区，分段之间保留换行。
-10. `ApplyLayoutAnalysis()` 生成 `OcrLayoutBlock`。[OcrAnnotation](../STranslate/Helpers/OcrAnnotation.cs) 保存分段后的原文框坐标，首次显示标注图时才绘制，重复切换复用同一张图。重试、换图和关闭窗口时清除旧标注。翻译完成后将布局块投影回 `OcrResult.OcrContents` 生成结果文本。
+8. `ImageTranslateOcrSnapshot` 深复制插件成功返回的文本、区域、段落、行、词及坐标，保留扁平结果与结构行共享的对象关系。`Utilities.PrepareOcrResult()` 对只有 `Regions` 的结果投影出兼容的 `OcrContents`。开启自动复制时仅在新识别成功后写入剪贴板。
+9. `ApplyLayoutAnalysis()` 从快照生成 `OcrLayoutBlock`。[OcrAnnotation](../STranslate/Helpers/OcrAnnotation.cs) 保存原文框坐标，首次显示标注图时才绘制，重复切换复用同一张图。重排、重试、换图和关闭窗口时清除旧标注。
+10. `OcrWordBuilder.CreateFromLayoutBlocks()` 使用布局块保留的原始 OCR 内容生成原文选区，分段之间保留换行。
 11. 获取 `TranslateService.ImageTranslateService`，该服务必须是 `ITranslatePlugin`，词典类服务不会进入图片翻译翻译列表。
-12. 整张图片在 OCR 请求前固定规则、源/目标语言和检测配置快照。布局分块后经 `DirectTranslationRunner` 各自后台替换，检查非空，再把同一请求文本交给语言检测和翻译插件；规则不会跨布局块匹配，也不会修改已经发给 OCR 的图片。语言识别失败时使用配置的回退语种继续翻译，与替换翻译入口一致，关闭前置替换时也遵循此策略。成功译文经 `ImageTranslateTextOverlayLayout.NormalizeOverlayText()` 收敛空白后回写对应 block。
+12. 整张图片在 OCR 请求前固定规则、源/目标语言和检测配置快照。布局分块后经 `DirectTranslationRunner` 各自后台替换，检查非空，再把同一请求文本交给语言检测和翻译插件；规则不会跨布局块匹配，也不会修改已经发给 OCR 的图片。语言识别失败时使用配置的回退语种继续翻译，与替换翻译入口一致，关闭前置替换时也遵循此策略。成功译文经 `ImageTranslateTextOverlayLayout.NormalizeOverlayText()` 收敛空白，保存在原始块到译文的映射中。`ApplyTranslationResult()` 创建显示副本并从选择文字生成全文。
 13. `CreateTranslationResult()` 只绘制成功块的译文覆盖，但独立合并全部块的选择数据：成功块使用译文坐标，预处理错误、空结果或插件失败的块保留 OCR 原文和原始坐标，全部失败仍可选择原文。顺序和全文索引统一重建，精简窗口和贴图的复制全文也保留失败块。失败在结束后汇总提示一次；预处理错误按规则 ID 和错误类型去重，并附一条稳定选取的本地化规则名称及具体原因（如超时、输出超限或正则位置）。每个绘制项保存覆盖背景、裁剪范围、阴影和 `FormattedText`；选择框保持原图像素坐标，不再创建超采样结果位图。
 14. `ImageZoom` 在同一个 Viewbox 内按“原图 → 矢量译文 Overlay → 文字选择高亮”绘制，图片缩放、拖动和 DPI 变换会同步作用于三层。
 15. `Settings.IsImTranShowingAnnotated` 控制显示标注图还是原图加译文 Overlay；图片文本选中同步切换为原文块或译文块。
@@ -56,7 +56,8 @@
 ## 窗口模式
 - 设置 → 通用 → 立即翻译提供独立开关：切换图片翻译 OCR 服务、翻译服务、语言和分段后立即重新翻译，默认开启，关闭后沿用手动重新执行的行为。
 - 语言开关覆盖 `ImageTranslateOcrLanguage`、`ImageTranslateSourceLang` 和 `ImageTranslateTargetLang`；分段开关对应 `LayoutAnalysisMode`。独立窗口与精简窗口共用 ViewModel，因此都适用。
-- 自动重新执行复用当前原图，重新完成 OCR、分段与翻译；没有图片、正在执行或 ViewModel 已释放时不触发。切换标注/译文显示不触发请求。
+- 自动重新执行仅在窗口持有图片且空闲时触发。分段变化复用 OCR 快照重排，翻译服务或翻译语种变化复用当前分块。切换标注与译文只更新显示。手动重试和换图始终重新识别。
+- 每次执行校验 OCR 服务与插件实例、识别语种、图像质量、模板 ID 及正文指纹。任一变化都会重新识别。原服务失效时阻止自动把旧图交给另一兜底服务。快照仅属于当前窗口，取消、换图或释放时清理。迟到的旧请求无法覆盖新图。
 - `Standalone` 保留可缩放、可调整大小的独立窗口，可在设置中选择。
 - `Compact` 是默认模式，使用无标题、不可缩放、非任务栏、**完全透明**窗口，窗口本身无背景色；屏幕上只看到截图内容 + 悬浮按钮条（按钮条自带半透明胶囊背景）。
 - 精简窗口的图片始终钉在截图选区的物理屏幕位置（贴图位置不变铁律）；按钮条作为悬浮额外内容，根据空间自动选择位置：
@@ -77,23 +78,37 @@
 - `PinnedCaptureCoordinator` 使用非排队门控：截图进行中再次触发会直接忽略；截图前关闭贴图右键菜单并 cloak 所有贴图，截图结束后统一恢复。
 
 ## 分段模式
-- `Auto`：默认模式。OCR 返回结构化 `Regions` 时使用 Provider 段落；没有结构化分段时回退 `Smart`。
+- `Auto` 默认启用。按原图坐标与文本核对服务商段落覆盖的行或词。采用可信段落，未覆盖行、重复归属、明显跨栏或行距异常的部分交给 `Smart`。只有段落框时也能保留整段位置。
 - `Provider`：只使用服务商结构化 `Regions -> Paragraphs -> Lines`；缺失结构化分段时退化为 `NoMerge`，不自行猜段落。
-- `Smart`：本地智能分段。适用于只返回扁平 `OcrContents` 但有坐标框的 OCR。
-- `NoMerge`：保留 OCR 原始块，适合用户希望逐块翻译或服务商块已经足够稳定的场景。
-- 无有效坐标：跳过智能分段，保留 OCR 返回文本；图片翻译无法可靠生成覆盖框和图片文本选中框。
+- `Smart` 对插件原始块做本地分段。`NoMerge` 按原始块逐块翻译。插件只返回结构化数据时，两种模式都从原始行开始处理，跳过宿主为普通 OCR 合成的段落投影。
+- 缺少有效坐标的文字保留在翻译结果和复制全文中，跳过对应位置的覆盖绘制与鼠标命中。
 
 ## Smart 分段策略
-`Smart` 只在宿主内部生效，不改变插件接口和外部枚举。
 
-1. `BuildLineSegments()` 先按 Y 位置恢复视觉行，并按横向间距拆成行内 segment。
-2. 表格/网格上下文会提前参与视觉行拆分：多行重复列起点、表格式行距和足够列跨度同时满足时，列边界优先于普通行内碎片合并，避免 `File Explorer Add-ons File Locksmith` 这类同一行跨单元格误合并。
-3. 小图标、符号、图标色块等前置装饰不会单独拆开，仍和后续文本组成同一个功能项。
-4. `BuildLayoutRegions()` 按列/区域相似度聚合，避免不同栏之间链式吞并。
-5. `AnalyzeRegion()` 在 region 内合并 paragraph；普通段落、PDF 连续行、多列正文和英文断词续行继续使用原段落合并规则。
-6. 表格/网格 region 会被识别为 `TableLike`：至少多行、多列、多个视觉行有横向 peers，并且列左边缘或中心点在多行重复对齐。
-7. `TableLike` region 内禁止跨视觉行继续追加为同一 paragraph，所以功能列表、表格单元格默认按每个视觉行/单元项独立翻译。
-8. 单个 OCR 块内如果包含从首行开始、连续递增的编号列表（如 `1.`、`2.`、`3.`），会按编号恢复为独立条目；条目自身的换行续文仍保留在同一分段。普通多行正文和不连续数字行不会触发该拆分。
+1. 沿原始四边形的文字基线分组，把每组投影到阅读方向。竖排内容从上到下读取，列从右向左。分析使用投影坐标，图片覆盖、选区仍使用原图像素。
+2. 先建立视觉行，记录同行候选、菜单和跨行重复的留白。保留表格单元格之间的间隙，在各单元内谨慎合并词与前置图标。遇到行内字词框时，先核对其文字和位置，缺字或标点不一致时保留原行。
+3. [GapTree](../STranslate/Core/GapTree.cs) 接收行段及其矩形。扫描相邻行的空白交集，得到有限起止行的竖切线。相邻切线围出的栏在上下行间延续或分叉，形成布局树。按前序遍历各区，同级区按左边缘排列。这样通栏标题先于栏内正文，左栏及其子栏先于右栏。
+4. `OcrParagraphAnalyzer.cs` 沿区域内的相邻行记录段落边界。行高、间距、缩进和断词共同决定能否续行。服务商明确的 `LineBreak`、菜单、表格单元格和新列表项提供分隔依据。遇到 `LineWrap` 或 `Hyphen` 时保留续行提示。
+5. 对孤立行分别检查与上段末行、下段首行的对齐和间距。两个方向都有依据时保留独立，禁止跨区修正。最后检查段内标题、缩进和短尾行后的分界，按连续行范围生成原文块，并保留来源、行号和原图框。
+
+算法参考 [GapTree 布局树](https://github.com/hiroi-sora/GapTree_Sort_Algorithm/tree/281987caf36a9f5a7b40e8fcb690a7634502cab4)和 [Umi-OCR 段内分析](https://github.com/hiroi-sora/Umi-OCR/blob/83173efc4f4453b41223ea96d63d44534bf0505c/UmiOCR-data/py_src/ocr/tbpu/parser_tools/paragraph_parse.py)。
+
+## 分段回放
+
+修改同行合并、分栏或段落规则后，在 `src` 目录运行离线回放。详细日志会列出每张图的分组、误合并、误拆分、逆序和耗时。
+
+```powershell
+dotnet test Tests/STranslate.Tests/STranslate.Tests.csproj -c Debug --filter FullyQualifiedName~OcrLayoutReplayTests --logger "console;verbosity=detailed"
+```
+
+回放固定脱敏文字和原图坐标，检查每行恰好输出一次。异段行被分到同一块计为误合并，同段行被分到不同块计为误拆分。F1 按同段行对计算。样本来源、筛选条件和许可见[数据说明](../Tests/STranslate.Tests/Fixtures/OcrLayout/NOTICE.txt)。
+
+| 仓库样本 | 检查范围 | 引入 GapTree 和双向修正后的结果 |
+| --- | --- | --- |
+| HierText-50 | 50 张图片的 530 行人工标注，仅评估分组 | 保留 530 行，误合并 42 对，误拆分 104 对，F1 为 66.20% |
+| GapTree | 6 份样本共 256 行，其中 64 行标注了分组与顺序，另查侧栏 14 对标题和按钮 | 保留 256 行，标注区误合并、误拆分和逆序均为 0 |
+
+重构时另取同一验证集后续 100 张图片复核。合计 150 张、1529 行，误合并从 359 对降至 326 对，误拆分从 466 对降至 454 对，F1 从 59.10% 升至 60.92%。仓库内的回放命令仅使用上表两份样本。
 
 ## 结构化 OCR 与插件契约
 图片翻译对 OCR 插件的要求比普通 OCR 更高：
@@ -103,11 +118,15 @@
 - 可以只返回扁平 `OcrResult.OcrContents`，宿主会用 `Smart` 分段。
 - 如果服务商能返回区域/段落/行，插件应填充 `OcrResult.Regions`。
 - 内置百度 OCR 使用 `paragraph=true` 获取 `paragraphs_result.words_result_idx`，再把对应 `words_result` 行组装成 `OcrRegion -> OcrParagraph -> OcrContent`。
+- Google 根据 `fullTextAnnotation` 的块、段落和字符换行标记恢复行。与 `textAnnotations` 同时存在时复用对应的词，局部结构冲突时由扁平结果补足。
+- 腾讯 `GeneralBasicOCR` 读取 `AdvancedInfo` 中的 `Parag.ParagNo`，连续同号行组成段落。缺号和损坏的扩展信息会中断当前段落。`GeneralAccurateOCR` 沿用扁平行。
+- 微信内置 OCR 优先使用 `SinglePos` 的有效四角，缺失时回退到行矩形。`OneResult` 提供字级文字与可用的原图坐标。
+- 有道把每个 `region` 映射为一段，保留各行、字框与排版方向。OCR.Space 保留原行及词框。两者都提供扁平行供普通 OCR 使用。
 - `OcrResult.OcrContents` 仍是兼容旧插件和旧调用链的扁平结果；结构化插件可以同时填充它，也可以只填充 `Regions`。
 - 如服务商返回归一化坐标，插件需要使用 `OcrRequest.PixelWidth` / `PixelHeight` 换算成图片像素坐标后再写入 `BoxPoints`。
 - 插件不要按屏幕缩放或窗口缩放改写坐标；图片翻译使用图片自身的像素坐标。
 
-`Auto` 模式下，结构化 OCR 的 Provider 段落优先级高于本地 `Smart`，所以插件返回的 `Regions` 会直接影响分段粒度。插件侧应尽量让 `Paragraphs` 表示真实语义段落或表格单元项，而不是把整列/整表合成一个 paragraph。
+插件可以给行填写 `OcrContent.Words`。若插件的扁平结果是词级框，结构行里的词应与扁平词使用相同文本和坐标，方便 `Auto` 识别同一来源。建议把每个语义段落或表格单元项作为一个 `OcrParagraph`。
 
 ## 译文覆盖策略
 - 结果视图保留原始截图作为 `ImageZoom.Source`，由单个 retained-mode `ImageTranslateOverlay` 控件绘制全部译文；不为每个文本块创建独立 WPF 控件，也不生成常驻结果位图。
@@ -125,6 +144,7 @@
 ## 图片文本选中
 - `ImageZoom` 使用 `OcrWords` 模拟图片上的文本选中。
 - 标注图显示时，`OcrWords` 来自原始 OCR 坐标和原文文本。
+- `SourceLineIndices` 记录各来源词所在的视觉行。原文选择沿用分段器确定的顺序，字符框按原四边形插值得到，避免用屏幕纵坐标打乱竖排和倾斜行。
 - 译文先保留文本、视觉行范围和行框，命中或拖选时才计算并缓存相关行的字符框。跨行拖选时完整覆盖的中间行直接使用行框。复制全文保留裁剪掉的文字，无需计算字符框。贴图独立保存选择状态和字符框缓存。
 - 鼠标拖动可按字符选中；在文字上双击会选中当前视觉行，自动换行的译文只选中点击所在行。
 - 未选择文字时复制图片继续使用原图；“保存图片”按原图分辨率导出当前图片显示内容：标注模式保存 OCR 标注图，译文模式临时栅格化原图与译文 Overlay。文字选择高亮、窗口缩放和工具栏不会进入导出结果，临时位图也不会由 ViewModel 常驻持有。
@@ -148,8 +168,8 @@
 - 图片翻译 OCR 服务未配置：`Helper.PromptConfigureService()` 弹出配置提示并定位到 `OcrPage`。
 - 图片翻译翻译服务未配置：窗口内 `_snackbar.ShowWarning("NoTranslateService")`。
 - OCR 失败、翻译异常或运行时异常：窗口内 Snackbar 提示，日志写入 `ImageTranslateWindowViewModel` logger。
-- 语言检测失败：当前 block 跳过翻译并提示 `LanguageDetectionFailed`。
-- 用户取消执行：捕获 `TaskCanceledException`，当前实现不额外弹提示。
+- 语言检测失败后提示 `LanguageDetectionFailed`，按配置的回退语言继续翻译。
+- 用户取消、换图或关闭窗口时取消在途操作，忽略迟到结果。
 
 ## 内存与生命周期
 图片翻译窗口的内存释放主要涉及窗口视觉树、消息提示控件和 ViewModel 所有权。精简窗口与独立窗口都使用独立 DI scope，并在关闭时显式拆解各自的长生命周期持有链：
@@ -194,13 +214,20 @@
 - `STranslate/Core/PinnedWindowController.cs`
 - `STranslate/Views/PinnedImageTranslateWindow.xaml`
 - `STranslate/Core/OcrLayoutAnalyzer.cs`
+- `STranslate/Core/GapTree.cs`
+- `STranslate/Core/OcrLayoutPreprocessor.cs`
+- `STranslate/Core/OcrParagraphAnalyzer.cs`
+- `STranslate/Core/OcrReadingBox.cs`
 - `STranslate/Core/OcrLayoutBlock.cs`
+- `STranslate/Core/ImageTranslateOcrSnapshot.cs`
 - `STranslate/Core/ImageTranslateTextOverlayLayout.cs`
 - `STranslate/Core/LayoutAnalysisModeJsonConverter.cs`
 - `STranslate/Services/OcrService.cs`
 - `STranslate/Services/TranslateService.cs`
 - `STranslate.Plugin/IOcrPlugin.cs`
 - `Tests/STranslate.Tests/OcrLayoutAnalyzerTests.cs`
+- [OcrLayoutReplayTests.cs](../Tests/STranslate.Tests/OcrLayoutReplayTests.cs) 和[分段回放](#分段回放)
+- `Tests/STranslate.Tests/ImageTranslateOcrCacheTests.cs`
 - `Tests/STranslate.Tests/ImageTranslateTextOverlayLayoutTests.cs`
 - `Tests/STranslate.Tests/ImageTranslateOverlayTests.cs`
 - `Tests/STranslate.Tests/PinnedImageTranslateTests.cs`
@@ -208,7 +235,7 @@
 - `Tests/STranslate.Tests/SnackbarLifecycleTests.cs`
 
 ## 常见改动任务
-- 调整图片翻译分段逻辑或表格/网格误合并：优先改 `OcrLayoutAnalyzer`，并补 `OcrLayoutAnalyzerTests`。
+- 排查误合并时，同行碎片与重复结构看 `OcrLayoutPreprocessor.cs`，分栏和阅读顺序看 `GapTree.cs`，段落续行与分界看 `OcrParagraphAnalyzer.cs`，服务商与扁平结果的对应关系看 `OcrLayoutAnalyzer.cs`。用 `OcrLayoutAnalyzerTests` 和 `OcrLayoutReplayTests` 复核。
 - 调整译文覆盖大小、裁剪、擦除范围或主题颜色：改 `ImageTranslateTextOverlayLayout`，并补 `ImageTranslateTextOverlayLayoutTests`。
 - 接入服务商结构化 OCR：插件填充 `OcrResult.Regions`，并确保每个 `OcrContent` 有图片像素坐标 `BoxPoints`。
 - 调整图片翻译 OCR 候选服务时，检查 `OcrService.SupportsBoxPoints()` 和 `GetImageTranslateOcrServices()`。

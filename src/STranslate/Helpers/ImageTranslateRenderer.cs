@@ -124,12 +124,11 @@ internal static class ImageTranslateRenderer
             {
                 var overlay = CreateTranslatedOverlay([block], overlayTheme);
                 items.AddRange(overlay.Items);
-                groups.Add(overlay.SelectableWords);
+                groups.Add(OcrWordBuilder.WordsOrText(overlay.SelectableWords, block.Text));
             }
             else
             {
-                groups.Add(OcrWordBuilder.CreateFromOcrContents(
-                    block.SourceContents.Count > 0 ? block.SourceContents : [block.ToOcrContent()]));
+                groups.Add(OcrWordBuilder.CreateFromLayoutBlock(block));
             }
         }
         return new(items, OcrWordBuilder.CreateIndexedCollectionFromGroups(groups, separateParagraphs: true));

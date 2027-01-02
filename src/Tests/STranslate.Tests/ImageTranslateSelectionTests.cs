@@ -16,6 +16,29 @@ public class ImageTranslateSelectionTests
     private static readonly string FullText = $"原文{Environment.NewLine}{Translation}";
 
     [Fact]
+    public void UnlocatedBlocksRemainInFullTextBeforeAndAfterTranslation()
+    {
+        WpfUiCollection.Run(() =>
+        {
+            var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(
+                [new OcrContent { Text = "第一行" }, new OcrContent { Text = "第二行" }], LayoutAnalysisMode.Auto);
+            var original = CreateZoom(OcrWordBuilder.CreateFromLayoutBlocks(blocks));
+            original.SelectAllText();
+            Assert.Equal($"第一行{Environment.NewLine}第二行", original.SelectedText);
+
+            blocks[0].Text = "译文";
+            var result = ImageTranslateRenderer.CreateTranslationResult(blocks,
+                new HashSet<OcrLayoutBlock> { blocks[0] }, ImageTranslateOverlayTheme.Light);
+
+            Assert.Empty(result.Items);
+            Assert.All(result.SelectableWords, word => Assert.True(word.BoundingBox.IsEmpty));
+            var translated = CreateZoom(result.SelectableWords);
+            translated.SelectAllText();
+            Assert.Equal($"译文{Environment.NewLine}第二行", translated.SelectedText);
+        });
+    }
+
+    [Fact]
     public void DoubleClickSelectsOnlyTheWrappedVisualLine()
     {
         WpfUiCollection.Run(() =>

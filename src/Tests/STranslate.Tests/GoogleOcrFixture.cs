@@ -2,7 +2,7 @@ using STranslate.Plugin;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Reflection;
-using Google = STranslate.Plugin.Ocr.Google;
+using GoogleOcr = STranslate.Plugin.Ocr.Google;
 using ServiceProxy = STranslate.Tests.OpenAIModelDiscoveryTests.ServiceProxy;
 
 namespace STranslate.Tests;
@@ -26,16 +26,16 @@ internal static class GoogleOcrFixture
         return bytes;
     }
 
-    internal static Google.Main CreatePlugin(IHttpService http, string url = "http://127.0.0.1/")
+    internal static GoogleOcr.Main CreatePlugin(IHttpService http, string url = "http://127.0.0.1/")
     {
         var context = DispatchProxy.Create<IPluginContext, ServiceProxy>();
         ((ServiceProxy)(object)context).Handler = (method, _) => method.Name switch
         {
             "get_HttpService" => http,
-            nameof(IPluginContext.LoadSettingStorage) => new Google.Settings { Url = url, ApiKey = ApiKey },
+            nameof(IPluginContext.LoadSettingStorage) => new GoogleOcr.Settings { Url = url, ApiKey = ApiKey },
             _ => throw new NotSupportedException(method.Name)
         };
-        var plugin = new Google.Main();
+        var plugin = new GoogleOcr.Main();
         plugin.Init(context);
         return plugin;
     }

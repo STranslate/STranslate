@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Windows.Controls;
 
 namespace STranslate.Plugin.Ocr.Tencent;
@@ -79,10 +80,11 @@ public class Main : ObservableObject, IOcrPlugin
     {
         var ocrResult = new OcrResult();
         var base64Str = Convert.ToBase64String(request.ImageData);
+        var action = Settings.Action;
 
         // 1. 构造 body
         string body;
-        if (Settings.Action == TencentOCRAction.GeneralBasicOCR)
+        if (action == TencentOCRAction.GeneralBasicOCR)
         {
             var target = LangConverter(request.Language)
                 ?? throw new Exception($"unsupportted language[{request.Language}]");
@@ -97,7 +99,6 @@ public class Main : ObservableObject, IOcrPlugin
         var host = Url.Replace("https://", "");
         var contentType = "application/json; charset=utf-8";
         var timestamp = ((int)DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalSeconds).ToString();
-        var action = Settings.Action.ToString();
         var auth = GetAuth(Settings.SecretId, Settings.SecretKey, host, contentType, timestamp, body);
 
         var options = new Options
@@ -108,7 +109,7 @@ public class Main : ObservableObject, IOcrPlugin
                 { "Host", host },
                 { "X-TC-Timestamp", timestamp },
                 { "X-TC-Version", Version },
-                { "X-TC-Action", action },
+                { "X-TC-Action", action.ToString() },
                 { "X-TC-Region", Region },
                 { "X-TC-Token", "" },
                 { "X-TC-RequestClient", "SDK_NET_BAREBONE" },
@@ -118,27 +119,139 @@ public class Main : ObservableObject, IOcrPlugin
 
         // 3. POST（传字符串 body，保证签名与实际 body 一致）
         var resp = await Context.HttpService.PostAsync(Url, body, options, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(resp))
             throw new Exception("请求结果为空");
 
-        // 4. 解析
-        var parsedData = JsonSerializer.Deserialize<Root>(resp)
-            ?? throw new Exception($"反序列化失败: {resp}");
-
-        // 判断是否出错
-        if (parsedData.Response.Error != null)
-            return ocrResult.Fail(parsedData.Response.Error.Message);
-
-        // 提取内容
-        foreach (var item in parsedData.Response.TextDetections)
+        Response? response;
+        try
         {
-            var content = new OcrContent { Text = item.DetectedText };
-            foreach (var pg in item.Polygon)
-                content.BoxPoints.Add(new BoxPoint(pg.X, pg.Y));
-            ocrResult.OcrContents.Add(content);
+            response = JsonSerializer.Deserialize<Root>(resp)?.Response;
+        }
+        catch (JsonException)
+        {
+            return ocrResult.Fail("腾讯 OCR 响应格式无效");
+        }
+        if (response == null)
+            return ocrResult.Fail("腾讯 OCR 响应格式无效");
+        if (response.Error is { } error)
+        {
+            // 服务端消息可能带有原始请求内容，仅显示符合腾讯错误码格式的短标识。
+            var code = error.Code;
+            return ocrResult.Fail(code is { Length: > 0 and <= 64 } &&
+                Regex.IsMatch(code, @"\A[A-Z][a-zA-Z0-9]*(\.[A-Z][a-zA-Z0-9]*)*\z")
+                ? $"腾讯 OCR 请求失败（错误码 {code}）" : "腾讯 OCR 请求失败");
         }
 
+        ocrResult.Language = response.Language ?? string.Empty;
+        var region = new OcrRegion();
+        int? previousNumber = null;
+        foreach (var item in response.TextDetections ?? [])
+        {
+            if (item == null)
+            {
+                previousNumber = null;
+                continue;
+            }
+
+            var content = new OcrContent
+            {
+                Text = item.DetectedText ?? string.Empty,
+                RecognitionConfidence = Confidence(item.Confidence),
+                BoxPoints = ReadBox(item.Polygon),
+                Words = ReadWords(item.Words, item.WordCoordPoint)
+            };
+            ocrResult.OcrContents.Add(content);
+
+            // 通用版只合并连续的同号行，缺号行仍按原序交给宿主局部分段。
+            if (action != TencentOCRAction.GeneralBasicOCR)
+                continue;
+
+            var number = GetParagraphNumber(item.AdvancedInfo);
+            if (number.HasValue && !string.IsNullOrWhiteSpace(content.Text))
+            {
+                if (number != previousNumber)
+                    region.Paragraphs.Add(new OcrParagraph());
+                region.Paragraphs[^1].Lines.Add(content);
+                previousNumber = number;
+            }
+            else
+                previousNumber = null;
+        }
+
+        if (region.Paragraphs.Count > 0)
+            ocrResult.Regions.Add(region);
         return ocrResult;
+    }
+
+    private static float? Confidence(JsonElement field) =>
+        field.ValueKind == JsonValueKind.Number && field.TryGetSingle(out var value) && value is >= 0 and <= 100
+            ? value / 100 : null;
+
+    private static IReadOnlyList<OcrContent> ReadWords(JsonElement words, JsonElement boxes)
+    {
+        if (words.ValueKind != JsonValueKind.Array || words.GetArrayLength() == 0)
+            return [];
+
+        // 只有按序一一对应的 WordCoordinate 是原图字框。ItemPolygon 属于旋转纠正后的图像。
+        var aligned = boxes.ValueKind == JsonValueKind.Array && boxes.GetArrayLength() == words.GetArrayLength();
+        var result = new List<OcrContent>(words.GetArrayLength());
+        for (var i = 0; i < words.GetArrayLength(); i++)
+        {
+            var word = words[i];
+            if (word.ValueKind != JsonValueKind.Object || !word.TryGetProperty("Character", out var character) ||
+                character.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(character.GetString()))
+                continue;
+
+            result.Add(new OcrContent
+            {
+                Text = character.GetString()!,
+                RecognitionConfidence = word.TryGetProperty("Confidence", out var value) ? Confidence(value) : null,
+                BoxPoints = aligned && boxes[i].ValueKind == JsonValueKind.Object &&
+                    boxes[i].TryGetProperty("WordCoordinate", out var box) ? ReadBox(box) : []
+            });
+        }
+        return result;
+    }
+
+    private static List<BoxPoint> ReadBox(JsonElement polygon)
+    {
+        if (polygon.ValueKind != JsonValueKind.Array || polygon.GetArrayLength() != 4)
+            return [];
+        var points = new List<BoxPoint>(4);
+        foreach (var point in polygon.EnumerateArray())
+        {
+            if (point.ValueKind != JsonValueKind.Object ||
+                !point.TryGetProperty("X", out var x) || x.ValueKind != JsonValueKind.Number || !x.TryGetSingle(out var left) ||
+                !point.TryGetProperty("Y", out var y) || y.ValueKind != JsonValueKind.Number || !y.TryGetSingle(out var top))
+                return [];
+            points.Add(new BoxPoint(left, top));
+        }
+        return BoxPoint.IsValidQuadrilateral(points) ? points : [];
+    }
+
+    private static int? GetParagraphNumber(JsonElement info)
+    {
+        // AdvancedInfo 是嵌套的 JSON 字符串。扩展字段损坏只影响当前行的段落归属。
+        var json = info.ValueKind == JsonValueKind.String ? info.GetString() : null;
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("Parag", out var paragraph) &&
+                paragraph.ValueKind == JsonValueKind.Object && paragraph.TryGetProperty("ParagNo", out var number) &&
+                int.TryParse(number.ToString(), out var value) && value >= 0)
+                return value;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -248,22 +361,19 @@ public class Main : ObservableObject, IOcrPlugin
     #region Response DTO
 
 #pragma warning disable IDE1006 // 命名样式
-    public class PolygonItem
-    {
-        [JsonPropertyName("X")] public int X { get; set; }
-
-        [JsonPropertyName("Y")] public int Y { get; set; }
-    }
-
     public class TextDetectionsItem
     {
         [JsonPropertyName("DetectedText")] public string DetectedText { get; set; } = string.Empty;
 
-        [JsonPropertyName("Confidence")] public int Confidence { get; set; }
+        [JsonPropertyName("Confidence")] public JsonElement Confidence { get; set; }
 
-        [JsonPropertyName("Polygon")] public List<PolygonItem> Polygon { get; set; } = [];
+        [JsonPropertyName("Polygon")] public JsonElement Polygon { get; set; }
 
-        [JsonPropertyName("AdvancedInfo")] public string AdvancedInfo { get; set; } = string.Empty;
+        [JsonPropertyName("Words")] public JsonElement Words { get; set; }
+
+        [JsonPropertyName("WordCoordPoint")] public JsonElement WordCoordPoint { get; set; }
+
+        [JsonPropertyName("AdvancedInfo")] public JsonElement AdvancedInfo { get; set; }
     }
 
     public class Error
@@ -286,7 +396,7 @@ public class Main : ObservableObject, IOcrPlugin
 
     public class Root
     {
-        [JsonPropertyName("Response")] public Response Response { get; set; } = new();
+        [JsonPropertyName("Response")] public Response? Response { get; set; }
     }
 #pragma warning restore IDE1006 // 命名样式
 

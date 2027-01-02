@@ -222,15 +222,27 @@ public class Main : ObservableObject, IOcrPlugin
             var minTop = float.MaxValue;
             var maxRight = float.MinValue;
             var maxBottom = float.MinValue;
+            var words = new List<OcrContent>(line.Words.Count);
             foreach (var word in line.Words)
             {
-                if (word.Width <= 0 || word.Height <= 0)
+                var right = word.Left + word.Width;
+                var bottom = word.Top + word.Height;
+                if (!float.IsFinite(word.Left) || !float.IsFinite(word.Top) ||
+                    !float.IsFinite(right) || !float.IsFinite(bottom) || right <= word.Left || bottom <= word.Top)
                     continue;
 
                 minLeft = Math.Min(minLeft, word.Left);
                 minTop = Math.Min(minTop, word.Top);
-                maxRight = Math.Max(maxRight, word.Left + word.Width);
-                maxBottom = Math.Max(maxBottom, word.Top + word.Height);
+                maxRight = Math.Max(maxRight, right);
+                maxBottom = Math.Max(maxBottom, bottom);
+                if (!string.IsNullOrWhiteSpace(word.WordText))
+                {
+                    words.Add(new OcrContent
+                    {
+                        Text = word.WordText,
+                        BoxPoints = Box(word.Left, word.Top, right, bottom)
+                    });
+                }
             }
 
             // 所有词坐标无效时仅保留行文本
@@ -243,18 +255,16 @@ public class Main : ObservableObject, IOcrPlugin
             contents.Add(new OcrContent
             {
                 Text = line.LineText.Trim(),
-                BoxPoints =
-                [
-                    new BoxPoint(minLeft, minTop),      // 左上
-                    new BoxPoint(maxRight, minTop),     // 右上
-                    new BoxPoint(maxRight, maxBottom),  // 右下
-                    new BoxPoint(minLeft, maxBottom)    // 左下
-                ]
+                BoxPoints = Box(minLeft, minTop, maxRight, maxBottom),
+                Words = words
             });
         }
 
         return contents;
     }
+
+    private static List<BoxPoint> Box(float left, float top, float right, float bottom) =>
+        [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
 
     #region Response DTO
 

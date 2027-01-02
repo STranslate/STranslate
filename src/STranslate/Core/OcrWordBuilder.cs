@@ -10,8 +10,48 @@ namespace STranslate.Core;
 internal static class OcrWordBuilder
 {
     internal static ObservableCollection<OcrWord> CreateFromLayoutBlocks(IReadOnlyList<OcrLayoutBlock> blocks) =>
-        CreateIndexedCollectionFromGroups(blocks.Select(block => CreateFromOcrContents(block.SourceContents)),
-            separateParagraphs: true);
+        CreateIndexedCollectionFromGroups(blocks.Select(CreateFromLayoutBlock), separateParagraphs: true);
+
+    internal static IEnumerable<OcrWord> CreateFromLayoutBlock(OcrLayoutBlock block)
+    {
+        var contents = block.SourceContents;
+        if (contents.Count == 0 ||
+            block.Source == OcrLayoutSource.Provider && block.LineBoxPoints.Count == 0 && block.BoxPoints.Count > 0)
+            contents = [block.ToOcrContent()];
+
+        // 分段已确定阅读顺序；按原图 Y 再排序会打乱竖排、旋转文字及基线略有偏差的同排词。
+        var previousLine = -1;
+        for (var i = 0; i < contents.Count; i++)
+        {
+            var content = contents[i];
+            var line = block.SourceLineIndices.Count == 0 ? i : block.SourceLineIndices[i];
+            if (i > 0 && line != previousLine)
+                yield return CreateTextOnlyWord(Environment.NewLine);
+            else if (i > 0 && OcrLayoutAnalyzer.NeedsSpace(contents[i - 1].Text, content.Text))
+                yield return CreateTextOnlyWord(" ");
+            previousLine = line;
+
+            if (content.BoxPoints is not { Count: > 0 } || !IsSelectableBounds(BoxPointLayout.BoundingRect(content.BoxPoints)))
+            {
+                yield return CreateTextOnlyWord(content.Text);
+                continue;
+            }
+
+            var box = OcrReadingBox.From(content);
+            for (var j = 0; j < content.Text.Length; j++)
+            {
+                yield return new OcrWord
+                {
+                    Text = content.Text[j].ToString(),
+                    BoundingBox = box.CharacterBounds(j, content.Text.Length),
+                    VisualLineIndex = line
+                };
+            }
+        }
+    }
+
+    internal static IEnumerable<OcrWord> WordsOrText(IReadOnlyList<OcrWord> words, string text) =>
+        words.Count > 0 ? words : [CreateTextOnlyWord(text)];
 
     public static ObservableCollection<OcrWord> CreateFromOcrContents(IEnumerable<OcrContent>? contents)
     {
@@ -209,6 +249,8 @@ internal static class OcrWordBuilder
         var paragraphIndex = 0;
         foreach (var wordGroup in wordGroups)
         {
+            // 段落编号与输入布局块一一对应，空组也应保留索引。
+            var groupIndex = paragraphIndex++;
             var groupWords = wordGroup
                 .Where(word => !string.IsNullOrEmpty(word.Text) &&
                                (IsSelectableBounds(word.BoundingBox) || word.BoundingBox.IsEmpty))
@@ -219,8 +261,7 @@ internal static class OcrWordBuilder
             if (separateParagraphs && indexedWords.Count > 0)
                 indexedWords.Add(CreateTextOnlyWord(Environment.NewLine));
             foreach (var word in groupWords)
-                word.ParagraphIndex = paragraphIndex;
-            paragraphIndex++;
+                word.ParagraphIndex = groupIndex;
             AssignVisualLineIndexes(groupWords, ref nextVisualLineIndex);
             indexedWords.AddRange(groupWords);
         }
@@ -282,7 +323,8 @@ internal static class OcrWordBuilder
         !char.IsWhiteSpace(current[0]);
 
     private static bool IsSelectableBounds(Rect rect) =>
-        !rect.IsEmpty && rect.Width > 0 && rect.Height > 0;
+        !rect.IsEmpty && rect.Width > 0 && rect.Height > 0 &&
+        double.IsFinite(rect.Width) && double.IsFinite(rect.Height);
 
     private static void AssignVisualLineIndexes(
         IReadOnlyList<OcrWord> words,
@@ -290,20 +332,23 @@ internal static class OcrWordBuilder
     {
         OcrWord? previousSelectableWord = null;
         var currentVisualLineIndex = -1;
+        var previousLine = -1;
         foreach (var word in words)
         {
+            var sourceLine = word.VisualLineIndex;
             word.VisualLineIndex = -1;
             if (!IsSelectableBounds(word.BoundingBox))
                 continue;
 
             if (previousSelectableWord == null ||
-                IsNextLine(previousSelectableWord.BoundingBox, word.BoundingBox))
+                (sourceLine >= 0 ? sourceLine != previousLine : IsNextLine(previousSelectableWord.BoundingBox, word.BoundingBox)))
             {
                 currentVisualLineIndex = nextVisualLineIndex++;
             }
 
             word.VisualLineIndex = currentVisualLineIndex;
             previousSelectableWord = word;
+            previousLine = sourceLine;
         }
     }
 

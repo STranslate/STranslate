@@ -1,11 +1,12 @@
 using STranslate.Core;
 using STranslate.Plugin;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace STranslate.Tests;
 
-public class OcrLayoutAnalyzerTests
+public partial class OcrLayoutAnalyzerTests
 {
     [Fact]
     public void SmartMergesParagraphLines()
@@ -33,6 +34,122 @@ public class OcrLayoutAnalyzerTests
     }
 
     [Fact]
+    public void SmartUsesLocalFontSizeAndSpacingInEachColumn()
+    {
+        var result = AnalyzeSmart(
+            Box("One large line of text", 0, 0, 380, 40),
+            Box("continues in this column", 0, 60, 400, 40),
+            Box("First sidebar note.", 550, 0, 120, 10),
+            Box("Another sidebar note.", 550, 19, 120, 10),
+            Box("Final sidebar note.", 550, 38, 120, 10));
+
+        Assert.Equal(["One large line of text continues in this column", "First sidebar note.",
+            "Another sidebar note.", "Final sidebar note."], result.Select(block => block.Text));
+    }
+
+    [Fact]
+    public void RepeatedSpacesBetweenShortAndLongWordsDoNotMakeColumns()
+    {
+        var words = new[]
+        {
+            Box("Open", 0, 1, 44, 20), Box("File Explorer", 54, 0, 150, 20),
+            Box("with", 0, 25, 44, 20), Box("multiple tabs", 54, 24, 144, 20)
+        };
+        var block = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks(words, LayoutAnalysisMode.Smart));
+
+        Assert.Equal("Open File Explorer with multiple tabs", block.Text);
+        Assert.Equal([0, 0, 1, 1], block.SourceLineIndices);
+        var selected = OcrWordBuilder.CreateFromLayoutBlocks([block]);
+        Assert.Equal($"Open File Explorer{Environment.NewLine}with multiple tabs", string.Concat(selected.Select(word => word.Text)));
+    }
+
+    [Fact]
+    public void AlignedShortWordsAtTheEndsOfBodyLinesStayInTheParagraph()
+    {
+        var lines = AnalyzeSmart(
+            Box("The document", 0, 0, 130, 20), Box("was", 148, 0, 40, 20),
+            Box("already open", 0, 24, 128, 20), Box("and", 148, 24, 40, 20),
+            Box("ready to use", 0, 48, 130, 20), Box("now", 148, 48, 40, 20));
+
+        Assert.Equal("The document was already open and ready to use now", Assert.Single(lines).Text);
+    }
+
+    [Fact]
+    public void EqualLeftEdgesKeepSourceOrderRegardlessOfTextLength()
+    {
+        var first = Box("First", 0, 0, 48, 20);
+        var second = Box("Second is longer", 0, 0, 160, 20);
+
+        var block = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks([first, second], LayoutAnalysisMode.Smart));
+
+        Assert.Equal([first, second], block.SourceContents);
+    }
+
+    [Theory]
+    [InlineData(28)]
+    [InlineData(90)]
+    [InlineData(-90)]
+    [InlineData(180)]
+    public void SmartReadsRotatedLinesInOrderAndKeepsOriginalCoordinates(int degrees)
+    {
+        var first = Box("A rotated first line", 0, 0, 200, 20);
+        var second = Box("and its continuation", 0, 24, 200, 20);
+        var angle = degrees * Math.PI / 180;
+        var (sin, cos) = Math.SinCos(angle);
+        foreach (var point in first.BoxPoints.Concat(second.BoxPoints))
+        {
+            var x = point.X * cos - point.Y * sin;
+            var y = point.X * sin + point.Y * cos;
+            point.X = (float)(300 + x);
+            point.Y = (float)(300 + y);
+        }
+        var original = first.BoxPoints.Concat(second.BoxPoints).Select(point => (point.X, point.Y)).ToArray();
+
+        var block = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks([second, first], LayoutAnalysisMode.Smart));
+
+        Assert.Equal([first, second], block.SourceContents);
+        Assert.Equal(original, block.LineBoxPoints.SelectMany(points => points).Select(point => (point.X, point.Y)));
+        Assert.Equal(original, block.SourceContents.SelectMany(line => line.BoxPoints).Select(point => (point.X, point.Y)));
+        Assert.Equal(BoxPointLayout.BoundingRect([.. first.BoxPoints, .. second.BoxPoints]),
+            BoxPointLayout.BoundingRect(block.BoxPoints));
+        var words = OcrWordBuilder.CreateFromLayoutBlocks([block]);
+        Assert.Equal(first.Text + Environment.NewLine + second.Text, string.Concat(words.Select(word => word.Text)));
+        var firstChar = words[0].BoundingBox;
+        Assert.Equal(300 + 5 * cos - 10 * sin, firstChar.Left + firstChar.Width / 2, 3);
+        Assert.Equal(300 + 5 * sin + 10 * cos, firstChar.Top + firstChar.Height / 2, 3);
+        Assert.All(words.Take(first.Text.Length), word => Assert.Equal(0, word.VisualLineIndex));
+        Assert.Equal(1, words[^1].VisualLineIndex);
+    }
+
+    [Theory]
+    [InlineData("春風又綠", "江南岸邊")]
+    [InlineData("あおい空", "ひろい海")]
+    public void SmartSelectsVerticalColumnsFromTopToBottomAndRightToLeft(string firstText, string secondText)
+    {
+        var right = Box(firstText, 80, 20, 20, 80);
+        var left = Box(secondText, 54, 20, 20, 80);
+        left.BoxPoints = [left.BoxPoints[0], left.BoxPoints[2]];
+
+        var block = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks([left, right], LayoutAnalysisMode.Auto));
+        var words = OcrWordBuilder.CreateFromLayoutBlocks([block]);
+
+        Assert.Equal([right, left], block.SourceContents);
+        Assert.Equal(firstText + secondText, block.Text);
+        Assert.Equal(firstText + Environment.NewLine + secondText, string.Concat(words.Select(word => word.Text)));
+        Assert.Equal(new Rect(80, 20, 20, 20), words[0].BoundingBox);
+        Assert.Equal(new Rect(80, 40, 20, 20), words[1].BoundingBox);
+        Assert.Equal(new Rect(54, 80, 20, 20), words[^1].BoundingBox);
+        Assert.True(OcrWordSelection.TryGetVisualLineRange(words, words[^1], out var start, out var end));
+        Assert.Equal(firstText.Length + Environment.NewLine.Length, start);
+        Assert.Equal(start + secondText.Length - 1, end);
+
+        var single = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks([left], LayoutAnalysisMode.Smart));
+        Assert.Equal(4, single.BoxPoints.Count);
+        Assert.Equal(new Rect(54, 20, 20, 80), BoxPointLayout.BoundingRect(single.BoxPoints));
+        Assert.Equal(2, Assert.Single(single.LineBoxPoints).Count);
+    }
+
+    [Fact]
     public void SmartCompletesLeftColumnBeforeRightColumn()
     {
         var result = AnalyzeSmart(
@@ -49,15 +166,46 @@ public class OcrLayoutAnalyzerTests
         Assert.Equal("Right column starts continues separately", result[2].Text);
     }
 
-    [Fact]
-    public void SmartDoesNotMergeUiLabelsOnSameRow()
+    [Theory]
+    [InlineData(25)]
+    [InlineData(34)]
+    public void SmartDoesNotMergeUiLabelsOnSameRow(int gap)
     {
         var result = AnalyzeSmart(
             Box("File", 0, 0, 32, 20),
-            Box("Edit", 66, 0, 32, 20),
-            Box("View", 132, 0, 36, 20));
+            Box("Edit", 32 + gap, 0, 32, 20),
+            Box("View", 64 + 2 * gap, 0, 32, 20));
 
         Assert.Equal(["File", "Edit", "View"], result.Select(x => x.Text));
+    }
+
+    [Fact]
+    public void SmartSeparatesShortChineseControlsOnConsecutiveRows()
+    {
+        var result = AnalyzeSmart(
+            Box("设置", 0, 0, 40, 20),
+            Box("帮助", 0, 24, 40, 20),
+            Box("关于", 0, 48, 40, 20));
+
+        Assert.Equal(["设置", "帮助", "关于"], result.Select(x => x.Text));
+    }
+
+    [Theory]
+    [InlineData(2, 0.5f)]
+    [InlineData(2, 1f)]
+    [InlineData(3, 1f)]
+    [InlineData(3, 2f)]
+    public void SmartRecognizesShortTablesBeforeAndAfterCropping(int rows, float scale)
+    {
+        var cells = Enumerable.Range(0, rows).SelectMany(row => new[]
+        {
+            Box($"Name {row}", 0, row * 28 * scale, 100 * scale, 20 * scale),
+            Box($"Status {row}", 130 * scale, row * 28 * scale, 110 * scale, 20 * scale)
+        }).ToArray();
+
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(cells, LayoutAnalysisMode.Smart);
+
+        Assert.Equal(cells.OrderBy(cell => cell.BoxPoints[0].X), blocks.Select(block => Assert.Single(block.SourceContents)));
     }
 
     [Fact]
@@ -256,6 +404,40 @@ public class OcrLayoutAnalyzerTests
         Assert.Equal("- Second item", result[1].Text);
     }
 
+    [Fact]
+    public void SmartKeepsNumberedChineseItemsWithoutSpaces()
+    {
+        string[] expected = ["1、打开应用设置", "2、关闭自动更新"];
+        var first = Box(expected[0], 0, 0, 160, 20);
+        var second = Box(expected[1], 0, 24, 160, 20);
+        var lines = AnalyzeSmart(first, second);
+        var embedded = AnalyzeSmart(Box(string.Join('\n', expected), 0, 0, 160, 44));
+        var auto = OcrLayoutAnalyzer.AnalyzeBlocks(Structured([first, second]), LayoutAnalysisMode.Auto);
+        Assert.Equal(expected, lines.Select(line => line.Text));
+        Assert.Equal(expected, embedded.Select(line => line.Text));
+        Assert.Equal(expected, auto.Select(line => line.Text));
+    }
+
+    [Fact]
+    public void SmartKeepsSeparateNumberTokensWithTheirOwnItems()
+    {
+        var lines = AnalyzeSmart(
+            Box("1.", 0, 0, 16, 20), Box("Open file", 24, 0, 92, 20),
+            Box("2.", 0, 24, 16, 20), Box("Save file", 24, 24, 92, 20));
+
+        Assert.Equal(["1. Open file", "2. Save file"], lines.Select(line => line.Text));
+    }
+
+    [Theory]
+    [InlineData("The document was saved", "locally", "The document was saved locally")]
+    [InlineData("文件已经保存至本地", "目录", "文件已经保存至本地目录")]
+    [InlineData("Open the file,", "then", "Open the file, then")]
+    public void SmartJoinsShortLastLineWithBody(string first, string last, string expected)
+    {
+        var lines = AnalyzeSmart(Box(first, 0, 0, 200, 20), Box(last, 0, 26, 40, 20));
+        Assert.Equal(expected, Assert.Single(lines).Text);
+    }
+
     /// <summary>
     /// 验证 OCR 将整个编号列表装入单个文本框时，Smart 仍按连续编号恢复独立条目。
     /// </summary>
@@ -337,6 +519,13 @@ public class OcrLayoutAnalyzerTests
     }
 
     [Fact]
+    public void SmartKeepsInlineDomainPunctuationTogether()
+    {
+        var result = AnalyzeSmart(Box("example", 0, 0, 64, 20), Box(".", 64, 0, 4, 20), Box("com", 68, 0, 32, 20));
+        Assert.Equal("example.com", Assert.Single(result).Text);
+    }
+
+    [Fact]
     public void SmartAvoidsSpacesForCjkWordLevelOcr()
     {
         var result = AnalyzeSmart(
@@ -347,11 +536,14 @@ public class OcrLayoutAnalyzerTests
         Assert.Equal("你好", result[0].Text);
     }
 
-    [Fact]
-    public void SmartMergesHyphenatedEnglishContinuation()
+    [Theory]
+    [InlineData("trans-")]
+    [InlineData("trans\u00ad")]
+    [InlineData("trans\u2010")]
+    public void SmartMergesHyphenatedEnglishContinuation(string first)
     {
         var result = AnalyzeSmart(
-            Box("trans-", 0, 0, 54, 20),
+            Box(first, 0, 0, 54, 20),
             Box("lation", 0, 24, 56, 20));
 
         Assert.Single(result);
@@ -374,7 +566,7 @@ public class OcrLayoutAnalyzerTests
             "Namespaces with synchronization capability provide two additional attributes, SynchOn and SynchFail.",
             result[0].Text);
         Assert.Equal(
-            "Synchronization for a new or changed recipe,recipe form, consists of uploading the execution recipe.",
+            "Synchronization for a new or changed recipe, recipe form, consists of uploading the execution recipe.",
             result[1].Text);
         Assert.Equal(
             "The recipe executor saves the last value parameter in the execution recipe attribute.",
@@ -528,11 +720,141 @@ public class OcrLayoutAnalyzerTests
 
         var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto);
 
-        Assert.Single(blocks);
+        Assert.Equal(2, blocks.Count);
         Assert.Equal(OcrLayoutSource.Provider, blocks[0].Source);
         Assert.Equal(1, blocks[0].Confidence);
         Assert.Equal("Provider first line continues here", blocks[0].Text);
         Assert.Equal(2, blocks[0].LineBoxPoints.Count);
+        Assert.Equal(OcrLayoutSource.Smart, blocks[1].Source);
+        Assert.Equal("Flat fallback", blocks[1].Text);
+    }
+
+    [Fact]
+    public void PreparedRegionsKeepOriginalRowsForEachLayoutMode()
+    {
+        var left = Box("File", 0, 0, 32, 20);
+        var right = Box("Tools", 300, 0, 48, 20);
+        var result = Structured([left, right]);
+        Utilities.PrepareOcrResult(result);
+        Assert.Equal("File Tools", Assert.Single(result.OcrContents).Text);
+
+        foreach (var mode in new[] { LayoutAnalysisMode.Smart, LayoutAnalysisMode.Auto, LayoutAnalysisMode.NoMerge })
+        {
+            var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, mode);
+            Assert.Equal(["File", "Tools"], blocks.Select(block => block.Text));
+            Assert.Equal([left, right], blocks.SelectMany(block => block.SourceContents));
+        }
+        var provider = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Provider));
+        Assert.Equal("File Tools", provider.Text);
+        Assert.Equal(2, provider.LineBoxPoints.Count);
+        Assert.Equal("File Tools", result.Text);
+    }
+
+    [Theory]
+    [InlineData(LayoutAnalysisMode.Smart)]
+    [InlineData(LayoutAnalysisMode.Auto)]
+    [InlineData(LayoutAnalysisMode.NoMerge)]
+    [InlineData(LayoutAnalysisMode.Provider)]
+    public void FlatResultsKeepTextAndOrderWithMissingOrDegenerateBoxes(LayoutAnalysisMode mode)
+    {
+        var result = new OcrResult { OcrContents = [new() { Text = "前言" }, new() { Text = "正文" }] };
+        Utilities.PrepareOcrResult(result);
+        var unlocated = OcrLayoutAnalyzer.AnalyzeBlocks(result, mode);
+        Assert.Equal(["前言", "正文"], unlocated.Select(block => block.Text));
+        Assert.All(unlocated, block => Assert.Empty(block.BoxPoints));
+
+        result.OcrContents.Insert(1, Box("上", 0, 0, 100, 20));
+        result.OcrContents.Add(Box("下", 0, 24, 100, 20));
+        result.OcrContents.Add(Box("结尾", 0, 48, 0, 20));
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, mode);
+        Assert.Equal(["前言", "上", "正文", "下", "结尾"], blocks.Select(block => block.Text));
+        Assert.Equal(result.OcrContents, blocks.SelectMany(block => block.SourceContents));
+        Assert.Empty(blocks[^1].BoxPoints);
+    }
+
+    [Fact]
+    public void AutoUsesCompleteParagraphBoxEvenWhenLineCoordinatesAreMissing()
+    {
+        var result = Structured([new OcrContent { Text = "原始" }, new OcrContent { Text = "段落" }]);
+        result.Regions[0].Paragraphs[0].BoxPoints = Box("", 50, 70, 80, 40).BoxPoints;
+        Utilities.PrepareOcrResult(result);
+
+        var block = Assert.Single(OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto));
+
+        Assert.Equal(OcrLayoutSource.Provider, block.Source);
+        Assert.Equal("原始段落", block.Text);
+        Assert.Equal(2, block.SourceContents.Count);
+        Assert.Empty(block.LineBoxPoints);
+        Assert.Equal(50, block.BoxPoints[0].X);
+        Assert.Equal(110, block.BoxPoints[2].Y);
+    }
+
+    [Fact]
+    public void AutoKeepsDifferentTextSharingABoundingBox()
+    {
+        var result = Structured([Box("第一行", 0, 0, 100, 20), Box("第二行", 0, 0, 100, 20)]);
+        Utilities.PrepareOcrResult(result);
+
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto);
+
+        Assert.Equal(["第一行", "第二行"], blocks.SelectMany(block => block.SourceContents).Select(line => line.Text));
+    }
+
+    [Fact]
+    public void AutoKeepsTrustedParagraphAndRecoversOverlappingClonesAndMissingLinesOnce()
+    {
+        OcrContent Row(int index) => Box(index is 0 or 5 ? "同名" : $"行{index}", 0, index * 24, 140, 20);
+        var result = Structured([Row(0), Row(1)], [Row(2), Row(3)], [Row(3), Row(4)]);
+        result.OcrContents = Enumerable.Range(0, 6).Select(Row).ToList();
+        Utilities.PrepareOcrResult(result);
+
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto);
+
+        Assert.Equal("同名行1", Assert.Single(blocks, block => block.Source == OcrLayoutSource.Provider).Text);
+        Assert.All(blocks.Skip(1), block => Assert.Equal(OcrLayoutSource.Smart, block.Source));
+        Assert.Equal(result.OcrContents.Select(line => line.BoxPoints[0].Y),
+            blocks.SelectMany(block => block.SourceContents).Select(line => line.BoxPoints[0].Y));
+        Assert.Equal(6, result.OcrContents.Count);
+    }
+
+    [Fact]
+    public void AutoMatchesStructuredWordsToFlatWordBoxes()
+    {
+        var line = Box("hello world", 0, 0, 110, 20);
+        line.Words = [Box("hello", 0, 0, 50, 20), Box("world", 60, 0, 50, 20)];
+        var result = Structured([line]);
+        result.OcrContents = [Box("hello", 0, 0, 50, 20), Box("world", 60, 0, 50, 20), new() { Text = "尾注" }];
+
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto);
+
+        Assert.Equal(["hello world", "尾注"], blocks.Select(block => block.Text));
+        Assert.Same(line, Assert.Single(blocks[0].SourceContents));
+        Assert.Equal(OcrLayoutSource.Provider, blocks[0].Source);
+        Assert.Equal(OcrLayoutSource.NoMerge, blocks[1].Source);
+    }
+
+    [Fact]
+    public void AutoKeepsAnUncoveredUnlocatedLineBetweenItsNeighbors()
+    {
+        var result = Structured([Box("前文", 0, 0, 90, 20), Box("后文", 0, 24, 90, 20)]);
+        result.OcrContents = [Box("前文", 0, 0, 90, 20), new() { Text = "注释" }, Box("后文", 0, 24, 90, 20)];
+
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto);
+
+        Assert.Equal(["前文", "注释", "后文"], blocks.Select(block => block.Text));
+    }
+
+    [Fact]
+    public void AutoRetainsUnlocatedLineOnlyOnceWhenBothFormsContainIt()
+    {
+        var result = Structured([Box("标题", 0, 0, 50, 20), new() { Text = "缺框" }], [Box("正文", 0, 48, 110, 20)]);
+        result.OcrContents = [Box("标题", 0, 0, 50, 20), new() { Text = "缺框" }, Box("正文", 0, 48, 110, 20)];
+
+        var blocks = OcrLayoutAnalyzer.AnalyzeBlocks(result, LayoutAnalysisMode.Auto);
+
+        Assert.Equal(["标题", "缺框", "正文"], blocks.Select(block => block.Text));
+        Assert.Equal([OcrLayoutSource.Smart, OcrLayoutSource.NoMerge, OcrLayoutSource.Provider],
+            blocks.Select(block => block.Source));
     }
 
     [Fact]
@@ -660,6 +982,11 @@ public class OcrLayoutAnalyzerTests
         Assert.False(oldPlugin.SupportBoxPoints());
         Assert.True(eligible.SupportBoxPoints());
     }
+
+    private static OcrResult Structured(params OcrContent[][] paragraphs) => new()
+    {
+        Regions = [new() { Paragraphs = paragraphs.Select(lines => new OcrParagraph { Lines = [.. lines] }).ToList() }]
+    };
 
     private static List<OcrContent> AnalyzeSmart(params OcrContent[] contents) =>
         OcrLayoutAnalyzer.Analyze(contents, LayoutAnalysisMode.Smart);

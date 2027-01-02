@@ -212,7 +212,7 @@ public class Internationalization(ILogger<Internationalization> logger, PluginMa
 
     public string GetTranslation(string key)
     {
-        var translation = Application.Current.TryFindResource(key);
+        var translation = Application.Current?.TryFindResource(key);
         return translation as string ?? MissingTranslation(key);
     }
 

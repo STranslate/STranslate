@@ -143,6 +143,11 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     /// </summary>
     private BitmapSource? _sourceImage;
 
+    private int _executionId;
+    private Service? _imageOcrService;
+    private ImageTranslateOcrSnapshot? _ocrSnapshot;
+    private LayoutAnalysisMode? _layoutMode;
+    private IReadOnlyList<OcrLayoutBlock> _layoutBlocks = [];
     private OcrAnnotation? _annotation;
 
     /// <summary>
@@ -170,24 +175,29 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
     #region Commands
 
+    // 新截图、导入和粘贴传位图。自动重排复用当前图，显式重试先使识别快照失效。
     [RelayCommand(IncludeCancelCommand = true)]
-    private async Task ExecuteAsync(Bitmap bitmap, CancellationToken cancellationToken)
+    private async Task ExecuteAsync(Bitmap? bitmap, CancellationToken cancellationToken)
     {
-        using var activity = App.BeginActivity();
-        if (_disposed || IsExecuting) return;
+        if (_disposed || (bitmap == null && _sourceImage == null)) return;
 
+        using var activity = App.BeginActivity();
+        // 新图会通过 AsyncRelayCommand 取消上一轮。旧插件可能在新图显示后才返回。
+        var executionId = ++_executionId;
         IsExecuting = true;
-        ProcessRingText = _i18n.GetTranslation("RecognizingImageText");
         try
         {
-            Clear();
-            var imageFormat = Settings.GetImageFormat();
-            _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, imageFormat);
-            DisplayImage = _sourceImage;
-
-            var ocrSvc = RefreshOcrEngines();
-            if (ocrSvc == null)
+            if (bitmap != null)
             {
+                Clear();
+                ShowSourceImage(bitmap);
+            }
+
+            var ocrPlugin = RefreshOcrEngines();
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ocrPlugin == null || SelectedOcrEngine == null)
+            {
+                ClearRecognition();
                 Helper.PromptConfigureService(
                     _i18n.GetTranslation("ImageTranslateOcrServiceNotFoundTitle"),
                     _i18n.GetTranslation("ImageTranslateOcrServiceNotFoundMessage"),
@@ -195,124 +205,77 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            var tranSvc = _translateService.GetImageTranslatePlugin();
-            var translationPrompt = (tranSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt;
-            var preprocessingSettings = Settings.TextPreprocessing?.Clone();
-            var sourceLanguage = Settings.ImageTranslateSourceLang;
-            var targetLanguage = Settings.ImageTranslateTargetLang;
-            var detectOptions = new LangDetectOptions(
-                Settings.ImageTranslateLanguageDetector, Settings.ImageTranslateLocalDetectorRate,
-                Settings.ImageTranslateSourceLangIfAuto, Settings.ImageTranslateFirstLanguage, Settings.ImageTranslateSecondLanguage);
-            var data = Utilities.ToBytes(bitmap, imageFormat);
-            var ocrResult = await ocrSvc.RecognizeAsync(
-                new OcrRequest(data, Settings.ImageTranslateOcrLanguage, bitmap.Width, bitmap.Height) { Prompt = (ocrSvc as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt },
-                cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            Utilities.PrepareOcrResult(ocrResult);
-
-            if (!ocrResult.IsSuccess || string.IsNullOrEmpty(ocrResult.Text))
+            // 专用服务被删除或默认引擎失效后，自动重排不能把旧图交给另一个兜底服务。
+            if (bitmap == null && _ocrService.ImageTranslateOcrService == null &&
+                !Equals(_imageOcrService, SelectedOcrEngine))
             {
-                _snackbar.ShowError(_i18n.GetTranslation("OcrFailed"));
+                ClearRecognition();
+                _snackbar.ShowWarning(_i18n.GetTranslation("ImageTranslateOcrServiceNotFoundMessage"));
                 return;
             }
 
-            if (Settings.CopyAfterOcr)
-                ClipboardHelper.SetText(ocrResult.Text);
+            _imageOcrService = SelectedOcrEngine;
+            var recognition = new ImageTranslateOcrOptions(SelectedOcrEngine, ocrPlugin,
+                Settings.ImageTranslateOcrLanguage, Settings.ImageQuality,
+                (ocrPlugin as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt);
+            var translation = CaptureTranslationOptions();
+            cancellationToken.ThrowIfCancellationRequested();
+            var snapshot = _ocrSnapshot;
+            if (snapshot == null || !snapshot.Matches(recognition))
+            {
+                if (bitmap == null)
+                    ClearRecognition();
+                ProcessRingText = _i18n.GetTranslation("RecognizingImageText");
+                var result = await ocrPlugin.RecognizeAsync(CreateOcrRequest(bitmap, recognition), cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!result.IsSuccess || string.IsNullOrEmpty(result.Text))
+                {
+                    _snackbar.ShowError(_i18n.GetTranslation("OcrFailed"));
+                    return;
+                }
 
-            IsNoLocationInfoVisible = !Utilities.HasBoxPoints(ocrResult);
+                snapshot = new ImageTranslateOcrSnapshot(recognition, result);
+                Utilities.PrepareOcrResult(snapshot.Result);
+                _ocrSnapshot = snapshot;
+                if (Settings.CopyAfterOcr)
+                    ClipboardHelper.SetText(snapshot.Result.Text);
+            }
 
-            // 先保留分段后的原文框，翻译期间也能切换标注或保存当前显示内容。
-            var layoutBlocks = ApplyLayoutAnalysis(ocrResult);
-            _annotation = OcrAnnotation.Create(_sourceImage, layoutBlocks.Select(block => block.BoxPoints));
-            _originalSelectionWords = OcrWordBuilder.CreateFromLayoutBlocks(layoutBlocks);
-            RefreshDisplayState();
+            cancellationToken.ThrowIfCancellationRequested();
+            // 分段模式变化时从识别快照重排。只切换翻译语言或服务时复用原文分块。
+            if (_layoutMode != Settings.LayoutAnalysisMode)
+                ApplyLayoutAnalysis(snapshot.Result);
+            ClearTranslation();
 
-            if (tranSvc is null)
+            if (translation == null)
             {
                 _snackbar.ShowWarning(_i18n.GetTranslation("NoTranslateService"));
                 return;
             }
 
             ProcessRingText = _i18n.GetTranslation("TranslatingText");
-            var failedBlocks = 0;
-            var translatedBlocks = new ConcurrentBag<OcrLayoutBlock>();
-            var preprocessingErrors = new ConcurrentDictionary<(string RuleId, string ErrorKind), TextPreprocessingException>();
-
-            await Parallel.ForEachAsync(layoutBlocks, cancellationToken, async (block, cancellationToken) =>
-            {
-                TranslateResult result;
-                try
-                {
-                    result = await DirectTranslationRunner.TranslateAsync(block.Text, preprocessingSettings,
-                        _textPreprocessingService, tranSvc,
-                        (text, token) => LanguageDetector.GetLanguageAsync(text,
-                            sourceLanguage, targetLanguage, token,
-                            onCompleted: (isSuccess, _) =>
-                            {
-                                if (!isSuccess)
-                                    _snackbar.ShowWarning(_i18n.GetTranslation("LanguageDetectionFailed"));
-                            },
-                            options: detectOptions), cancellationToken, translationPrompt).ConfigureAwait(false);
-                }
-                catch (TextPreprocessingException ex)
-                {
-                    _logger.LogWarning("Image preprocessing failed: rule {RuleId}, kind {ErrorKind}", ex.RuleId, ex.ErrorKind);
-                    preprocessingErrors.TryAdd((ex.RuleId, ex.ErrorKind), ex);
-                    Interlocked.Increment(ref failedBlocks);
-                    return;
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning("Image translation block failed: {ErrorType}", ex.GetType().Name);
-                    Interlocked.Increment(ref failedBlocks);
-                    return;
-                }
-                if (result is { IsSuccess: true } && !string.IsNullOrWhiteSpace(result.Text))
-                {
-                    var normalizedText = ImageTranslateTextOverlayLayout.NormalizeOverlayText(result.Text);
-                    if (!string.IsNullOrWhiteSpace(normalizedText))
-                    {
-                        block.Text = normalizedText;
-                        translatedBlocks.Add(block);
-                        return;
-                    }
-                }
-                Interlocked.Increment(ref failedBlocks);
-            });
-
+            var translations = await TranslateBlocksAsync(_layoutBlocks, translation, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            if (failedBlocks > 0)
-                _snackbar.ShowWarning(TextPreprocessingErrorText.FormatImageFailures(
-                    failedBlocks, preprocessingErrors.Values, _i18n.GetTranslation));
-
-            ocrResult.OcrContents.Clear();
-            ocrResult.OcrContents.AddRange(layoutBlocks.Select(x => x.ToOcrContent()));
-
-            // 生成原图坐标系中的矢量译文覆盖文档，不再创建超采样结果位图。
-            _resultOverlayDocument = ImageTranslateRenderer.CreateTranslationResult(
-                layoutBlocks, translatedBlocks.ToHashSet(), GetOverlayTheme());
-            _translatedSelectionWords = new ObservableCollection<OcrWord>(
-                _resultOverlayDocument.SelectableWords);
-            Result = ocrResult.Text;
-
-            RefreshDisplayState();
+            ApplyTranslationResult(translations);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
-            //TODO: 考虑提示用户取消操作
+            // 关闭或换图后丢弃迟到的插件异常。
         }
         catch (Exception ex)
         {
             _snackbar.ShowError($"{_i18n.GetTranslation("ImtransFailed")}\n{ex.Message}");
             _logger.LogError(ex, "Image Translate execution failed");
+            ClearRecognition();
         }
         finally
         {
-            IsExecuting = false;
+            if (executionId == _executionId)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    ClearRecognition();
+                IsExecuting = false;
+            }
         }
     }
 
@@ -321,11 +284,13 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
         => _mainWindowViewModel.ImageTranslateInternalAsync(hideExistingWindows: window is not null);
 
     [RelayCommand]
-    private async Task ReExecuteAsync()
+    private Task ReExecuteAsync()
     {
-        if (_sourceImage == null || IsExecuting) return;
-        using var bitmap = Utilities.ToBitmapForRetry(_sourceImage, Settings.GetBitmapEncoder());
-        await ExecuteCommand.ExecuteAsync(bitmap);
+        if (_disposed || _sourceImage == null || IsExecuting) return Task.CompletedTask;
+        // 用户明确要求用当前选中的服务重新识别。
+        _imageOcrService = SelectedOcrEngine;
+        _ocrSnapshot = null;
+        return ExecuteCommand.ExecuteAsync(null);
     }
 
     [RelayCommand]
@@ -590,8 +555,11 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
         {
             // 打开窗口只解析当前引擎。展开列表时才查询其他 OCR 服务的坐标能力。
             var (selected, candidates) = _ocrService.GetImageTranslateOcrServices(queryCapabilities);
-            if (!OcrEngines.SequenceEqual(candidates))
+            if (!OcrEngines.SequenceEqual(candidates, ReferenceEqualityComparer.Instance))
                 OcrEngines = new(candidates);
+            // Service.Equals 仅比较 ID。替换同 ID 对象时先解除旧引用，避免属性通知被跳过。
+            if (!ReferenceEquals(SelectedOcrEngine, selected) && Equals(SelectedOcrEngine, selected))
+                SelectedOcrEngine = null;
             SelectedOcrEngine = selected;
             return selected?.InitializedPlugin as IOcrPlugin;
         }
@@ -667,7 +635,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
         try
         {
-            await ReExecuteAsync();
+            await ExecuteCommand.ExecuteAsync(null);
         }
         catch (Exception ex)
         {
@@ -705,17 +673,130 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
     private void Clear()
     {
-        Result = string.Empty;
         _sourceImage = null;
-        _annotation = null;
-        _resultOverlayDocument = null;
-        DisplayImage = null;
-        DisplayOverlayDocument = null;
+        _imageOcrService = null;
         IsShowingFitToWindow = false;
+        ClearRecognition();
+    }
+
+    private void ClearRecognition()
+    {
+        _ocrSnapshot = null;
+        _layoutBlocks = [];
+        _layoutMode = null;
+        _annotation = null;
         IsNoLocationInfoVisible = false;
         _originalSelectionWords = [];
+        ClearTranslation();
+    }
+
+    private void ClearTranslation()
+    {
+        Result = string.Empty;
+        _resultOverlayDocument = null;
         _translatedSelectionWords = [];
-        OcrWords = [];
+        RefreshDisplayState();
+        OnPropertyChanged(nameof(CanPin));
+    }
+
+    private void ShowSourceImage(Bitmap bitmap)
+    {
+        _sourceImage = Utilities.ToDisplayBitmapSource(bitmap, Settings.GetImageFormat());
+        DisplayImage = _sourceImage;
+    }
+
+    private OcrRequest CreateOcrRequest(Bitmap? bitmap, ImageTranslateOcrOptions options)
+    {
+        // 显式重试或识别参数失效时从窗口原图恢复临时位图，在插件调用前即可释放。
+        using var retry = bitmap == null ? Utilities.ToBitmapForRetry(_sourceImage!, Settings.GetBitmapEncoder()) : null;
+        if (retry != null)
+            ShowSourceImage(retry);
+        var image = bitmap ?? retry!;
+        return new OcrRequest(Utilities.ToBytes(image, Settings.GetImageFormat()), options.Language, image.Width, image.Height)
+        {
+            Prompt = options.Prompt
+        };
+    }
+
+    private sealed record ImageTranslationOptions(ITranslatePlugin Plugin, SharedPrompt? Prompt,
+        TextPreprocessingSettings? Preprocessing, LangEnum Source, LangEnum Target, LangDetectOptions Detection);
+
+    private ImageTranslationOptions? CaptureTranslationOptions()
+    {
+        var plugin = _translateService.GetImageTranslatePlugin();
+        if (plugin == null) return null;
+
+        return new ImageTranslationOptions(plugin, (plugin as ISharedPromptPlugin)?.PromptSelection.SelectedPrompt,
+            Settings.TextPreprocessing?.Clone(), Settings.ImageTranslateSourceLang, Settings.ImageTranslateTargetLang,
+            new LangDetectOptions(Settings.ImageTranslateLanguageDetector, Settings.ImageTranslateLocalDetectorRate,
+                Settings.ImageTranslateSourceLangIfAuto, Settings.ImageTranslateFirstLanguage, Settings.ImageTranslateSecondLanguage));
+    }
+
+    private async Task<IReadOnlyDictionary<OcrLayoutBlock, string>> TranslateBlocksAsync(
+        IReadOnlyList<OcrLayoutBlock> blocks, ImageTranslationOptions options, CancellationToken cancellationToken)
+    {
+        var translations = new ConcurrentDictionary<OcrLayoutBlock, string>();
+        var preprocessingErrors = new ConcurrentDictionary<(string RuleId, string ErrorKind), TextPreprocessingException>();
+        await Parallel.ForEachAsync(blocks, cancellationToken, async (block, token) =>
+        {
+            try
+            {
+                var result = await DirectTranslationRunner.TranslateAsync(block.Text, options.Preprocessing,
+                    _textPreprocessingService, options.Plugin,
+                    (text, detectToken) => LanguageDetector.GetLanguageAsync(text,
+                        options.Source, options.Target, detectToken,
+                        onCompleted: (isSuccess, _) =>
+                        {
+                            if (!isSuccess && !detectToken.IsCancellationRequested)
+                                _snackbar.ShowWarning(_i18n.GetTranslation("LanguageDetectionFailed"));
+                        },
+                        options: options.Detection), token, options.Prompt).ConfigureAwait(false);
+                if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Text))
+                    translations[block] = ImageTranslateTextOverlayLayout.NormalizeOverlayText(result.Text);
+            }
+            catch (TextPreprocessingException ex)
+            {
+                _logger.LogWarning("图片翻译预处理失败，规则 {RuleId}，错误类型 {ErrorKind}", ex.RuleId, ex.ErrorKind);
+                preprocessingErrors.TryAdd((ex.RuleId, ex.ErrorKind), ex);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                _logger.LogWarning("图片翻译单块请求失败，异常类型 {ErrorType}", ex.GetType().Name);
+            }
+        });
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var failedBlocks = blocks.Count - translations.Count;
+        if (failedBlocks > 0)
+            _snackbar.ShowWarning(TextPreprocessingErrorText.FormatImageFailures(
+                failedBlocks, preprocessingErrors.Values, _i18n.GetTranslation));
+        return translations;
+    }
+
+    private void ApplyTranslationResult(IReadOnlyDictionary<OcrLayoutBlock, string> translations)
+    {
+        // 仅在显示副本上使用译文。失败块保留原文，下一轮翻译仍从原始布局块读取。
+        var displayBlocks = new List<OcrLayoutBlock>(_layoutBlocks.Count);
+        var translatedBlocks = new HashSet<OcrLayoutBlock>();
+        foreach (var block in _layoutBlocks)
+        {
+            if (translations.TryGetValue(block, out var text))
+            {
+                var translated = block.WithText(text);
+                translatedBlocks.Add(translated);
+                displayBlocks.Add(translated);
+            }
+            else
+                displayBlocks.Add(block);
+        }
+
+        var overlay = ImageTranslateRenderer.CreateTranslationResult(
+            displayBlocks, translatedBlocks, GetOverlayTheme());
+        _resultOverlayDocument = overlay;
+        _translatedSelectionWords = new ObservableCollection<OcrWord>(overlay.SelectableWords);
+        // 失败块按原始行保留换行，与图上全选、贴图复制一致。
+        Result = string.Concat(_translatedSelectionWords.Select(word => word.Text));
+        RefreshDisplayState();
         OnPropertyChanged(nameof(CanPin));
     }
 
@@ -756,7 +837,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
     /// 按当前分段模式生成布局块。
     /// </summary>
     /// <param name="ocrResult">OCR 识别结果</param>
-    private List<OcrLayoutBlock> ApplyLayoutAnalysis(OcrResult ocrResult)
+    private void ApplyLayoutAnalysis(OcrResult ocrResult)
     {
 #if DEBUG
         var originalCount = ocrResult.OcrContents.Count;
@@ -764,6 +845,11 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 #endif
 
         var layoutBlocks = OcrLayoutAnalyzer.AnalyzeBlocks(ocrResult, Settings.LayoutAnalysisMode);
+        _layoutBlocks = layoutBlocks;
+        _layoutMode = Settings.LayoutAnalysisMode;
+        IsNoLocationInfoVisible = layoutBlocks.All(block => block.BoxPoints.Count == 0);
+        _annotation = OcrAnnotation.Create(_sourceImage!, layoutBlocks.Select(block => block.BoxPoints));
+        _originalSelectionWords = OcrWordBuilder.CreateFromLayoutBlocks(layoutBlocks);
 
 #if DEBUG
         var finalCount = layoutBlocks.Count;
@@ -776,11 +862,9 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
         {
             var block = layoutBlocks[i];
             System.Diagnostics.Debug.WriteLine(
-                $"文本块 {i + 1}: [{block.Source}] confidence={block.Confidence:F2}, lines={block.LineBoxPoints.Count}, text={block.Text}");
+                $"文本块 {i + 1}: [{block.Source}] confidence={block.Confidence:F2}, lines={block.LineBoxPoints.Count}");
         }
 #endif
-
-        return layoutBlocks;
     }
 
     #endregion
@@ -789,9 +873,11 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
 
     public void CancelOperations()
     {
+        _executionId++;
         ExecuteCancelCommand.Execute(null);
         PlayAudioCancelCommand.Execute(null);
         Clear();
+        IsExecuting = false;
     }
 
     public void Dispose()
@@ -818,8 +904,7 @@ public partial class ImageTranslateWindowViewModel : ObservableObject, IDisposab
             _translateService.PropertyChanged -= OnTranServicePropertyChanged;
             Settings.PropertyChanged -= OnSettingsPropertyChanged;
             // 直接释放作用域时可能没有经过窗口的 OnClosing。
-            if (_sourceImage != null)
-                CancelOperations();
+            CancelOperations();
         }
 
         _disposed = true;
